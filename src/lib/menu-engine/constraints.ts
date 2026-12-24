@@ -1,4 +1,5 @@
 import type { DietType, Dish, Guest, PlanWarning, SpiceLevel } from "@/lib/domain";
+import { foodWords, guestFoodWords, splitFoods } from "@/lib/menu-engine/food-words";
 
 const spiceRank: Record<SpiceLevel, number> = {
   NONE: 0,
@@ -27,14 +28,16 @@ export function dishSearchTerms(dish: Dish): string[] {
     .filter(Boolean);
 }
 
+/** A term matches when every word of a food in it is a whole word in the dish. */
 export function dishMatchesTerms(dish: Dish, terms: string[]): string[] {
+  const dishWords = new Set(dishSearchTerms(dish).flatMap(foodWords));
   const normalizedTerms = [...new Set(terms.map(normalizeTerm).filter(Boolean))];
-  if (normalizedTerms.length === 0) {
-    return [];
-  }
 
-  const haystack = dishSearchTerms(dish);
-  return normalizedTerms.filter((term) => haystack.some((entry) => entry.includes(term) || term.includes(entry)));
+  return normalizedTerms.filter((term) =>
+    splitFoods(term)
+      .map(guestFoodWords)
+      .some((words) => words.length > 0 && words.every((word) => dishWords.has(word)))
+  );
 }
 
 const allergenAliases: Record<string, string> = {
