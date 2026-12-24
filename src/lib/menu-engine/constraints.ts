@@ -1,4 +1,5 @@
 import type { DietType, Dish, Guest, PlanWarning, SpiceLevel } from "@/lib/domain";
+import { allergensIn, allergyWords, includesFood, type Allergen } from "@/lib/menu-engine/allergens";
 import { foodWords, guestFoodWords, splitFoods } from "@/lib/menu-engine/food-words";
 
 const spiceRank: Record<SpiceLevel, number> = {
@@ -28,62 +29,46 @@ export function dishSearchTerms(dish: Dish): string[] {
     .filter(Boolean);
 }
 
+function uniqueTerms(terms: string[]): string[] {
+  return [...new Set(terms.map(normalizeTerm).filter(Boolean))];
+}
+
+type DishFoods = { allergens: Set<Allergen>; entries: string[][]; words: Set<string> };
+
+const dishFoodsCache = new WeakMap<Dish, DishFoods>();
+
+/** Each dish is compared with every guest, so its text is only read once. */
+function dishFoods(dish: Dish): DishFoods {
+  let foods = dishFoodsCache.get(dish);
+  if (!foods) {
+    const entries = dishSearchTerms(dish).map(foodWords);
+    foods = { allergens: new Set(entries.flatMap(allergensIn)), entries, words: new Set(entries.flat()) };
+    dishFoodsCache.set(dish, foods);
+  }
+  return foods;
+}
+
 /** A term matches when every word of a food in it is a whole word in the dish. */
 export function dishMatchesTerms(dish: Dish, terms: string[]): string[] {
-  const dishWords = new Set(dishSearchTerms(dish).flatMap(foodWords));
-  const normalizedTerms = [...new Set(terms.map(normalizeTerm).filter(Boolean))];
+  const { words } = dishFoods(dish);
 
-  return normalizedTerms.filter((term) =>
-    splitFoods(term)
-      .map(guestFoodWords)
-      .some((words) => words.length > 0 && words.every((word) => dishWords.has(word)))
+  return uniqueTerms(terms).filter((term) =>
+    splitFoods(term).map(guestFoodWords).some((food) => food.length > 0 && food.every((word) => words.has(word)))
   );
 }
 
-const allergenAliases: Record<string, string> = {
-  dairy: "milk",
-  eggs: "egg",
-  peanuts: "peanut",
-  nuts: "nut",
-  soya: "soy",
-  soybean: "soy",
-  soybeans: "soy"
-};
-
-const allergenFamilies = new Set([
-  "milk", "egg", "peanut", "nut", "soy", "sesame", "shellfish", "fish", "gluten", "wheat", "barley", "rye"
-]);
-
-function allergenWords(value: string): string {
-  return normalizeTerm(value)
-    // Absence labels are not evidence that an allergen is present.
-    .replace(/\b(?:gluten|wheat|dairy|milk|egg|soy|peanut|nut|sesame|shellfish)[- ]free\b/g, " ")
-    .replace(/\b(coconut|almond|soy|oat|rice) milk\b/g, "$1")
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean)
-    .map((word) => {
-      if (allergenAliases[word]) return allergenAliases[word];
-      if (word.endsWith("ies")) return `${word.slice(0, -3)}y`;
-      if (word.endsWith("oes")) return word.slice(0, -2);
-      if (word.length > 3 && word.endsWith("s") && !word.endsWith("ss") && !word.endsWith("us")) return word.slice(0, -1);
-      return word;
-    })
-    .join(" ");
-}
-
+/** Known allergens match by family; any other food must be named in the dish. */
 export function dishMatchesAllergens(dish: Dish, terms: string[]): string[] {
-  const haystack = dishSearchTerms(dish).map((term) => ` ${allergenWords(term)} `);
-  return [...new Set(terms.map(normalizeTerm).filter(Boolean))].filter((term) => {
-    const words = allergenWords(term);
-    // Guests can qualify an allergen ("sesame seeds", "milk allergy").
-    // Match those families as whole words, without treating coconut as nut or milk.
-    const families = words.split(" ").filter((word) => allergenFamilies.has(word));
-    const ingredientWords = words.replace(/\b(?:allergy|product)\b/g, " ").replace(/\s+/g, " ").trim();
-    const searchTerms = families.length > 0 ? families : [ingredientWords];
-    return searchTerms.some((searchTerm) =>
-      searchTerm.length > 0 && haystack.some((entry) => entry.includes(` ${searchTerm} `))
-    );
-  });
+  const { allergens: dishAllergens, entries } = dishFoods(dish);
+
+  return uniqueTerms(terms).filter((term) =>
+    splitFoods(term).map(allergyWords).some((food) => {
+      const allergens = allergensIn(food);
+      return allergens.length > 0
+        ? allergens.some((allergen) => dishAllergens.has(allergen))
+        : entries.some((entry) => includesFood(entry, food));
+    })
+  );
 }
 
 function hasAnyTag(dish: Dish, tags: Set<string>): boolean {

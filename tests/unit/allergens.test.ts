@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import type { EventType } from "@/lib/domain";
+import { dishMatchesAllergens, dietViolation, evaluateDishForGuest } from "@/lib/menu-engine/constraints";
+import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
+import { demoGuests, demoRoom, dishCatalog, eventTypes } from "@/lib/seed-data";
+
+function blockedBy(allergy: string): string[] {
+  return dishCatalog.filter((dish) => dishMatchesAllergens(dish, [allergy]).length > 0).map((dish) => dish.id).sort();
+}
+
+function dish(id: string) {
+  const match = dishCatalog.find((item) => item.id === id);
+  if (!match) throw new Error(`Missing test dish ${id}`);
+  return match;
+}
+
+function guestAllergicTo(...allergies: string[]) {
+  return { ...demoGuests[0], preference: { ...demoGuests[0].preference, allergies, likes: [], dislikes: [] } };
+}
+
+describe("allergy matching", () => {
+  it.each([
+    ["milk", ["lactose", "Lactose intolerant", "dairy", "dairy-free", "cheese", "casein"]],
+    ["gluten", ["celiac", "coeliac disease", "gluten free", "no gluten"]],
+    ["wheat", ["bread", "flour"]],
+    ["soy", ["soya", "soybeans", "tofu", "soy milk"]],
+    ["sesame", ["tahini", "sesame seeds", "hummus"]],
+    ["shellfish", ["shrimp", "prawns", "crustaceans", "crab"]],
+    ["fish", ["salmon", "tuna"]],
+    ["eggs", ["egg", "egg whites", "mayonnaise"]],
+    ["peanuts", ["peanut", "peanut butter", "groundnuts"]],
+    ["tree nuts", ["almonds", "cashews", "nuts"]]
+  ])("treats other names for %s the same way", (allergen, names) => {
+    const expected = blockedBy(allergen);
+    expect(expected.length).toBeGreaterThan(0);
+    for (const name of names) expect(blockedBy(name), name).toEqual(expected);
+  });
+
+  it.each([
+    ["sesame", "hummus-vegetables"],
+    ["wheat", "beef-bulgogi-rice-bowl"],
+    ["eggs", "brownies"],
+    ["milk", "mochi-dessert"],
+    ["corn", "tortilla-chips-side"]
+  ])("finds %s in %s even though its label leaves it out", (allergy, dishId) => {
+    expect(blockedBy(allergy)).toContain(dishId);
+  });
+
+  it.each([
+    ["shellfish", "salmon-rice-bowl"],
+    ["fish", "shrimp-fajitas"],
+    ["milk", "coconut-rice-pudding"],
+    ["tree nuts", "coconut-rice-pudding"],
+    ["peanuts", "chickpea-curry"],
+    ["gluten", "gluten-free-pasta-bake"],
+    ["wheat", "tofu-vegetable-stir-fry"],
+    ["eggs", "roasted-vegetables"]
+  ])("does not block a safe dish: %s and %s", (allergy, dishId) => {
+    expect(blockedBy(allergy)).not.toContain(dishId);
+  });
+
+  it("reads several allergies written in one entry", () => {
+    const expected = [...new Set([...blockedBy("peanuts"), ...blockedBy("shellfish")])].sort();
+    for (const entry of ["peanuts and shrimp", "peanut/shellfish", "Peanuts & shellfish", "peanuts; crab"]) {
+      expect(blockedBy(entry), entry).toEqual(expected);
+    }
+    expect(blockedBy("seafood")).toEqual([...blockedBy("fish"), ...blockedBy("shellfish")].sort());
+  });
+
+  it("still matches foods outside the common allergens by name", () => {
+    expect(blockedBy("mushroom allergy")).toEqual(blockedBy("mushrooms"));
+    expect(blockedBy("mushrooms")).toContain("hotpot-mushroom-platter");
+    expect(blockedBy("black pepper")).toEqual([]);
+  });
+
+  it.each(["none", "N/A", "no known allergies", ""])("treats %j as no allergy", (entry) => {
+    expect(blockedBy(entry)).toEqual([]);
+  });
+
+  it("names the guest's own words in the conflict", () => {
+    const guest = guestAllergicTo("Lactose");
+    expect(evaluateDishForGuest(dish("garlic-bread"), guest)).toMatchObject({ safe: false, allergyMatches: ["lactose"] });
+    expect(dietViolation(dish("beef-bulgogi-rice-bowl"), "GLUTEN_FREE")).toBe("contains gluten");
+  });
+
+  // The tags come straight from the catalog, so this does not depend on the matching rules.
+  it.each([
+    ["lactose", "dairy"],
+    ["celiac", "gluten"],
+    ["almonds and peanuts", "nuts"],
+    ["tofu", "soy"],
+    ["tahini", "sesame"],
+    ["prawns", "shellfish"],
+    ["egg whites", "egg"]
+  ])("keeps %s out of every generated menu", (allergy, tag) => {
+    for (const eventType of eventTypes as EventType[]) {
+      const result = generateMenuPlans({
+        room: { ...demoRoom, eventType, totalBudgetCents: undefined }, guests: [guestAllergicTo(allergy)], dishes: dishCatalog
+      });
+      // Every Hotpot sauce contains soy and sesame, so "no safe menu" is a correct answer there.
+      if (eventType !== "HOTPOT") expect(result.kind, eventType).toBe("success");
+      const plans = result.kind === "success" ? result.plans : [];
+      const served = plans.flatMap((plan) => plan.dishes.flatMap(({ dish: item }) => item.ingredients));
+      expect(served.filter(({ ingredient }) => ingredient.tags.includes(tag)), eventType).toEqual([]);
+    }
+  });
+});
