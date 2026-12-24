@@ -1,7 +1,10 @@
 import type { Ingredient } from "@/lib/domain";
 import { foodWords, guestFoodWords } from "@/lib/menu-engine/food-words";
 
-const wheatNames = ["wheat", "bread", "breadcrumb", "bulgur", "couscous", "farro", "flour", "seitan", "semolina", "spelt"];
+const wheatNames = [
+  "wheat", "bread", "breadcrumb", "bulgur", "couscous", "farro", "flour", "seitan", "semolina", "spelt",
+  "soy sauce" // Brewed with wheat, unlike tamari.
+];
 
 /**
  * Names that point to each allergen. Guests and dishes are read with the same
@@ -16,7 +19,7 @@ const allergenNames = {
   egg: ["egg", "aioli", "albumin", "mayo", "mayonnaise", "meringue"],
   fish: ["fish", "anchovy", "cod", "halibut", "mackerel", "salmon", "sardine", "tilapia", "trout", "tuna"],
   shellfish: [
-    "shellfish", "shell fish", "calamari", "clam", "crab", "crawfish", "crayfish", "crustacean", "lobster",
+    "shellfish", "calamari", "clam", "crab", "crawfish", "crayfish", "crustacean", "lobster",
     "mollusc", "mollusk", "mussel", "octopus", "oyster", "prawn", "scallop", "shrimp", "squid"
   ],
   treeNut: ["nut", "almond", "cashew", "hazelnut", "macadamia", "marzipan", "pecan", "pistachio", "praline", "walnut"],
@@ -29,34 +32,47 @@ const allergenNames = {
 } as const;
 
 /**
- * What catalog ingredients usually contain, or count as, beyond their own name.
+ * What catalog ingredients usually contain, or are also called, beyond their own name.
  * Labels vary, so this leans towards leaving a dish out.
  */
 export const hiddenFoods: Record<string, string[]> = {
   apples: ["fruit"],
   beef: ["meat"],
+  "bell-pepper": ["pepper"],
+  "black-beans": ["bean"],
   broth: ["carrot", "celery", "garlic", "onion"],
-  "brownie-mix": ["chocolate", "cocoa", "egg"],
+  "brownie-mix": ["chocolate", "cocoa", "egg", "milk", "soy"],
+  "certified-oats": ["oat"],
   chicken: ["meat", "poultry"],
-  chickpeas: ["garbanzo bean"],
-  "curry-paste": ["chili", "garlic", "ginger", "onion"],
+  chickpeas: ["bean"],
+  "corn-tortillas": ["tortilla"],
+  "curry-paste": ["chili", "garlic", "ginger", "onion", "pepper", "shellfish"],
   fruit: [
-    "apple", "banana", "berry", "blueberry", "cantaloupe", "cherry", "citrus", "grape", "kiwi", "mango", "melon",
-    "orange", "peach", "pear", "pineapple", "plum", "raspberry", "strawberry", "watermelon"
+    "apple", "banana", "berry", "blueberry", "cantaloupe", "cherry", "citrus", "fruit", "grape", "kiwi", "mango",
+    "melon", "orange", "peach", "pear", "pineapple", "plum", "raspberry", "strawberry", "watermelon"
   ],
-  "gluten-free-pasta": ["corn", "rice"],
+  "gluten-free-pasta": ["corn", "pasta", "rice"],
   grapes: ["fruit"],
   hummus: ["chickpea", "garlic", "lemon", "sesame"],
   "ice-cream": ["egg"],
-  kimchi: ["cabbage", "chili", "fish", "garlic", "ginger", "onion", "shellfish"],
+  "iced-tea": ["tea"],
+  kimchi: ["cabbage", "chili", "fish", "garlic", "ginger", "onion", "pepper", "shellfish"],
   lemon: ["citrus", "fruit"],
   lemonade: ["citrus", "lemon"],
-  mochi: ["milk", "rice"], // Frozen mochi is often filled with ice cream.
+  mochi: ["egg", "milk", "rice"], // Frozen mochi is often filled with ice cream.
+  "olive-oil": ["olive"],
   oranges: ["citrus", "fruit"],
-  "peanut-sauce": ["chili", "garlic", "soy"],
+  "peanut-sauce": ["chili", "garlic", "pepper", "soy"],
   pork: ["meat"],
-  "soy-sauce": ["wheat"],
-  "tortilla-chips": ["corn"]
+  "tortilla-chips": ["corn", "tortilla"],
+  tortillas: ["tortilla"],
+  "wheat-pasta": ["pasta"]
+};
+
+/** Foods a guest may name without knowing which part they react to. */
+const guestFoods: Record<string, string[]> = {
+  hummus: ["hummus", "chickpea", "sesame"],
+  seafood: ["fish", "shellfish"]
 };
 
 export type Allergen = keyof typeof allergenNames;
@@ -90,5 +106,5 @@ export function ingredientFoods({ id, name }: Pick<Ingredient, "id" | "name">): 
 export function allergyWords(food: string): string[] {
   return guestFoodWords(food)
     .map((word) => word.replace(/_free$/, "")) // "Gluten-free" here means no gluten.
-    .flatMap((word) => word === "seafood" ? ["fish", "shellfish"] : word);
+    .flatMap((word) => guestFoods[word] ?? word);
 }

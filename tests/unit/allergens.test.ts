@@ -4,6 +4,7 @@ import { hiddenFoods } from "@/lib/menu-engine/allergens";
 import { dishMatchesAllergens, dietViolation, evaluateDishForGuest } from "@/lib/menu-engine/constraints";
 import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
 import { demoGuests, demoRoom, dishCatalog, eventTypes, ingredients } from "@/lib/seed-data";
+import { joinRoomSchema } from "@/lib/validations/forms";
 
 function blockedBy(allergy: string): string[] {
   return dishCatalog.filter((dish) => dishMatchesAllergens(dish, [allergy]).length > 0).map((dish) => dish.id).sort();
@@ -24,13 +25,14 @@ describe("allergy matching", () => {
     ["milk", ["lactose", "Lactose intolerant", "dairy", "dairy-free", "cheese", "casein"]],
     ["gluten", ["celiac", "coeliac disease", "gluten free", "no gluten"]],
     ["wheat", ["bread", "flour"]],
-    ["soy", ["soya", "soybeans", "tofu", "soy milk"]],
+    ["soy", ["soya", "soybeans", "soy beans", "tofu", "soy milk", "soya-milk", "soy flour"]],
     ["sesame", ["tahini", "sesame seeds"]],
     ["shellfish", ["shrimp", "prawns", "crustaceans", "crab"]],
     ["fish", ["salmon", "tuna"]],
-    ["eggs", ["egg", "egg whites", "mayonnaise"]],
-    ["peanuts", ["peanut", "peanut butter", "groundnuts"]],
-    ["tree nuts", ["almonds", "cashews", "nuts"]]
+    ["eggs", ["egg", "egg whites", "eggs free", "mayonnaise"]],
+    ["peanuts", ["peanut", "peanut butter", "peanut-butter", "groundnuts"]],
+    ["tree nuts", ["almonds", "almond milk", "cashews", "nuts", "nuts-free"]],
+    ["chickpeas", ["chick peas", "garbanzos", "gram flour"]]
   ])("treats other names for %s the same way", (allergen, names) => {
     const expected = blockedBy(allergen);
     expect(expected.length).toBeGreaterThan(0);
@@ -49,9 +51,15 @@ describe("allergy matching", () => {
     ["garlic", "chickpea-curry"],
     ["celery", "mushroom-hotpot-broth"],
     ["soy", "peanut-sesame-noodles"],
-    ["strawberries", "fruit-platter"]
+    ["strawberries", "fruit-platter"],
+    ["shellfish", "chickpea-curry"],
+    ["peppers", "kimchi-side"]
   ])("finds %s in %s even though its name leaves it out", (allergy, dishId) => {
     expect(blockedBy(allergy)).toContain(dishId);
+  });
+
+  it("blocks both main ingredients when a guest names hummus", () => {
+    expect(blockedBy("hummus")).toEqual(expect.arrayContaining(["hummus-vegetables", "buffet-chickpea-dip", "cucumber-salad"]));
   });
 
   it("lists hidden foods only for ingredients in the catalog", () => {
@@ -84,7 +92,16 @@ describe("allergy matching", () => {
       expect(blockedBy(entry), entry).toEqual(expected);
     }
     expect(blockedBy("seafood")).toEqual([...new Set([...blockedBy("fish"), ...blockedBy("shellfish")])].sort());
-    expect(blockedBy("strawberry mango peanut")).toEqual(["fruit-platter", "peanut-sesame-noodles"]);
+  });
+
+  it("does not lose a food when commas are missing or a list ends with \"and\"", () => {
+    const together = (...allergies: string[]) => [...new Set(allergies.flatMap(blockedBy))].sort();
+    expect(blockedBy("strawberry mango peanut")).toEqual(together("strawberry", "peanut"));
+    expect(blockedBy("eggs beans")).toEqual(together("eggs", "beans"));
+    expect(blockedBy("soy milk wheat")).toEqual(together("soy", "milk", "wheat"));
+    expect(blockedBy("shrimp peppers")).toEqual(together("shrimp", "peppers"));
+    const typed = joinRoomSchema.shape.allergies.parse("mushrooms, onions, and peppers");
+    expect(together(...typed)).toEqual(together("mushrooms", "onions", "peppers"));
   });
 
   it("still matches foods outside the common allergens by name", () => {
@@ -93,7 +110,7 @@ describe("allergy matching", () => {
     expect(blockedBy("black pepper")).toEqual([]);
   });
 
-  it.each(["none", "N/A", "no known allergies", ""])("treats %j as no allergy", (entry) => {
+  it.each(["none", "N/A", "no known allergies", "seasonal allergies", ""])("treats %j as no allergy", (entry) => {
     expect(blockedBy(entry)).toEqual([]);
   });
 
