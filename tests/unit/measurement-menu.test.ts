@@ -1,0 +1,266 @@
+import { describe, expect, it } from "vitest";
+import type { EventType, Guest } from "@/lib/domain";
+import { generateMenuPlansWithStats } from "@/lib/menu-engine/generate-menu-plans";
+import { planSatisfaction } from "@/lib/menu-engine/guest-satisfaction";
+import { demoGuests, demoRoom, dishCatalog, eventTypes } from "@/lib/seed-data";
+import { scaleCatalog } from "../../scripts/lib/measurement/catalogs";
+import { generateCases } from "../../scripts/lib/measurement/guest-groups";
+import {
+  digestOf,
+  measureCase,
+  measureFormat,
+  measureGrowth,
+  stableStringify,
+  summarizeFormat,
+  type CaseMeasurement,
+  type MeasurableMenuEngine
+} from "../../scripts/lib/measurement/menu-measurement";
+import { choose, countPossibleMenus } from "../../scripts/lib/measurement/search-space";
+import { mean, median, percentile, rounded } from "../../scripts/lib/measurement/statistics";
+
+/** A clock that reports the given run lengths, one after another. */
+function clockWithRuns(...durations: number[]): () => number {
+  const ticks = durations.flatMap((duration) => [0, duration]);
+  let index = 0;
+  return () => ticks[Math.min(index++, ticks.length - 1)];
+}
+
+const solvedCase = generateCases("BRUNCH", 40).find(
+  (item) => item.room.totalBudgetCents !== undefined && generateMenuPlansWithStats({ ...item, dishes: dishCatalog }).result.kind === "success"
+)!;
+const unsolvedCase = generateCases("BRUNCH", 40).find(
+  (item) => generateMenuPlansWithStats({ ...item, dishes: dishCatalog }).result.kind === "no-solution"
+)!;
+
+describe("summary numbers", () => {
+  it("returns null instead of NaN for an empty list", () => {
+    expect([mean([]), median([]), percentile([], 0.95), rounded(null, 2)]).toEqual([null, null, null, null]);
+  });
+
+  it("computes the mean, the median and nearest-rank percentiles", () => {
+    const oneToTen = [10, 3, 7, 1, 9, 2, 8, 4, 6, 5];
+    expect(mean(oneToTen)).toBe(5.5);
+    expect(median(oneToTen)).toBe(5.5);
+    expect(median([3, 1, 2])).toBe(2);
+    expect(percentile(oneToTen, 0.95)).toBe(10);
+    expect(percentile(oneToTen, 0.5)).toBe(5);
+    expect(percentile(oneToTen, 0)).toBe(1);
+    expect(oneToTen[0]).toBe(10);
+    expect(() => percentile(oneToTen, 1.5)).toThrow(RangeError);
+    expect(rounded(12.3456, 2)).toBe(12.35);
+  });
+});
+
+describe("answer fingerprints", () => {
+  it("gives equal text for equal values whatever the key order, and keeps list order", () => {
+    expect(stableStringify({ b: 1, a: { d: [2, 1], c: null } })).toBe('{"a":{"c":null,"d":[2,1]},"b":1}');
+    expect(stableStringify({ a: 1, b: undefined })).toBe(stableStringify({ a: 1 }));
+    expect(stableStringify([1, 2])).not.toBe(stableStringify([2, 1]));
+    expect(digestOf("tablesync")).toBe(digestOf("tablesync"));
+    expect(digestOf("tablesync")).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("search space size by formula", () => {
+  it("counts ways to choose", () => {
+    expect([choose(5, 2), choose(4, 0), choose(4, 4), choose(3, 5), choose(52, 5)]).toEqual([10, 1, 1, 0, 2598960]);
+  });
+
+  const unrestricted: Guest = {
+    ...demoGuests[0],
+    preference: { ...demoGuests[0].preference, dietType: "OMNIVORE", allergies: [], likes: [], dislikes: [], spiceLevel: "HOT" }
+  };
+  const combinationsFor = (eventType: EventType, dishes: typeof dishCatalog) =>
+    generateMenuPlansWithStats({ room: { ...demoRoom, eventType, totalBudgetCents: undefined }, guests: [unrestricted], dishes }).stats
+      .combinationsChecked;
+
+  it.each(eventTypes)("matches what the engine really checks for an unrestricted %s group", (eventType) => {
+    expect(countPossibleMenus(eventType, dishCatalog)).toBeGreaterThan(0);
+    expect(countPossibleMenus(eventType, dishCatalog)).toBe(combinationsFor(eventType, dishCatalog));
+  });
+
+  it.each(eventTypes.filter((eventType) => eventType !== "DINNER"))("still matches the engine on a doubled %s catalog", (eventType) => {
+    const doubled = scaleCatalog(dishCatalog, 2);
+    expect(countPossibleMenus(eventType, doubled)).toBe(combinationsFor(eventType, doubled));
+  });
+
+  it("grows much faster than the catalog and is zero for an unknown format", () => {
+    expect(countPossibleMenus("DINNER", scaleCatalog(dishCatalog, 2))).toBeGreaterThan(countPossibleMenus("DINNER", dishCatalog) * 50);
+    expect(countPossibleMenus("FESTIVAL" as EventType, dishCatalog)).toBe(0);
+  });
+});
+
+describe("measuring one room", () => {
+  it("records what the engine returned for a room with a plan", () => {
+    const { result, stats } = generateMenuPlansWithStats({ ...solvedCase, dishes: dishCatalog });
+    if (result.kind !== "success") throw new Error("expected a plan");
+    const measured = measureCase(generateMenuPlansWithStats, solvedCase, dishCatalog, { repeats: 3, now: clockWithRuns(5, 1, 3) });
+    const satisfaction = planSatisfaction(result.plans[0].dishes.map(({ dish }) => dish), solvedCase.guests);
+
+    expect(measured).toEqual({
+      caseId: solvedCase.id,
+      planFound: true,
+      noSolutionReasons: [],
+      plansReturned: result.plans.length,
+      combinationsChecked: stats.combinationsChecked,
+      lowestGuestSatisfaction: satisfaction.lowest,
+      averageGuestSatisfaction: satisfaction.average,
+      budgetUsePercent: (result.plans[0].estimatedCostCents * 100) / solvedCase.room.totalBudgetCents!,
+      runtimeMs: 3,
+      resultDigest: digestOf(stableStringify(result))
+    });
+    expect(measured.budgetUsePercent).toBeLessThanOrEqual(100);
+  });
+
+  it("records the reasons and leaves plan numbers empty for a room without a plan", () => {
+    const measured = measureCase(generateMenuPlansWithStats, unsolvedCase, dishCatalog, { repeats: 1 });
+    expect(measured).toMatchObject({
+      planFound: false,
+      plansReturned: 0,
+      lowestGuestSatisfaction: null,
+      averageGuestSatisfaction: null,
+      budgetUsePercent: null
+    });
+    expect(measured.noSolutionReasons.length).toBeGreaterThan(0);
+    expect(new Set(measured.noSolutionReasons).size).toBe(measured.noSolutionReasons.length);
+  });
+
+  it("leaves budget use empty when the room has no budget", () => {
+    const withoutBudget = { ...solvedCase, room: { ...solvedCase.room, totalBudgetCents: undefined } };
+    expect(measureCase(generateMenuPlansWithStats, withoutBudget, dishCatalog, { repeats: 1 })).toMatchObject({
+      planFound: true,
+      budgetUsePercent: null
+    });
+  });
+
+  it("times a slow run only once", () => {
+    let calls = 0;
+    const counting: MeasurableMenuEngine = (input) => {
+      calls += 1;
+      return generateMenuPlansWithStats(input);
+    };
+    const measured = measureCase(counting, solvedCase, dishCatalog, { repeats: 5, singleRunAboveMs: 250, now: clockWithRuns(300) });
+    expect(calls).toBe(1);
+    expect(measured.runtimeMs).toBe(300);
+    measureCase(counting, solvedCase, dishCatalog, { repeats: 5, singleRunAboveMs: 250, now: clockWithRuns(2, 2, 2, 2, 2) });
+    expect(calls).toBe(6);
+  });
+
+  it("refuses an engine that answers the same room in two different ways", () => {
+    let calls = 0;
+    const unstable: MeasurableMenuEngine = (input) => {
+      const outcome = generateMenuPlansWithStats(input);
+      calls += 1;
+      return calls % 2 === 0 ? { ...outcome, result: { kind: "success", plans: [] } } : outcome;
+    };
+    expect(() => measureCase(unstable, solvedCase, dishCatalog, { repeats: 2 })).toThrow(/two different answers/);
+  });
+});
+
+describe("summarizing a format", () => {
+  const room = (overrides: Partial<CaseMeasurement>): CaseMeasurement => ({
+    caseId: "x",
+    planFound: true,
+    noSolutionReasons: [],
+    plansReturned: 3,
+    combinationsChecked: 100,
+    lowestGuestSatisfaction: 50,
+    averageGuestSatisfaction: 70,
+    budgetUsePercent: 80,
+    runtimeMs: 2,
+    resultDigest: "d",
+    ...overrides
+  });
+  const unsolved = (id: string, reasons: CaseMeasurement["noSolutionReasons"], runtimeMs: number) =>
+    room({
+      caseId: id,
+      planFound: false,
+      noSolutionReasons: reasons,
+      plansReturned: 0,
+      combinationsChecked: 40,
+      lowestGuestSatisfaction: null,
+      averageGuestSatisfaction: null,
+      budgetUsePercent: null,
+      runtimeMs
+    });
+
+  it("adds up rooms, reasons, work, satisfaction, budget use and time", () => {
+    const summary = summarizeFormat("DINNER", [
+      room({ caseId: "a", lowestGuestSatisfaction: 40, averageGuestSatisfaction: 60, budgetUsePercent: 90, runtimeMs: 1 }),
+      room({ caseId: "b", plansReturned: 2, combinationsChecked: 300, lowestGuestSatisfaction: 60, averageGuestSatisfaction: 80, budgetUsePercent: null, runtimeMs: 4 }),
+      unsolved("c", ["BUDGET_LIMIT"], 2),
+      unsolved("d", ["GUEST_COVERAGE", "BUDGET_LIMIT"], 3)
+    ]);
+
+    expect(summary.eventType).toBe("DINNER");
+    expect(summary.rooms).toBe(4);
+    expect(summary.results).toMatchObject({
+      plansFound: 2,
+      plansFoundPercent: 50,
+      noSolutionReasons: { BUDGET_LIMIT: 2, GUEST_COVERAGE: 1 },
+      plansPerSolvedRoom: 2.5,
+      combinationsChecked: { mean: 120, median: 70, max: 300, total: 480 },
+      lowestGuestSatisfaction: { mean: 50, worstRoom: 40 },
+      averageGuestSatisfaction: { mean: 70 },
+      budgetUsePercent: { mean: 90, rooms: 1 }
+    });
+    expect(summary.timing).toEqual({ medianMs: 2.5, p95Ms: 4, maxMs: 4, totalMs: 10 });
+  });
+
+  it("stays valid when no room got a plan", () => {
+    const summary = summarizeFormat("HOTPOT", [unsolved("a", ["MISSING_REQUIRED_DISH"], 1)]);
+    expect(summary.results).toMatchObject({
+      plansFound: 0,
+      plansFoundPercent: 0,
+      plansPerSolvedRoom: null,
+      lowestGuestSatisfaction: { mean: null, worstRoom: null },
+      averageGuestSatisfaction: { mean: null },
+      budgetUsePercent: { mean: null, rooms: 0 }
+    });
+    expect(() => JSON.parse(JSON.stringify(summary))).not.toThrow();
+  });
+
+  it("changes the output fingerprint when any room's answer changes", () => {
+    const rooms = [room({ caseId: "a", resultDigest: "1" }), room({ caseId: "b", resultDigest: "2" })];
+    const changed = [rooms[0], { ...rooms[1], resultDigest: "3" }];
+    expect(summarizeFormat("DINNER", rooms).results.outputDigest).toBe(summarizeFormat("DINNER", rooms).results.outputDigest);
+    expect(summarizeFormat("DINNER", changed).results.outputDigest).not.toBe(summarizeFormat("DINNER", rooms).results.outputDigest);
+  });
+});
+
+describe("measuring a whole format", () => {
+  const options = { rooms: 12, repeats: 1, baseSeed: 7 };
+
+  it("gives identical results on every run; only the timing may differ", () => {
+    const first = measureFormat(generateMenuPlansWithStats, "PICNIC", dishCatalog, options);
+    const second = measureFormat(generateMenuPlansWithStats, "PICNIC", dishCatalog, options);
+    expect(second.results).toEqual(first.results);
+    expect(first.rooms).toBe(12);
+    expect(first.results.plansFound).toBeGreaterThan(0);
+    expect(first.results.combinationsChecked.max).toBeLessThanOrEqual(countPossibleMenus("PICNIC", dishCatalog));
+  });
+
+  it("notices an engine that returns different plans", () => {
+    const fewerPlans: MeasurableMenuEngine = (input) => {
+      const outcome = generateMenuPlansWithStats(input);
+      return outcome.result.kind === "success"
+        ? { ...outcome, result: { kind: "success", plans: outcome.result.plans.slice(0, 1) } }
+        : outcome;
+    };
+    const real = measureFormat(generateMenuPlansWithStats, "PICNIC", dishCatalog, options);
+    const changed = measureFormat(fewerPlans, "PICNIC", dishCatalog, options);
+    expect(changed.results.outputDigest).not.toBe(real.results.outputDigest);
+    expect(changed.results.plansFound).toBe(real.results.plansFound);
+  });
+
+  it("measures the same rooms on a larger made-up catalog", () => {
+    const plain = measureGrowth(generateMenuPlansWithStats, "BRUNCH", dishCatalog, { catalogSize: 1, rooms: 4, repeats: 1, baseSeed: 7 });
+    const doubled = measureGrowth(generateMenuPlansWithStats, "BRUNCH", dishCatalog, { catalogSize: 2, rooms: 4, repeats: 1, baseSeed: 7 });
+    expect(plain).toMatchObject({ eventType: "BRUNCH", catalogSize: 1, dishes: dishCatalog.length, rooms: 4 });
+    expect(doubled).toMatchObject({ catalogSize: 2, dishes: dishCatalog.length * 2, rooms: 4 });
+    expect(doubled.possibleMenus).toBe(countPossibleMenus("BRUNCH", scaleCatalog(dishCatalog, 2, 7)));
+    expect(doubled.combinationsChecked.max!).toBeLessThanOrEqual(doubled.possibleMenus);
+    expect(doubled.combinationsChecked.mean!).toBeGreaterThan(plain.combinationsChecked.mean!);
+    expect(doubled.plansFound).toBeGreaterThanOrEqual(plain.plansFound);
+  });
+});

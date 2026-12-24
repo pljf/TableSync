@@ -85,6 +85,7 @@ Follow the [operations runbook](deployment/STAGING_OPERATIONS_RUNBOOK.md) for ma
 | `npm run build` | Build the production application. |
 | `npm run test:e2e` | Run production-build Playwright acceptance scenarios. |
 | `npm run audit:performance` | Run Lighthouse performance gates. |
+| `npm run measure` | Measure the menu engine on seeded, made-up rooms and larger catalogs. Add `-- --help` for options. |
 | `npm run security:secrets` | Scan for committed secrets. |
 | `npm run db:studio` | Inspect the local database with Prisma Studio. |
 
