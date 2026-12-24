@@ -70,6 +70,15 @@ describe("room action recovery", () => {
     expect(result).not.toHaveProperty("sessionToken");
   });
 
+  it("saves ticked and typed allergies together without repeats", async () => {
+    const data = roomForm();
+    data.delete("allergies");
+    for (const allergy of ["milk", "tree nuts", "kiwi, Milk , mushrooms"]) data.append("allergies", allergy);
+    await createRoomAction({ status: "idle" }, data);
+    const preferences = mocks.createRoom.mock.calls[0][2].preference;
+    expect(preferences.allergies).toEqual(["Milk", "tree nuts", "kiwi", "mushrooms"]);
+  });
+
   it.each(["name", "dietType", "spiceLevel"])("requires the creator's %s before creating any room", async (field) => {
     const data = roomForm();
     data.delete(field);
