@@ -4,6 +4,7 @@ import { updateGuestPreferencesAction } from "@/app/actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { MutationForm } from "@/components/ui/mutation-form";
 import { DietaryNote } from "@/components/menu/dietary-note";
+import { UncheckedAllergiesNote } from "@/components/menu/unchecked-allergies-note";
 import { AllergyFields } from "@/components/rooms/allergy-fields";
 import { GuestList } from "@/components/rooms/guest-list";
 import { RoomExpiryNotice } from "@/components/rooms/room-expiry-notice";
@@ -51,6 +52,7 @@ export default async function GuestPreferencePage({ searchParams }: PageProps) {
           ))}</div>
         </nav> : null}
         {query.saved === "1" && !query.updated ? <div className="feedback success-feedback" role="status">Preferences saved. This browser can securely update them until voting starts.</div> : null}
+        <UncheckedAllergiesNote guests={[guest]} />
         <RoomExpiryNotice createdAt={room.createdAt} dateTime={room.dateTime} />
         {!canEdit ? (
           <article className="card empty-state">
