@@ -13,18 +13,19 @@ function noteFor(...allergies: string[]): string {
 
 describe("allergies the menu check does not recognize", () => {
   it("lists misspelled and unknown foods in the guest's own words", () => {
-    expect(uncheckedAllergies(["peanutt", "Kiwi", "milk"])).toEqual(["peanutt", "Kiwi"]);
-    expect(uncheckedAllergies(["shrimp and mango", "mustard/celery"])).toEqual(["mango", "mustard", "celery"]);
+    expect(uncheckedAllergies(["peanutt", "Mustard", "milk"])).toEqual(["peanutt", "Mustard"]);
+    expect(uncheckedAllergies(["shrimp and papaya", "mustard/celery"])).toEqual(["papaya", "mustard"]);
     expect(uncheckedAllergies(["black pepper", "花生"])).toEqual(["black pepper", "花生"]);
+    expect(uncheckedAllergies(["vegan", "spicy food"])).toEqual(["vegan", "spicy food"]);
   });
 
   it("lists a food once when several guests name it", () => {
-    expect(uncheckedAllergies(["kiwi", "Kiwi", "KIWI"])).toHaveLength(1);
+    expect(uncheckedAllergies(["mustard", "Mustard", "MUSTARD"])).toHaveLength(1);
   });
 
   it("stays quiet for known allergens, catalog foods and empty answers", () => {
     expect(uncheckedAllergies(commonAllergies.map(({ value }) => value))).toEqual([]);
-    expect(uncheckedAllergies(["lactose", "Celiac disease", "tahini", "seafood", "mushroom allergy"])).toEqual([]);
+    expect(uncheckedAllergies(["lactose", "Celiac disease", "tahini", "seafood", "mushroom allergy", "tomato sauce", "kiwi"])).toEqual([]);
     expect(uncheckedAllergies(Object.values(ingredients).map(({ name }) => name))).toEqual([]);
     expect(uncheckedAllergies(["none", "N/A", "no allergies", ""])).toEqual([]);
   });
@@ -32,8 +33,8 @@ describe("allergies the menu check does not recognize", () => {
   it("warns that menus may still include the food", () => {
     expect(noteFor("milk", "peanutt")).toContain("Not checked: peanutt.");
     expect(noteFor("milk", "peanutt")).toContain("this allergy, so menus may still include it");
-    expect(noteFor("kiwi", "mango")).toContain("Not checked: kiwi, mango.");
-    expect(noteFor("kiwi", "mango")).toContain("these allergies, so menus may still include them");
+    expect(noteFor("mustard", "papaya")).toContain("Not checked: mustard, papaya.");
+    expect(noteFor("mustard", "papaya")).toContain("these allergies, so menus may still include them");
     expect(noteFor("milk", "peanuts")).toBe("");
   });
 });

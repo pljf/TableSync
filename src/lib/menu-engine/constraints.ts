@@ -1,5 +1,5 @@
 import type { DietType, Dish, Guest, PlanWarning, SpiceLevel } from "@/lib/domain";
-import { allergensIn, allergyWords, includesFood, type Allergen } from "@/lib/menu-engine/allergens";
+import { allergensIn, allergyWords, includesFood, ingredientFoods, namesFood, type Allergen } from "@/lib/menu-engine/allergens";
 import { foodWords, guestFoodWords, splitFoods } from "@/lib/menu-engine/food-words";
 
 const spiceRank: Record<SpiceLevel, number> = {
@@ -33,7 +33,13 @@ function uniqueTerms(terms: string[]): string[] {
   return [...new Set(terms.map(normalizeTerm).filter(Boolean))];
 }
 
-type DishFoods = { allergens: Set<Allergen>; entries: string[][]; words: Set<string> };
+type DishFoods = {
+  allergens: Set<Allergen>;
+  /** Every ingredient, with what it usually contains. */
+  ingredients: string[][];
+  texts: string[][];
+  words: Set<string>;
+};
 
 const dishFoodsCache = new WeakMap<Dish, DishFoods>();
 
@@ -41,8 +47,14 @@ const dishFoodsCache = new WeakMap<Dish, DishFoods>();
 function dishFoods(dish: Dish): DishFoods {
   let foods = dishFoodsCache.get(dish);
   if (!foods) {
-    const entries = dishSearchTerms(dish).map(foodWords);
-    foods = { allergens: new Set(entries.flatMap(allergensIn)), entries, words: new Set(entries.flat()) };
+    const terms = dishSearchTerms(dish).map(foodWords);
+    const ingredients = dish.ingredients.flatMap(({ ingredient }) => ingredientFoods(ingredient));
+    foods = {
+      allergens: new Set([...terms, ...ingredients].flatMap(allergensIn)),
+      ingredients,
+      texts: [dish.name, dish.description ?? ""].map(foodWords),
+      words: new Set(terms.flat())
+    };
     dishFoodsCache.set(dish, foods);
   }
   return foods;
@@ -57,17 +69,16 @@ export function dishMatchesTerms(dish: Dish, terms: string[]): string[] {
   );
 }
 
-/** Known allergens match by family; any other food must be named in the dish. */
+/** An allergy matches a shared allergen, an ingredient, or a food named in the dish's text. */
 export function dishMatchesAllergens(dish: Dish, terms: string[]): string[] {
-  const { allergens: dishAllergens, entries } = dishFoods(dish);
+  const { allergens, ingredients, texts } = dishFoods(dish);
 
   return uniqueTerms(terms).filter((term) =>
-    splitFoods(term).map(allergyWords).some((food) => {
-      const allergens = allergensIn(food);
-      return allergens.length > 0
-        ? allergens.some((allergen) => dishAllergens.has(allergen))
-        : entries.some((entry) => includesFood(entry, food));
-    })
+    splitFoods(term).map(allergyWords).some((food) =>
+      allergensIn(food).some((allergen) => allergens.has(allergen)) ||
+      ingredients.some((ingredient) => namesFood(food, ingredient)) ||
+      texts.some((text) => includesFood(text, food))
+    )
   );
 }
 

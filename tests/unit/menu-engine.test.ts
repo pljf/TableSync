@@ -31,7 +31,8 @@ function expectSuccessfulPlans(result: MenuGenerationResult) {
 describe("menu engine constraints", () => {
   it("matches milk allergies to dairy ingredients and common plural allergen names", () => {
     expect(dishMatchesAllergens(dish("gluten-free-pasta-bake"), ["milk"])).toEqual(["milk"]);
-    expect(dishMatchesAllergens(dish("peanut-sesame-noodles"), ["peanuts", "soya"])).toEqual(["peanuts"]);
+    // Bottled peanut sauce usually contains soy too.
+    expect(dishMatchesAllergens(dish("peanut-sesame-noodles"), ["peanuts", "soya", "eggs"])).toEqual(["peanuts", "soya"]);
     expect(dishMatchesAllergens(dish("tofu-vegetable-stir-fry"), ["soybeans"])).toEqual(["soybeans"]);
     expect(dishMatchesAllergens(dish("roasted-vegetables"), ["carrot", "onions"])).toEqual(["carrot", "onions"]);
     expect(dishMatchesAllergens(dish("tomato-hotpot-broth"), ["tomato"])).toEqual(["tomato"]);

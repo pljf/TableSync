@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { EventType } from "@/lib/domain";
+import { hiddenFoods } from "@/lib/menu-engine/allergens";
 import { dishMatchesAllergens, dietViolation, evaluateDishForGuest } from "@/lib/menu-engine/constraints";
 import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
-import { demoGuests, demoRoom, dishCatalog, eventTypes } from "@/lib/seed-data";
+import { demoGuests, demoRoom, dishCatalog, eventTypes, ingredients } from "@/lib/seed-data";
 
 function blockedBy(allergy: string): string[] {
   return dishCatalog.filter((dish) => dishMatchesAllergens(dish, [allergy]).length > 0).map((dish) => dish.id).sort();
@@ -24,7 +25,7 @@ describe("allergy matching", () => {
     ["gluten", ["celiac", "coeliac disease", "gluten free", "no gluten"]],
     ["wheat", ["bread", "flour"]],
     ["soy", ["soya", "soybeans", "tofu", "soy milk"]],
-    ["sesame", ["tahini", "sesame seeds", "hummus"]],
+    ["sesame", ["tahini", "sesame seeds"]],
     ["shellfish", ["shrimp", "prawns", "crustaceans", "crab"]],
     ["fish", ["salmon", "tuna"]],
     ["eggs", ["egg", "egg whites", "mayonnaise"]],
@@ -38,12 +39,30 @@ describe("allergy matching", () => {
 
   it.each([
     ["sesame", "hummus-vegetables"],
+    ["chickpeas", "hummus-vegetables"],
     ["wheat", "beef-bulgogi-rice-bowl"],
     ["eggs", "brownies"],
     ["milk", "mochi-dessert"],
-    ["corn", "tortilla-chips-side"]
-  ])("finds %s in %s even though its label leaves it out", (allergy, dishId) => {
+    ["corn", "tortilla-chips-side"],
+    ["shrimp", "kimchi-side"],
+    ["cabbage", "beef-bulgogi-rice-bowl"],
+    ["garlic", "chickpea-curry"],
+    ["celery", "mushroom-hotpot-broth"],
+    ["soy", "peanut-sesame-noodles"],
+    ["strawberries", "fruit-platter"]
+  ])("finds %s in %s even though its name leaves it out", (allergy, dishId) => {
     expect(blockedBy(allergy)).toContain(dishId);
+  });
+
+  it("lists hidden foods only for ingredients in the catalog", () => {
+    expect(Object.keys(hiddenFoods).filter((id) => !ingredients[id])).toEqual([]);
+  });
+
+  it("checks the ingredient behind a prepared or described food", () => {
+    expect(blockedBy("tomato sauce")).toEqual(blockedBy("tomatoes"));
+    expect(blockedBy("fresh apples")).toEqual(blockedBy("apple"));
+    expect(blockedBy("steamed rice")).toEqual(blockedBy("rice"));
+    expect(blockedBy("oyster mushrooms")).toEqual(expect.arrayContaining(blockedBy("mushrooms")));
   });
 
   it.each([
@@ -64,7 +83,8 @@ describe("allergy matching", () => {
     for (const entry of ["peanuts and shrimp", "peanut/shellfish", "Peanuts & shellfish", "peanuts; crab"]) {
       expect(blockedBy(entry), entry).toEqual(expected);
     }
-    expect(blockedBy("seafood")).toEqual([...blockedBy("fish"), ...blockedBy("shellfish")].sort());
+    expect(blockedBy("seafood")).toEqual([...new Set([...blockedBy("fish"), ...blockedBy("shellfish")])].sort());
+    expect(blockedBy("strawberry mango peanut")).toEqual(["fruit-platter", "peanut-sesame-noodles"]);
   });
 
   it("still matches foods outside the common allergens by name", () => {
