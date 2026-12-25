@@ -48,7 +48,7 @@ function parseGuestPreferenceForm(formData: FormData) {
     name: formData.get("name"),
     email: optionalValue(formData, "email") ?? "",
     dietType: formData.get("dietType"),
-    allergies: optionalValue(formData, "allergies"),
+    allergies: formData.getAll("allergies").join(","), // Checked boxes plus the text field.
     dislikes: optionalValue(formData, "dislikes"),
     likes: optionalValue(formData, "likes"),
     spiceLevel: formData.get("spiceLevel"),

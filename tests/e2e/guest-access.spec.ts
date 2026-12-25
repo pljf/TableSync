@@ -104,7 +104,7 @@ async function createGuestRoom(page: Page, title: string, options: { publicShare
       await expect(page.getByLabel("Total budget", { exact: true })).toHaveValue("120");
       await expect(page.getByLabel("Name", { exact: true })).toHaveValue(creator.name);
       await expect(page.getByRole("combobox", { name: "Diet type", exact: true })).toHaveValue(creator.diet);
-      await expect(page.getByLabel("Allergies", { exact: true })).toHaveValue(creator.allergies ?? "");
+      await expect(page.getByLabel("Other allergies", { exact: true })).toHaveValue(creator.allergies ?? "");
       await expect(page.getByRole("button", { name: "Create room", exact: true })).toBeEnabled();
       await expect(page).toHaveURL(/\/rooms\/new$/);
     } finally {
@@ -240,7 +240,8 @@ test.describe("public guest access", () => {
     await expect(page.getByRole("heading", { name: "Your preferences", exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Guest host diner");
     await expect(page.getByRole("combobox", { name: "Diet type", exact: true })).toHaveValue("VEGETARIAN");
-    await expect(page.getByLabel("Allergies", { exact: true })).toHaveValue("peanut");
+    await expect(page.getByRole("checkbox", { name: "Peanuts", exact: true })).toBeChecked();
+    await expect(page.getByLabel("Other allergies", { exact: true })).toHaveValue("");
     await expect(page.getByLabel("Liked ingredients", { exact: true })).toHaveValue("tofu, rice");
     await expect(page.getByRole("textbox", { name: "Notes", exact: true })).toHaveValue(privateNote);
     await expect(page.getByLabel("I can bring groceries or food", { exact: true })).toBeChecked();

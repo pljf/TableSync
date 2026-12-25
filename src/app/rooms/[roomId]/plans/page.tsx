@@ -14,6 +14,7 @@ import { getRoomBundle } from "@/lib/store";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { MutationForm } from "@/components/ui/mutation-form";
 import { DietaryNote } from "@/components/menu/dietary-note";
+import { UncheckedAllergiesNote } from "@/components/menu/unchecked-allergies-note";
 import { PotluckContributions } from "@/components/menu/potluck-contributions";
 import { EventPreparationNotes } from "@/components/menu/event-preparation-notes";
 import { eventFormats } from "@/lib/event-formats";
@@ -174,6 +175,7 @@ export default async function RoomPlansPage({ params }: PageProps) {
       ) : null}
       {bundle.room.generationReport ? <div id="generation-report"><NoSolutionPanel report={bundle.room.generationReport} editRoomHref={isHost && canGenerate ? `/rooms/${bundle.room.id}/edit` : undefined} /></div> : null}
       <DietaryNote />
+      <UncheckedAllergiesNote guests={bundle.guests} />
       {bundle.plans.length > 0 ? (
         <MenuPlanReview
           plans={bundle.plans}

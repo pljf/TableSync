@@ -14,6 +14,8 @@
 
 Creators can vote using the response saved during room creation. For an older room without a creator response, choose **Add my preferences** before moving to voting.
 
+Tick common allergies in the list and type any others next to it. Other names count too: lactose is treated as milk, and tahini as sesame. If TableSync does not recognize an allergy, it shows **Not checked** on your preferences, the room overview, and the Plans page. Check the spelling, or go over the menu together, because menus may still include that food.
+
 The menu planner considers diets, allergies, preferences, the room budget, and spice tolerance. Complete religious-diet certification rules are not implemented. Costs are estimates.
 
 ## Shopping budgets and estimates

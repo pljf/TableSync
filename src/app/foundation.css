@@ -229,6 +229,9 @@ input[readonly] { color: var(--muted); background: #f9f9f1; }
 .checkbox-label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 500; }
 .checkbox-label input { width: 19px; min-width: 19px; height: 19px; min-height: 19px; margin: 0; accent-color: var(--primary); }
 .checkbox-label.standalone { align-self: end; }
+.allergy-fields { grid-column: 1 / -1; display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.allergy-fields legend { padding: 0; margin-bottom: 4px; font-size: 0.84rem; font-weight: 600; }
+.allergy-options { display: grid; grid-template-columns: repeat(auto-fill,minmax(112px,1fr)); column-gap: 14px; }
 .form-actions { align-items: stretch; }
 .form-card > .form-actions, .form-card > fieldset > .form-actions { margin-top: 4px; padding-top: 22px; border-top: 1px solid var(--border); }
 .feedback { padding: 15px 18px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.88rem; }
