@@ -5,9 +5,13 @@ Results written by `npm run measure`. Each file is one run.
 | File | What was measured | Commit measured |
 | --- | --- | --- |
 | [`baseline.json`](baseline.json) | The original engine, which builds every possible menu and then filters | `defc64a` |
-| [`branch-and-bound.json`](branch-and-bound.json) | The branch-and-bound engine and the try-everything reference, on the same rooms in the same run | `4ce11b8` |
+| [`branch-and-bound.json`](branch-and-bound.json) | The branch-and-bound engine and the try-everything reference, on the same rooms in the same run | `8939693` |
 
-The reference in `tests/reference/` is the original engine, kept unchanged. Its reproducible results in `branch-and-bound.json` are identical to those in `baseline.json`.
+The reference in `tests/reference/` is the original engine, kept unchanged.
+
+The two files were measured on different rules. Between them, the allergy matching was corrected, which changed which dishes count as safe for a guest. For Dinner the reference's reproducible results in `branch-and-bound.json` therefore differ from `baseline.json` (for example 2,666,634 menus checked instead of 3,094,581). For the other six formats they are identical. An earlier run of `branch-and-bound.json`, at commit `4ce11b8` before the correction, matched `baseline.json` in all seven formats.
+
+To compare the two engines, use the numbers inside `branch-and-bound.json`, where both ran on the same code.
 
 ## How to read a file
 

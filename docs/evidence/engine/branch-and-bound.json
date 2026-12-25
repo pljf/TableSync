@@ -6,13 +6,13 @@
       "exhaustive": "exhaustive search (the reference: tries every combination)",
       "branch-and-bound": "branch and bound (the app's engine)"
     },
-    "generatedAt": "2026-12-25T01:33:49.593Z",
-    "commit": "4ce11b821175d9f0b281f769f352b87478b50343",
+    "generatedAt": "2026-12-25T14:18:55.433Z",
+    "commit": "893969383eb52933399d7bb748469fabd353db52",
     "uncommittedChanges": false,
     "machine": {
       "node": "v22.24.0",
       "platform": "linux x64",
-      "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+      "cpu": "Intel(R) Xeon(R) Processor @ 2.80GHz",
       "cpuCount": 2,
       "memoryGb": 8
     },
@@ -223,10 +223,10 @@
             },
             "plansPerSolvedRoom": 2.99,
             "combinationsChecked": {
-              "mean": 10315.3,
-              "median": 8100,
+              "mean": 8888.8,
+              "median": 5670,
               "max": 24948,
-              "total": 3094581
+              "total": 2666634
             },
             "branchesCutPerRoom": {
               "budget": 0,
@@ -234,23 +234,23 @@
               "score": 0
             },
             "lowestGuestSatisfaction": {
-              "mean": 52.83,
+              "mean": 53.5,
               "worstRoom": 33.33
             },
             "averageGuestSatisfaction": {
-              "mean": 63.05
+              "mean": 63.58
             },
             "budgetUsePercent": {
-              "mean": 85.98,
+              "mean": 86.15,
               "rooms": 190
             },
-            "outputDigest": "a4a56f71c82a4029c049da4ed1489757e733b8e28204036d6b62eb3acd18cc4e"
+            "outputDigest": "917655748cf3eb83ad258bcbe1d9837f4bf52626e6d17cb24f2dff3f71282467"
           },
           "timing": {
-            "medianMs": 19.518,
-            "p95Ms": 60.48,
-            "maxMs": 94.827,
-            "totalMs": 7518.418
+            "medianMs": 13.749,
+            "p95Ms": 61.5,
+            "maxMs": 99.476,
+            "totalMs": 6298.27
           }
         },
         {
@@ -291,10 +291,10 @@
             "outputDigest": "268484c2bbb63ee646b464f079e6e9aee6feb2ec8ff70b3084b17dcb303bce20"
           },
           "timing": {
-            "medianMs": 2.974,
-            "p95Ms": 5.292,
-            "maxMs": 6.384,
-            "totalMs": 913.235
+            "medianMs": 1.535,
+            "p95Ms": 3.351,
+            "maxMs": 4.572,
+            "totalMs": 494.633
           }
         },
         {
@@ -334,10 +334,10 @@
             "outputDigest": "671e464ae35104f87a327e6a2c5ae2264320f5a206d069ba4d10306d102d2a61"
           },
           "timing": {
-            "medianMs": 4.205,
-            "p95Ms": 8.144,
-            "maxMs": 14.822,
-            "totalMs": 1326.99
+            "medianMs": 2.169,
+            "p95Ms": 4.992,
+            "maxMs": 8.157,
+            "totalMs": 713.643
           }
         },
         {
@@ -375,10 +375,10 @@
             "outputDigest": "b0f3ed0b88420d69f8c728c47f2a1ebe597a66e4669cb4c644a631beb0774d71"
           },
           "timing": {
-            "medianMs": 5.89,
-            "p95Ms": 10.802,
-            "maxMs": 14.442,
-            "totalMs": 1820.298
+            "medianMs": 2.874,
+            "p95Ms": 5.767,
+            "maxMs": 10.585,
+            "totalMs": 948.783
           }
         },
         {
@@ -416,10 +416,10 @@
             "outputDigest": "d77820937f0c17b1b2e71086d68df29578b5fa6bc6e5cfb425a589ad383b80e5"
           },
           "timing": {
-            "medianMs": 4.867,
-            "p95Ms": 9.383,
-            "maxMs": 14.718,
-            "totalMs": 1504.836
+            "medianMs": 2.275,
+            "p95Ms": 5.359,
+            "maxMs": 9.157,
+            "totalMs": 769.289
           }
         },
         {
@@ -457,10 +457,10 @@
             "outputDigest": "b1ad3a36eb1e45a50cfa2e81e96e80bcd8e3f850d4c236629b997c61b71119c5"
           },
           "timing": {
-            "medianMs": 3.168,
-            "p95Ms": 5.302,
-            "maxMs": 6.115,
-            "totalMs": 951.693
+            "medianMs": 1.625,
+            "p95Ms": 3.163,
+            "maxMs": 4.625,
+            "totalMs": 518.824
           }
         },
         {
@@ -499,10 +499,10 @@
             "outputDigest": "5c0a95ea019e29534e6aa6d72b30962362b991477eb36cd7d3d9e53b8990de6b"
           },
           "timing": {
-            "medianMs": 4.606,
-            "p95Ms": 7.237,
-            "maxMs": 10.832,
-            "totalMs": 1361.142
+            "medianMs": 1.993,
+            "p95Ms": 4.053,
+            "maxMs": 5.628,
+            "totalMs": 646.015
           }
         }
       ],
@@ -519,13 +519,13 @@
               "rooms": 5,
               "plansFound": 3,
               "combinationsChecked": {
-                "mean": 14997.6,
+                "mean": 12900.6,
                 "max": 24948
               },
               "timing": {
-                "medianMs": 70.418,
-                "maxMs": 91.043,
-                "totalMs": 284.922
+                "medianMs": 57.013,
+                "maxMs": 103.159,
+                "totalMs": 271.044
               }
             },
             {
@@ -537,13 +537,13 @@
               "rooms": 5,
               "plansFound": 3,
               "combinationsChecked": {
-                "mean": 914812.8,
+                "mean": 789756,
                 "max": 1519518
               },
               "timing": {
-                "medianMs": 3328.438,
-                "maxMs": 6788.55,
-                "totalMs": 17970.732
+                "medianMs": 3759.994,
+                "maxMs": 6950.345,
+                "totalMs": 16130.221
               }
             },
             {
@@ -596,9 +596,9 @@
                 "max": 18
               },
               "timing": {
-                "medianMs": 3.763,
-                "maxMs": 4.928,
-                "totalMs": 19.334
+                "medianMs": 1.793,
+                "maxMs": 5.625,
+                "totalMs": 11.932
               }
             },
             {
@@ -614,9 +614,9 @@
                 "max": 25920
               },
               "timing": {
-                "medianMs": 87.091,
-                "maxMs": 283.824,
-                "totalMs": 521.871
+                "medianMs": 138.64,
+                "maxMs": 376.996,
+                "totalMs": 705.841
               }
             },
             {
@@ -632,9 +632,9 @@
                 "max": 1312200
               },
               "timing": {
-                "medianMs": 5118.102,
-                "maxMs": 15535.662,
-                "totalMs": 29109.248
+                "medianMs": 6279.587,
+                "maxMs": 18238.873,
+                "totalMs": 34297.54
               }
             },
             {
@@ -679,9 +679,9 @@
                 "max": 108
               },
               "timing": {
-                "medianMs": 4.721,
-                "maxMs": 6.287,
-                "totalMs": 22.496
+                "medianMs": 4.253,
+                "maxMs": 10.644,
+                "totalMs": 24.394
               }
             },
             {
@@ -697,9 +697,9 @@
                 "max": 10080
               },
               "timing": {
-                "medianMs": 36.281,
-                "maxMs": 83.618,
-                "totalMs": 201.852
+                "medianMs": 38.965,
+                "maxMs": 133.32,
+                "totalMs": 256.462
               }
             },
             {
@@ -715,9 +715,9 @@
                 "max": 128304
               },
               "timing": {
-                "medianMs": 349.103,
-                "maxMs": 764.244,
-                "totalMs": 1919.485
+                "medianMs": 436.022,
+                "maxMs": 917.847,
+                "totalMs": 2343.275
               }
             },
             {
@@ -733,9 +733,9 @@
                 "max": 760320
               },
               "timing": {
-                "medianMs": 2531.056,
-                "maxMs": 4194.712,
-                "totalMs": 11904.398
+                "medianMs": 2955.189,
+                "maxMs": 5333.335,
+                "totalMs": 14560.458
               }
             },
             {
@@ -772,9 +772,9 @@
                 "max": 216
               },
               "timing": {
-                "medianMs": 9.445,
-                "maxMs": 17.227,
-                "totalMs": 54.111
+                "medianMs": 8.056,
+                "maxMs": 21.961,
+                "totalMs": 49.17
               }
             },
             {
@@ -790,9 +790,9 @@
                 "max": 18816
               },
               "timing": {
-                "medianMs": 112.546,
-                "maxMs": 165.444,
-                "totalMs": 568.042
+                "medianMs": 134.271,
+                "maxMs": 194.343,
+                "totalMs": 684.018
               }
             },
             {
@@ -808,9 +808,9 @@
                 "max": 235224
               },
               "timing": {
-                "medianMs": 1070.048,
-                "maxMs": 1912.712,
-                "totalMs": 6173.814
+                "medianMs": 1322.239,
+                "maxMs": 2387.882,
+                "totalMs": 7796.737
               }
             },
             {
@@ -826,9 +826,9 @@
                 "max": 1382400
               },
               "timing": {
-                "medianMs": 7703.872,
-                "maxMs": 12397.883,
-                "totalMs": 41038.53
+                "medianMs": 9365.756,
+                "maxMs": 16551.927,
+                "totalMs": 52860.977
               }
             },
             {
@@ -865,9 +865,9 @@
                 "max": 180
               },
               "timing": {
-                "medianMs": 7.145,
-                "maxMs": 16.913,
-                "totalMs": 44.824
+                "medianMs": 7.175,
+                "maxMs": 16.296,
+                "totalMs": 44.106
               }
             },
             {
@@ -883,9 +883,9 @@
                 "max": 12960
               },
               "timing": {
-                "medianMs": 73.466,
-                "maxMs": 95.092,
-                "totalMs": 347.423
+                "medianMs": 78.802,
+                "maxMs": 83.07,
+                "totalMs": 347.624
               }
             },
             {
@@ -901,9 +901,9 @@
                 "max": 151632
               },
               "timing": {
-                "medianMs": 658.491,
-                "maxMs": 867.669,
-                "totalMs": 3195.459
+                "medianMs": 695.663,
+                "maxMs": 1116.976,
+                "totalMs": 3844.299
               }
             },
             {
@@ -919,9 +919,9 @@
                 "max": 861696
               },
               "timing": {
-                "medianMs": 4011.191,
-                "maxMs": 5677.362,
-                "totalMs": 18809.056
+                "medianMs": 5446.261,
+                "maxMs": 7184.298,
+                "totalMs": 24887.347
               }
             },
             {
@@ -958,9 +958,9 @@
                 "max": 120
               },
               "timing": {
-                "medianMs": 4.162,
-                "maxMs": 6.833,
-                "totalMs": 22.993
+                "medianMs": 2.854,
+                "maxMs": 10.453,
+                "totalMs": 21.957
               }
             },
             {
@@ -976,9 +976,9 @@
                 "max": 3456
               },
               "timing": {
-                "medianMs": 26.535,
-                "maxMs": 37.807,
-                "totalMs": 133.379
+                "medianMs": 33.529,
+                "maxMs": 54.289,
+                "totalMs": 167.98
               }
             },
             {
@@ -994,9 +994,9 @@
                 "max": 25272
               },
               "timing": {
-                "medianMs": 140.431,
-                "maxMs": 168.577,
-                "totalMs": 620.976
+                "medianMs": 151.145,
+                "maxMs": 212.748,
+                "totalMs": 711.039
               }
             },
             {
@@ -1012,9 +1012,9 @@
                 "max": 104448
               },
               "timing": {
-                "medianMs": 534.911,
-                "maxMs": 615.822,
-                "totalMs": 2414.633
+                "medianMs": 638.159,
+                "maxMs": 795.415,
+                "totalMs": 2932.909
               }
             },
             {
@@ -1030,9 +1030,9 @@
                 "max": 777600
               },
               "timing": {
-                "medianMs": 3707.121,
-                "maxMs": 4751.118,
-                "totalMs": 17752.493
+                "medianMs": 5004.628,
+                "maxMs": 6285.07,
+                "totalMs": 22357.53
               }
             },
             {
@@ -1061,9 +1061,9 @@
                 "max": 180
               },
               "timing": {
-                "medianMs": 7.59,
-                "maxMs": 14.287,
-                "totalMs": 43.47
+                "medianMs": 3.664,
+                "maxMs": 9.654,
+                "totalMs": 23.872
               }
             },
             {
@@ -1079,9 +1079,9 @@
                 "max": 5184
               },
               "timing": {
-                "medianMs": 37.772,
-                "maxMs": 44.511,
-                "totalMs": 191.13
+                "medianMs": 36.005,
+                "maxMs": 47.707,
+                "totalMs": 183.82
               }
             },
             {
@@ -1097,9 +1097,9 @@
                 "max": 37908
               },
               "timing": {
-                "medianMs": 154.414,
-                "maxMs": 221.215,
-                "totalMs": 849.102
+                "medianMs": 175.896,
+                "maxMs": 249.547,
+                "totalMs": 920.862
               }
             },
             {
@@ -1115,9 +1115,9 @@
                 "max": 156672
               },
               "timing": {
-                "medianMs": 636.89,
-                "maxMs": 865.494,
-                "totalMs": 3402.764
+                "medianMs": 787.837,
+                "maxMs": 1036.042,
+                "totalMs": 4049.832
               }
             },
             {
@@ -1133,9 +1133,9 @@
                 "max": 1166400
               },
               "timing": {
-                "medianMs": 4534.004,
-                "maxMs": 7722.565,
-                "totalMs": 25810.454
+                "medianMs": 5372.508,
+                "maxMs": 8899.694,
+                "totalMs": 30809.901
               }
             },
             {
@@ -1165,34 +1165,34 @@
             },
             "plansPerSolvedRoom": 2.99,
             "combinationsChecked": {
-              "mean": 104.9,
-              "median": 76,
+              "mean": 95.6,
+              "median": 68.5,
               "max": 900,
-              "total": 31478
+              "total": 28674
             },
             "branchesCutPerRoom": {
-              "budget": 84.3,
-              "coverage": 22.5,
-              "score": 34.5
+              "budget": 74.2,
+              "coverage": 21,
+              "score": 32.7
             },
             "lowestGuestSatisfaction": {
-              "mean": 52.83,
+              "mean": 53.5,
               "worstRoom": 33.33
             },
             "averageGuestSatisfaction": {
-              "mean": 63.05
+              "mean": 63.58
             },
             "budgetUsePercent": {
-              "mean": 85.98,
+              "mean": 86.15,
               "rooms": 190
             },
-            "outputDigest": "a4a56f71c82a4029c049da4ed1489757e733b8e28204036d6b62eb3acd18cc4e"
+            "outputDigest": "917655748cf3eb83ad258bcbe1d9837f4bf52626e6d17cb24f2dff3f71282467"
           },
           "timing": {
-            "medianMs": 8.002,
-            "p95Ms": 14.736,
-            "maxMs": 23.174,
-            "totalMs": 2494.451
+            "medianMs": 3.891,
+            "p95Ms": 8.586,
+            "maxMs": 17.362,
+            "totalMs": 1274.52
           }
         },
         {
@@ -1233,10 +1233,10 @@
             "outputDigest": "268484c2bbb63ee646b464f079e6e9aee6feb2ec8ff70b3084b17dcb303bce20"
           },
           "timing": {
-            "medianMs": 3.025,
-            "p95Ms": 5.416,
-            "maxMs": 6.513,
-            "totalMs": 924.776
+            "medianMs": 1.536,
+            "p95Ms": 3.337,
+            "maxMs": 5.929,
+            "totalMs": 495.868
           }
         },
         {
@@ -1276,10 +1276,10 @@
             "outputDigest": "671e464ae35104f87a327e6a2c5ae2264320f5a206d069ba4d10306d102d2a61"
           },
           "timing": {
-            "medianMs": 3.956,
-            "p95Ms": 7.583,
-            "maxMs": 11.447,
-            "totalMs": 1257.737
+            "medianMs": 1.893,
+            "p95Ms": 4.636,
+            "maxMs": 7.802,
+            "totalMs": 639.803
           }
         },
         {
@@ -1317,10 +1317,10 @@
             "outputDigest": "b0f3ed0b88420d69f8c728c47f2a1ebe597a66e4669cb4c644a631beb0774d71"
           },
           "timing": {
-            "medianMs": 4.679,
-            "p95Ms": 9.25,
-            "maxMs": 12.558,
-            "totalMs": 1481.435
+            "medianMs": 1.787,
+            "p95Ms": 4.344,
+            "maxMs": 7.532,
+            "totalMs": 629.268
           }
         },
         {
@@ -1358,10 +1358,10 @@
             "outputDigest": "d77820937f0c17b1b2e71086d68df29578b5fa6bc6e5cfb425a589ad383b80e5"
           },
           "timing": {
-            "medianMs": 4.228,
-            "p95Ms": 8.483,
-            "maxMs": 13.69,
-            "totalMs": 1338.89
+            "medianMs": 1.767,
+            "p95Ms": 4.579,
+            "maxMs": 8.813,
+            "totalMs": 604.749
           }
         },
         {
@@ -1399,10 +1399,10 @@
             "outputDigest": "b1ad3a36eb1e45a50cfa2e81e96e80bcd8e3f850d4c236629b997c61b71119c5"
           },
           "timing": {
-            "medianMs": 2.988,
-            "p95Ms": 4.971,
-            "maxMs": 5.999,
-            "totalMs": 890.374
+            "medianMs": 1.431,
+            "p95Ms": 2.969,
+            "maxMs": 5.809,
+            "totalMs": 466.136
           }
         },
         {
@@ -1441,10 +1441,10 @@
             "outputDigest": "5c0a95ea019e29534e6aa6d72b30962362b991477eb36cd7d3d9e53b8990de6b"
           },
           "timing": {
-            "medianMs": 4.202,
-            "p95Ms": 6.635,
-            "maxMs": 10.163,
-            "totalMs": 1235.623
+            "medianMs": 1.599,
+            "p95Ms": 3.752,
+            "maxMs": 5.38,
+            "totalMs": 535.903
           }
         }
       ],
@@ -1461,13 +1461,13 @@
               "rooms": 5,
               "plansFound": 3,
               "combinationsChecked": {
-                "mean": 97.6,
-                "max": 162
+                "mean": 121.6,
+                "max": 288
               },
               "timing": {
-                "medianMs": 12.148,
-                "maxMs": 16.103,
-                "totalMs": 56.221
+                "medianMs": 8.333,
+                "maxMs": 23.631,
+                "totalMs": 61.56
               }
             },
             {
@@ -1479,13 +1479,13 @@
               "rooms": 5,
               "plansFound": 3,
               "combinationsChecked": {
-                "mean": 2892.4,
+                "mean": 3496.8,
                 "max": 10230
               },
               "timing": {
-                "medianMs": 29.641,
-                "maxMs": 32.948,
-                "totalMs": 125.965
+                "medianMs": 18.967,
+                "maxMs": 28.805,
+                "totalMs": 90.632
               }
             },
             {
@@ -1497,13 +1497,13 @@
               "rooms": 5,
               "plansFound": 4,
               "combinationsChecked": {
-                "mean": 8915.2,
-                "max": 25488
+                "mean": 13177.6,
+                "max": 46800
               },
               "timing": {
-                "medianMs": 44.68,
-                "maxMs": 49.276,
-                "totalMs": 174.341
+                "medianMs": 25.824,
+                "maxMs": 48.597,
+                "totalMs": 130.788
               }
             },
             {
@@ -1515,13 +1515,13 @@
               "rooms": 5,
               "plansFound": 4,
               "combinationsChecked": {
-                "mean": 56514.8,
-                "max": 107856
+                "mean": 72945.2,
+                "max": 190008
               },
               "timing": {
-                "medianMs": 58.594,
-                "maxMs": 119.709,
-                "totalMs": 306.2
+                "medianMs": 59.215,
+                "maxMs": 100.906,
+                "totalMs": 274.885
               }
             },
             {
@@ -1533,13 +1533,13 @@
               "rooms": 5,
               "plansFound": 4,
               "combinationsChecked": {
-                "mean": 508841.2,
-                "max": 954180
+                "mean": 743642.8,
+                "max": 1934028
               },
               "timing": {
-                "medianMs": 230.32,
-                "maxMs": 493.732,
-                "totalMs": 1059.629
+                "medianMs": 227.831,
+                "maxMs": 600.738,
+                "totalMs": 1382.847
               }
             },
             {
@@ -1551,13 +1551,13 @@
               "rooms": 5,
               "plansFound": 4,
               "combinationsChecked": {
-                "mean": 2994021.6,
-                "max": 7223544
+                "mean": 3991569.8,
+                "max": 8231160
               },
               "timing": {
-                "medianMs": 661.397,
-                "maxMs": 4240.119,
-                "totalMs": 5888.01
+                "medianMs": 1108.182,
+                "maxMs": 4065.117,
+                "totalMs": 7167.293
               }
             }
           ]
@@ -1578,9 +1578,9 @@
                 "max": 18
               },
               "timing": {
-                "medianMs": 4.263,
-                "maxMs": 6.985,
-                "totalMs": 22.644
+                "medianMs": 1.708,
+                "maxMs": 6.112,
+                "totalMs": 13.267
               }
             },
             {
@@ -1596,9 +1596,9 @@
                 "max": 25920
               },
               "timing": {
-                "medianMs": 9.956,
-                "maxMs": 33.217,
-                "totalMs": 63.676
+                "medianMs": 12.761,
+                "maxMs": 38.837,
+                "totalMs": 70.024
               }
             },
             {
@@ -1614,9 +1614,9 @@
                 "max": 1312200
               },
               "timing": {
-                "medianMs": 14.958,
-                "maxMs": 1019.732,
-                "totalMs": 1330.615
+                "medianMs": 18.92,
+                "maxMs": 1498.836,
+                "totalMs": 1929.146
               }
             },
             {
@@ -1632,9 +1632,9 @@
                 "max": 19869696
               },
               "timing": {
-                "medianMs": 16.956,
-                "maxMs": 17919.883,
-                "totalMs": 23116.095
+                "medianMs": 25.93,
+                "maxMs": 21562.057,
+                "totalMs": 27637.835
               }
             },
             {
@@ -1671,9 +1671,9 @@
                 "max": 66
               },
               "timing": {
-                "medianMs": 4.578,
-                "maxMs": 9.61,
-                "totalMs": 24.359
+                "medianMs": 6.702,
+                "maxMs": 8.82,
+                "totalMs": 26.213
               }
             },
             {
@@ -1689,9 +1689,9 @@
                 "max": 1107
               },
               "timing": {
-                "medianMs": 10.515,
-                "maxMs": 15.22,
-                "totalMs": 56.414
+                "medianMs": 9.741,
+                "maxMs": 20.137,
+                "totalMs": 57.559
               }
             },
             {
@@ -1707,9 +1707,9 @@
                 "max": 9660
               },
               "timing": {
-                "medianMs": 20.201,
-                "maxMs": 32.447,
-                "totalMs": 97.718
+                "medianMs": 18.166,
+                "maxMs": 28.427,
+                "totalMs": 89.593
               }
             },
             {
@@ -1725,9 +1725,9 @@
                 "max": 26400
               },
               "timing": {
-                "medianMs": 32.843,
-                "maxMs": 43.394,
-                "totalMs": 154.861
+                "medianMs": 27.681,
+                "maxMs": 63.777,
+                "totalMs": 148.216
               }
             },
             {
@@ -1743,9 +1743,9 @@
                 "max": 303786
               },
               "timing": {
-                "medianMs": 83.201,
-                "maxMs": 236.409,
-                "totalMs": 605.877
+                "medianMs": 85.65,
+                "maxMs": 350.243,
+                "totalMs": 833.366
               }
             },
             {
@@ -1761,9 +1761,9 @@
                 "max": 1760020
               },
               "timing": {
-                "medianMs": 219.893,
-                "maxMs": 1202.664,
-                "totalMs": 2681.879
+                "medianMs": 271.322,
+                "maxMs": 1719.782,
+                "totalMs": 3791.743
               }
             }
           ]
@@ -1784,9 +1784,9 @@
                 "max": 60
               },
               "timing": {
-                "medianMs": 6.554,
-                "maxMs": 14.765,
-                "totalMs": 37.719
+                "medianMs": 6.114,
+                "maxMs": 15.551,
+                "totalMs": 38.638
               }
             },
             {
@@ -1802,9 +1802,9 @@
                 "max": 1224
               },
               "timing": {
-                "medianMs": 14.051,
-                "maxMs": 37.053,
-                "totalMs": 93.096
+                "medianMs": 12.328,
+                "maxMs": 22.309,
+                "totalMs": 75.588
               }
             },
             {
@@ -1820,9 +1820,9 @@
                 "max": 11799
               },
               "timing": {
-                "medianMs": 24.111,
-                "maxMs": 39.477,
-                "totalMs": 134.063
+                "medianMs": 23.357,
+                "maxMs": 43.109,
+                "totalMs": 128.587
               }
             },
             {
@@ -1838,9 +1838,9 @@
                 "max": 52512
               },
               "timing": {
-                "medianMs": 46.293,
-                "maxMs": 73.169,
-                "totalMs": 223.975
+                "medianMs": 55.503,
+                "maxMs": 91.818,
+                "totalMs": 256.48
               }
             },
             {
@@ -1856,9 +1856,9 @@
                 "max": 641736
               },
               "timing": {
-                "medianMs": 189.75,
-                "maxMs": 478.283,
-                "totalMs": 1239.796
+                "medianMs": 276.594,
+                "maxMs": 684.322,
+                "totalMs": 1717.829
               }
             },
             {
@@ -1874,9 +1874,9 @@
                 "max": 3456384
               },
               "timing": {
-                "medianMs": 935.324,
-                "maxMs": 2193.501,
-                "totalMs": 5345.412
+                "medianMs": 1369.411,
+                "maxMs": 3805.271,
+                "totalMs": 8308.569
               }
             }
           ]
@@ -1897,9 +1897,9 @@
                 "max": 36
               },
               "timing": {
-                "medianMs": 6.303,
-                "maxMs": 11.051,
-                "totalMs": 34.733
+                "medianMs": 7.529,
+                "maxMs": 10.119,
+                "totalMs": 38.847
               }
             },
             {
@@ -1915,9 +1915,9 @@
                 "max": 1332
               },
               "timing": {
-                "medianMs": 12.186,
-                "maxMs": 17.512,
-                "totalMs": 68.738
+                "medianMs": 21.249,
+                "maxMs": 24.961,
+                "totalMs": 94.747
               }
             },
             {
@@ -1933,9 +1933,9 @@
                 "max": 13689
               },
               "timing": {
-                "medianMs": 22.051,
-                "maxMs": 28.463,
-                "totalMs": 113.514
+                "medianMs": 25.577,
+                "maxMs": 39.805,
+                "totalMs": 118.935
               }
             },
             {
@@ -1951,9 +1951,9 @@
                 "max": 73008
               },
               "timing": {
-                "medianMs": 36.962,
-                "maxMs": 70.773,
-                "totalMs": 195.701
+                "medianMs": 28.534,
+                "maxMs": 85.16,
+                "totalMs": 182.617
               }
             },
             {
@@ -1969,9 +1969,9 @@
                 "max": 776952
               },
               "timing": {
-                "medianMs": 65.945,
-                "maxMs": 493.264,
-                "totalMs": 717.691
+                "medianMs": 65.727,
+                "maxMs": 727.212,
+                "totalMs": 960.793
               }
             },
             {
@@ -1987,9 +1987,9 @@
                 "max": 4186944
               },
               "timing": {
-                "medianMs": 202.282,
-                "maxMs": 2759.862,
-                "totalMs": 3426.981
+                "medianMs": 335.343,
+                "maxMs": 4748.855,
+                "totalMs": 5585.171
               }
             }
           ]
@@ -2010,9 +2010,9 @@
                 "max": 48
               },
               "timing": {
-                "medianMs": 5.453,
-                "maxMs": 10.449,
-                "totalMs": 28.173
+                "medianMs": 5.849,
+                "maxMs": 8.931,
+                "totalMs": 27.488
               }
             },
             {
@@ -2028,9 +2028,9 @@
                 "max": 1440
               },
               "timing": {
-                "medianMs": 9.276,
-                "maxMs": 18.364,
-                "totalMs": 51.885
+                "medianMs": 7.143,
+                "maxMs": 23.266,
+                "totalMs": 49.382
               }
             },
             {
@@ -2046,9 +2046,9 @@
                 "max": 10692
               },
               "timing": {
-                "medianMs": 12.987,
-                "maxMs": 35.427,
-                "totalMs": 88.843
+                "medianMs": 15.529,
+                "maxMs": 26.188,
+                "totalMs": 92.221
               }
             },
             {
@@ -2064,9 +2064,9 @@
                 "max": 44544
               },
               "timing": {
-                "medianMs": 21.576,
-                "maxMs": 48.938,
-                "totalMs": 146.965
+                "medianMs": 21.198,
+                "maxMs": 92.117,
+                "totalMs": 202.449
               }
             },
             {
@@ -2082,9 +2082,9 @@
                 "max": 331776
               },
               "timing": {
-                "medianMs": 77.489,
-                "maxMs": 206.968,
-                "totalMs": 460.139
+                "medianMs": 106.334,
+                "maxMs": 316.772,
+                "totalMs": 607.312
               }
             },
             {
@@ -2100,9 +2100,9 @@
                 "max": 1394688
               },
               "timing": {
-                "medianMs": 206.731,
-                "maxMs": 933.295,
-                "totalMs": 1676.735
+                "medianMs": 255.177,
+                "maxMs": 1134.122,
+                "totalMs": 2032.424
               }
             }
           ]
@@ -2123,9 +2123,9 @@
                 "max": 63
               },
               "timing": {
-                "medianMs": 5.552,
-                "maxMs": 7.514,
-                "totalMs": 29.309
+                "medianMs": 6.959,
+                "maxMs": 12.869,
+                "totalMs": 36.544
               }
             },
             {
@@ -2141,9 +2141,9 @@
                 "max": 456
               },
               "timing": {
-                "medianMs": 13.987,
-                "maxMs": 19.574,
-                "totalMs": 72.812
+                "medianMs": 14.94,
+                "maxMs": 21.311,
+                "totalMs": 77.223
               }
             },
             {
@@ -2159,9 +2159,9 @@
                 "max": 2457
               },
               "timing": {
-                "medianMs": 20.916,
-                "maxMs": 28.427,
-                "totalMs": 106.761
+                "medianMs": 13.525,
+                "maxMs": 25.471,
+                "totalMs": 80.364
               }
             },
             {
@@ -2177,9 +2177,9 @@
                 "max": 7152
               },
               "timing": {
-                "medianMs": 30.222,
-                "maxMs": 36.645,
-                "totalMs": 159.123
+                "medianMs": 19.879,
+                "maxMs": 50.647,
+                "totalMs": 132.641
               }
             },
             {
@@ -2195,9 +2195,9 @@
                 "max": 50004
               },
               "timing": {
-                "medianMs": 51.25,
-                "maxMs": 66.724,
-                "totalMs": 251.847
+                "medianMs": 56.934,
+                "maxMs": 66.72,
+                "totalMs": 238.856
               }
             },
             {
@@ -2213,9 +2213,9 @@
                 "max": 181440
               },
               "timing": {
-                "medianMs": 73.191,
-                "maxMs": 179.617,
-                "totalMs": 444.174
+                "medianMs": 82.331,
+                "maxMs": 192.638,
+                "totalMs": 445.275
               }
             }
           ]
@@ -2232,19 +2232,19 @@
         "rooms": 300,
         "identicalAnswers": true,
         "combinationsChecked": {
-          "reference": 3094581,
-          "candidate": 31478,
-          "timesFewer": 98.3
+          "reference": 2666634,
+          "candidate": 28674,
+          "timesFewer": 93
         },
         "totalMs": {
-          "reference": 7518.418,
-          "candidate": 2494.451,
-          "timesFaster": 3
+          "reference": 6298.27,
+          "candidate": 1274.52,
+          "timesFaster": 4.9
         },
         "medianMs": {
-          "reference": 19.518,
-          "candidate": 8.002,
-          "timesFaster": 2.4
+          "reference": 13.749,
+          "candidate": 3.891,
+          "timesFaster": 3.5
         }
       },
       {
@@ -2257,13 +2257,13 @@
           "timesFewer": 2.2
         },
         "totalMs": {
-          "reference": 913.235,
-          "candidate": 924.776,
+          "reference": 494.633,
+          "candidate": 495.868,
           "timesFaster": 1
         },
         "medianMs": {
-          "reference": 2.974,
-          "candidate": 3.025,
+          "reference": 1.535,
+          "candidate": 1.536,
           "timesFaster": 1
         }
       },
@@ -2277,13 +2277,13 @@
           "timesFewer": 2.5
         },
         "totalMs": {
-          "reference": 1326.99,
-          "candidate": 1257.737,
+          "reference": 713.643,
+          "candidate": 639.803,
           "timesFaster": 1.1
         },
         "medianMs": {
-          "reference": 4.205,
-          "candidate": 3.956,
+          "reference": 2.169,
+          "candidate": 1.893,
           "timesFaster": 1.1
         }
       },
@@ -2297,14 +2297,14 @@
           "timesFewer": 3.1
         },
         "totalMs": {
-          "reference": 1820.298,
-          "candidate": 1481.435,
-          "timesFaster": 1.2
+          "reference": 948.783,
+          "candidate": 629.268,
+          "timesFaster": 1.5
         },
         "medianMs": {
-          "reference": 5.89,
-          "candidate": 4.679,
-          "timesFaster": 1.3
+          "reference": 2.874,
+          "candidate": 1.787,
+          "timesFaster": 1.6
         }
       },
       {
@@ -2317,14 +2317,14 @@
           "timesFewer": 4.3
         },
         "totalMs": {
-          "reference": 1504.836,
-          "candidate": 1338.89,
-          "timesFaster": 1.1
+          "reference": 769.289,
+          "candidate": 604.749,
+          "timesFaster": 1.3
         },
         "medianMs": {
-          "reference": 4.867,
-          "candidate": 4.228,
-          "timesFaster": 1.2
+          "reference": 2.275,
+          "candidate": 1.767,
+          "timesFaster": 1.3
         }
       },
       {
@@ -2337,13 +2337,13 @@
           "timesFewer": 2.9
         },
         "totalMs": {
-          "reference": 951.693,
-          "candidate": 890.374,
+          "reference": 518.824,
+          "candidate": 466.136,
           "timesFaster": 1.1
         },
         "medianMs": {
-          "reference": 3.168,
-          "candidate": 2.988,
+          "reference": 1.625,
+          "candidate": 1.431,
           "timesFaster": 1.1
         }
       },
@@ -2357,14 +2357,14 @@
           "timesFewer": 4.2
         },
         "totalMs": {
-          "reference": 1361.142,
-          "candidate": 1235.623,
-          "timesFaster": 1.1
+          "reference": 646.015,
+          "candidate": 535.903,
+          "timesFaster": 1.2
         },
         "medianMs": {
-          "reference": 4.606,
-          "candidate": 4.202,
-          "timesFaster": 1.1
+          "reference": 1.993,
+          "candidate": 1.599,
+          "timesFaster": 1.2
         }
       }
     ],
@@ -2374,18 +2374,18 @@
         "catalogSize": 1,
         "possibleMenus": 24948,
         "samePlansFound": true,
-        "timesFewerCombinations": 153.7,
-        "timesFasterMedian": 5.8,
-        "timesFasterTotal": 5.1
+        "timesFewerCombinations": 106.1,
+        "timesFasterMedian": 6.8,
+        "timesFasterTotal": 4.4
       },
       {
         "eventType": "DINNER",
         "catalogSize": 2,
         "possibleMenus": 1519518,
         "samePlansFound": true,
-        "timesFewerCombinations": 316.3,
-        "timesFasterMedian": 112.3,
-        "timesFasterTotal": 142.7
+        "timesFewerCombinations": 225.9,
+        "timesFasterMedian": 198.2,
+        "timesFasterTotal": 178
       },
       {
         "eventType": "HOTPOT",
@@ -2393,7 +2393,7 @@
         "possibleMenus": 18,
         "samePlansFound": true,
         "timesFewerCombinations": 2.1,
-        "timesFasterMedian": 0.9,
+        "timesFasterMedian": 1,
         "timesFasterTotal": 0.9
       },
       {
@@ -2402,8 +2402,8 @@
         "possibleMenus": 25920,
         "samePlansFound": true,
         "timesFewerCombinations": 2.3,
-        "timesFasterMedian": 8.7,
-        "timesFasterTotal": 8.2
+        "timesFasterMedian": 10.9,
+        "timesFasterTotal": 10.1
       },
       {
         "eventType": "HOTPOT",
@@ -2411,8 +2411,8 @@
         "possibleMenus": 1312200,
         "samePlansFound": true,
         "timesFewerCombinations": 2.3,
-        "timesFasterMedian": 342.2,
-        "timesFasterTotal": 21.9
+        "timesFasterMedian": 331.9,
+        "timesFasterTotal": 17.8
       },
       {
         "eventType": "POTLUCK",
@@ -2420,7 +2420,7 @@
         "possibleMenus": 108,
         "samePlansFound": true,
         "timesFewerCombinations": 2.8,
-        "timesFasterMedian": 1,
+        "timesFasterMedian": 0.6,
         "timesFasterTotal": 0.9
       },
       {
@@ -2429,8 +2429,8 @@
         "possibleMenus": 10080,
         "samePlansFound": true,
         "timesFewerCombinations": 16.5,
-        "timesFasterMedian": 3.5,
-        "timesFasterTotal": 3.6
+        "timesFasterMedian": 4,
+        "timesFasterTotal": 4.5
       },
       {
         "eventType": "POTLUCK",
@@ -2438,8 +2438,8 @@
         "possibleMenus": 128304,
         "samePlansFound": true,
         "timesFewerCombinations": 26.4,
-        "timesFasterMedian": 17.3,
-        "timesFasterTotal": 19.6
+        "timesFasterMedian": 24,
+        "timesFasterTotal": 26.2
       },
       {
         "eventType": "POTLUCK",
@@ -2447,8 +2447,8 @@
         "possibleMenus": 760320,
         "samePlansFound": true,
         "timesFewerCombinations": 47.5,
-        "timesFasterMedian": 77.1,
-        "timesFasterTotal": 76.9
+        "timesFasterMedian": 106.8,
+        "timesFasterTotal": 98.2
       },
       {
         "eventType": "BBQ",
@@ -2456,8 +2456,8 @@
         "possibleMenus": 216,
         "samePlansFound": true,
         "timesFewerCombinations": 3.5,
-        "timesFasterMedian": 1.4,
-        "timesFasterTotal": 1.4
+        "timesFasterMedian": 1.3,
+        "timesFasterTotal": 1.3
       },
       {
         "eventType": "BBQ",
@@ -2465,8 +2465,8 @@
         "possibleMenus": 18816,
         "samePlansFound": true,
         "timesFewerCombinations": 18.3,
-        "timesFasterMedian": 8,
-        "timesFasterTotal": 6.1
+        "timesFasterMedian": 10.9,
+        "timesFasterTotal": 9
       },
       {
         "eventType": "BBQ",
@@ -2474,8 +2474,8 @@
         "possibleMenus": 235224,
         "samePlansFound": true,
         "timesFewerCombinations": 28.5,
-        "timesFasterMedian": 44.4,
-        "timesFasterTotal": 46.1
+        "timesFasterMedian": 56.6,
+        "timesFasterTotal": 60.6
       },
       {
         "eventType": "BBQ",
@@ -2483,8 +2483,8 @@
         "possibleMenus": 1382400,
         "samePlansFound": true,
         "timesFewerCombinations": 39.2,
-        "timesFasterMedian": 166.4,
-        "timesFasterTotal": 183.2
+        "timesFasterMedian": 168.7,
+        "timesFasterTotal": 206.1
       },
       {
         "eventType": "PICNIC",
@@ -2492,8 +2492,8 @@
         "possibleMenus": 180,
         "samePlansFound": true,
         "timesFewerCombinations": 7.6,
-        "timesFasterMedian": 1.1,
-        "timesFasterTotal": 1.3
+        "timesFasterMedian": 1,
+        "timesFasterTotal": 1.1
       },
       {
         "eventType": "PICNIC",
@@ -2501,8 +2501,8 @@
         "possibleMenus": 12960,
         "samePlansFound": true,
         "timesFewerCombinations": 36,
-        "timesFasterMedian": 6,
-        "timesFasterTotal": 5.1
+        "timesFasterMedian": 3.7,
+        "timesFasterTotal": 3.7
       },
       {
         "eventType": "PICNIC",
@@ -2510,8 +2510,8 @@
         "possibleMenus": 151632,
         "samePlansFound": true,
         "timesFewerCombinations": 39.1,
-        "timesFasterMedian": 29.9,
-        "timesFasterTotal": 28.2
+        "timesFasterMedian": 27.2,
+        "timesFasterTotal": 32.3
       },
       {
         "eventType": "PICNIC",
@@ -2519,8 +2519,8 @@
         "possibleMenus": 861696,
         "samePlansFound": true,
         "timesFewerCombinations": 42.5,
-        "timesFasterMedian": 108.5,
-        "timesFasterTotal": 96.1
+        "timesFasterMedian": 190.9,
+        "timesFasterTotal": 136.3
       },
       {
         "eventType": "BRUNCH",
@@ -2528,7 +2528,7 @@
         "possibleMenus": 120,
         "samePlansFound": true,
         "timesFewerCombinations": 2.6,
-        "timesFasterMedian": 0.8,
+        "timesFasterMedian": 0.5,
         "timesFasterTotal": 0.8
       },
       {
@@ -2537,8 +2537,8 @@
         "possibleMenus": 3456,
         "samePlansFound": true,
         "timesFewerCombinations": 4.4,
-        "timesFasterMedian": 2.9,
-        "timesFasterTotal": 2.6
+        "timesFasterMedian": 4.7,
+        "timesFasterTotal": 3.4
       },
       {
         "eventType": "BRUNCH",
@@ -2546,8 +2546,8 @@
         "possibleMenus": 25272,
         "samePlansFound": true,
         "timesFewerCombinations": 4.9,
-        "timesFasterMedian": 10.8,
-        "timesFasterTotal": 7
+        "timesFasterMedian": 9.7,
+        "timesFasterTotal": 7.7
       },
       {
         "eventType": "BRUNCH",
@@ -2555,8 +2555,8 @@
         "possibleMenus": 104448,
         "samePlansFound": true,
         "timesFewerCombinations": 5.3,
-        "timesFasterMedian": 24.8,
-        "timesFasterTotal": 16.4
+        "timesFasterMedian": 30.1,
+        "timesFasterTotal": 14.5
       },
       {
         "eventType": "BRUNCH",
@@ -2564,8 +2564,8 @@
         "possibleMenus": 777600,
         "samePlansFound": true,
         "timesFewerCombinations": 5.5,
-        "timesFasterMedian": 47.8,
-        "timesFasterTotal": 38.6
+        "timesFasterMedian": 47.1,
+        "timesFasterTotal": 36.8
       },
       {
         "eventType": "OTHER",
@@ -2573,8 +2573,8 @@
         "possibleMenus": 180,
         "samePlansFound": true,
         "timesFewerCombinations": 5,
-        "timesFasterMedian": 1.4,
-        "timesFasterTotal": 1.5
+        "timesFasterMedian": 0.5,
+        "timesFasterTotal": 0.7
       },
       {
         "eventType": "OTHER",
@@ -2582,8 +2582,8 @@
         "possibleMenus": 5184,
         "samePlansFound": true,
         "timesFewerCombinations": 20.8,
-        "timesFasterMedian": 2.7,
-        "timesFasterTotal": 2.6
+        "timesFasterMedian": 2.4,
+        "timesFasterTotal": 2.4
       },
       {
         "eventType": "OTHER",
@@ -2591,8 +2591,8 @@
         "possibleMenus": 37908,
         "samePlansFound": true,
         "timesFewerCombinations": 31,
-        "timesFasterMedian": 7.4,
-        "timesFasterTotal": 8
+        "timesFasterMedian": 13,
+        "timesFasterTotal": 11.5
       },
       {
         "eventType": "OTHER",
@@ -2600,8 +2600,8 @@
         "possibleMenus": 156672,
         "samePlansFound": true,
         "timesFewerCombinations": 40.9,
-        "timesFasterMedian": 21.1,
-        "timesFasterTotal": 21.4
+        "timesFasterMedian": 39.6,
+        "timesFasterTotal": 30.5
       },
       {
         "eventType": "OTHER",
@@ -2609,8 +2609,8 @@
         "possibleMenus": 1166400,
         "samePlansFound": true,
         "timesFewerCombinations": 47.7,
-        "timesFasterMedian": 88.5,
-        "timesFasterTotal": 102.5
+        "timesFasterMedian": 94.4,
+        "timesFasterTotal": 129
       }
     ]
   }
