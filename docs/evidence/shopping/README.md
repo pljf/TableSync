@@ -4,7 +4,7 @@ Results written by `npm run measure:shopping`. Each file is one run.
 
 | File | What was measured | Commit measured |
 | --- | --- | --- |
-| [`fair-split.json`](fair-split.json) | The greedy pass the app used before, the app's fair split, and the exact best split on small lists, on the same shopping lists in the same run | `e484b42` |
+| [`fair-split.json`](fair-split.json) | The greedy pass the app used before, the app's fair split, and the exact best split on small lists, on the same shopping lists in the same run | `22fd8ac` |
 
 ## What is compared
 
@@ -43,7 +43,7 @@ All formats together. The file has the same numbers for each meal format.
 | Cents placed | $105,314.81 (99.25%) | $105,326.42 (99.26%) | $103,475.88 (97.51%) | $103,530.90 (97.56%) |
 | Lists with everything placed | 1,509 | 1,509 | 1,391 | 1,392 |
 | Fairness gap, mean per list | $0.87 | $0.60 | $0.90 | $0.59 |
-| Time per list, median | 0.007 ms | 0.270 ms | 0.008 ms | 0.319 ms |
+| Time per list, median | 0.008 ms | 0.293 ms | 0.007 ms | 0.294 ms |
 
 **Fair split against greedy, list by list.** Each list is counted once, under the first level of the goal on which the fair split is better.
 
@@ -68,7 +68,7 @@ All formats together. The file has the same numbers for each meal format.
 
 Where all three place the same items and cents, the mean fairness gap is $0.89 for greedy, $0.62 for the fair split and $0.61 for the exact answer (as generated, 1,477 lists), and $0.93, $0.62 and $0.61 (every volunteer limited, 1,376 lists).
 
-The exact solver took 3.0 ms per list at the median and 372 ms on the slowest list (as generated), and 5.7 ms and 1,683 ms (every volunteer limited).
+The exact solver took 2.8 ms per list at the median and 381 ms on the slowest list (as generated), and 4.7 ms and 904 ms (every volunteer limited).
 
 ## What the numbers do and do not show
 
@@ -77,8 +77,8 @@ The exact solver took 3.0 ms per list at the median and 372 ms on the slowest li
 - With guests as generated, greedy already places almost everything, because most lists have a volunteer without a limit. The gain there is fairness: $0.89 to $0.62 from the fair shares, where $0.61 is the best that whole items allow.
 - The goal puts items before cents. With every volunteer limited the fair split places 438 more items and $55.02 more in total, but for Potluck, Brunch and Other it places more items and slightly fewer cents than greedy. Potluck shows the same with guests as generated.
 - 38 lists have more than 16 priced items. They are measured for greedy and the fair split, and have no exact answer to compare with.
-- The fair split takes about 0.3 ms per list where greedy takes under 0.01 ms. Timings are from one run on a shared 2-core machine.
-- A second run on the same commit gave exactly the same `results`.
+- At the median the fair split takes about 0.3 ms per list where greedy takes under 0.01 ms. Timings are from one run on a shared 2-core machine.
+- A second run of the same code gave exactly the same `results`. So did a run at `e484b42`, before the last code change (payments added up in one fixed order): that change only matters for amounts that are not whole cents, and the app only uses whole cents.
 
 ## How to read a file
 
