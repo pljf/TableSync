@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { GeneratedShoppingItem, Guest } from "@/lib/domain";
 import { demoGuests, ingredients } from "@/lib/seed-data";
-import { assignShoppingItems } from "@/lib/shopping-engine/assign-items";
 import { createSeededRandom } from "../../scripts/lib/measurement/seeded-random";
 import { brokenShoppingRules, limitShapes, randomShoppingCase } from "../reference/shopping-cases";
 import { assignShoppingItemsGreedy } from "../reference/shopping-greedy";
 
 /**
  * tests/reference/shopping-greedy.ts is the shopping split as it was before the
- * algorithm work. These tests make sure the copy is faithful and write down what
- * the greedy pass does, including two things it gets wrong.
+ * algorithm work. When the copy was made, a test here required it to return
+ * exactly what the app returned on 3,000 seeded lists (commit f3fecac). The app
+ * has a different split now, so these tests only write down what the greedy pass
+ * does, including two things it gets wrong. shopping-split.test.ts checks that
+ * the app's split is never worse than this one.
  */
 function volunteer(id: string, maxBudgetCents?: number): Guest {
   return { ...demoGuests[0], id, name: id, canBring: true, preference: { ...demoGuests[0].preference, maxBudgetCents } };
@@ -31,19 +33,6 @@ function centsByGuest(split: GeneratedShoppingItem[]): Record<string, number> {
 }
 
 describe("the reference copy of the greedy shopping split", () => {
-  it("returns exactly what the app returns on 3,000 seeded lists", () => {
-    const random = createSeededRandom("greedy copy");
-    for (let round = 0; round < 3000; round += 1) {
-      const { items, guests, initialCosts } = randomShoppingCase(random, {
-        maxItems: 24,
-        maxGuests: 8,
-        shape: limitShapes[round % limitShapes.length],
-        oddCosts: true
-      });
-      expect(assignShoppingItemsGreedy(items, guests, initialCosts), `list ${round}`).toEqual(assignShoppingItems(items, guests, initialCosts));
-    }
-  });
-
   it("keeps every rule of the shopping split on seeded lists", () => {
     const random = createSeededRandom("greedy rules");
     let assigned = 0;
