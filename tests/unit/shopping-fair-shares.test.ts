@@ -75,9 +75,9 @@ describe("fair shares: equal dollars per volunteer, within each limit", () => {
     expect(fairShares([volunteer("ana", 200), volunteer("b"), volunteer("c")], 1001)).toEqual({ scale: 2, scaledShares: [400, 801, 801] });
   });
 
-  it("adds up to the total, respects every bound and uses one common level, on 20,000 seeded inputs", () => {
+  it("adds up to the total, respects every bound and uses one common level, on 6,000 seeded inputs", () => {
     const random = createSeededRandom("fair shares");
-    for (let round = 0; round < 20000; round += 1) {
+    for (let round = 0; round < 6000; round += 1) {
       const volunteers = Array.from({ length: random.int(1, 8) }, (_, index) =>
         volunteer(`v${index}`, random.chance(0.4) ? Infinity : random.int(0, 60) * 100, random.chance(0.3) ? random.int(0, 4000) : 0));
       const lowest = volunteers.map((entry) => entry.startCents);

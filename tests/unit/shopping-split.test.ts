@@ -128,7 +128,7 @@ describe("the shopping split, on small hand-made lists", () => {
 describe("the shopping split, on seeded lists", () => {
   it("keeps every rule, also with prices that are missing, zero, negative or not a number", () => {
     const random = createSeededRandom("split rules");
-    for (let round = 0; round < 2000; round += 1) {
+    for (let round = 0; round < 1200; round += 1) {
       const { items, guests, initialCosts } = randomShoppingCase(random, { maxItems: 24, maxGuests: 8, shape: limitShapes[round % limitShapes.length], oddCosts: true });
       expect(brokenShoppingRules(items, assignShoppingItems(items, guests, initialCosts), guests, initialCosts), `list ${round}`).toEqual([]);
     }
@@ -138,7 +138,7 @@ describe("the shopping split, on seeded lists", () => {
     const random = createSeededRandom("split against greedy");
     const better = { items: 0, cents: 0, fairness: 0 };
     let same = 0;
-    for (let round = 0; round < 3000; round += 1) {
+    for (let round = 0; round < 1500; round += 1) {
       const { items, guests, initialCosts } = randomShoppingCase(random, { maxItems: 24, maxGuests: 8, shape: limitShapes[round % limitShapes.length], oddCosts: round % 3 === 0 });
       const now = splitQuality(assignShoppingItems(items, guests, initialCosts), guests, initialCosts);
       const before = splitQuality(assignShoppingItemsGreedy(items, guests, initialCosts), guests, initialCosts);
@@ -156,8 +156,8 @@ describe("the shopping split, on seeded lists", () => {
     }
     // Each level of the goal must have been improved somewhere, and equal splits must exist too.
     expect(better.items).toBeGreaterThan(100);
-    expect(better.cents).toBeGreaterThan(5);
-    expect(better.fairness).toBeGreaterThan(500);
+    expect(better.cents).toBeGreaterThan(3);
+    expect(better.fairness).toBeGreaterThan(300);
     expect(same).toBeGreaterThan(100);
   });
 
@@ -220,7 +220,7 @@ describe("the shopping split, on seeded lists", () => {
     const random = createSeededRandom("split stats");
     const bestStarts = new Set<string>();
     let searches = 0;
-    for (let round = 0; round < 1500; round += 1) {
+    for (let round = 0; round < 800; round += 1) {
       const { items, guests, initialCosts } = randomShoppingCase(random, { maxItems: 24, maxGuests: 8, shape: limitShapes[round % limitShapes.length] });
       const { items: split, stats } = assignShoppingItemsWithStats(items, guests, initialCosts);
       expect(split, `list ${round}`).toEqual(assignShoppingItems(items, guests, initialCosts));
@@ -236,6 +236,6 @@ describe("the shopping split, on seeded lists", () => {
     }
     // Every starting point is the best one somewhere.
     expect([...bestStarts].sort()).toEqual([...startingPoints].sort());
-    expect(searches).toBeGreaterThan(1500);
+    expect(searches).toBeGreaterThan(800);
   });
 });

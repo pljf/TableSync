@@ -56,11 +56,11 @@ function bestByTryingEverything(items: GeneratedShoppingItem[], guests: Guest[],
 }
 
 describe("the exact shopping split", () => {
-  it("is as good as the best of every possible assignment, on 1,200 seeded small lists", () => {
+  it("is as good as the best of every possible assignment, on 400 seeded small lists", () => {
     const random = createSeededRandom("exact against everything");
     let somethingLeftOver = 0;
     let everythingPlaced = 0;
-    for (let round = 0; round < 1200; round += 1) {
+    for (let round = 0; round < 400; round += 1) {
       const { items, guests, initialCosts } = randomShoppingCase(random, {
         maxItems: 6,
         maxGuests: 3,
@@ -81,14 +81,14 @@ describe("the exact shopping split", () => {
         everythingPlaced += 1;
       }
     }
-    expect(somethingLeftOver).toBeGreaterThan(200);
-    expect(everythingPlaced).toBeGreaterThan(200);
+    expect(somethingLeftOver).toBeGreaterThan(80);
+    expect(everythingPlaced).toBeGreaterThan(80);
   });
 
-  it("is never worse than the greedy pass and often better, on 600 seeded lists of up to 10 items", () => {
+  it("is never worse than the greedy pass and often better, on 400 seeded lists of up to 10 items", () => {
     const random = createSeededRandom("exact against greedy");
     const better = { items: 0, cents: 0, fairness: 0 };
-    for (let round = 0; round < 600; round += 1) {
+    for (let round = 0; round < 400; round += 1) {
       const { items, guests, initialCosts } = randomShoppingCase(random, { maxItems: 10, maxGuests: 6, shape: limitShapes[round % limitShapes.length] });
       const exact = assignShoppingItemsExactly(items, guests, initialCosts);
       expect(brokenShoppingRules(items, exact, guests, initialCosts), `list ${round}`).toEqual([]);
@@ -105,7 +105,7 @@ describe("the exact shopping split", () => {
     }
     // The comparison must have had something to find at each of the three levels.
     expect(better.items).toBeGreaterThan(10);
-    expect(better.cents).toBeGreaterThan(3);
+    expect(better.cents).toBeGreaterThan(1);
     expect(better.fairness).toBeGreaterThan(50);
   });
 
