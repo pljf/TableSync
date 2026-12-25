@@ -38,7 +38,7 @@ describe("budget-aware automatic shopping assignment", () => {
     expect(totals(assigned, guests)).toMatchObject({ budgetBlockedCount: 1, unassignedCount: 1 });
   });
 
-  it("retries constrained placement when balanced placement wastes capacity", () => {
+  it("places every item when only one arrangement fits them all", () => {
     const guests = [volunteer("a", 800), volunteer("b", 500)];
     const assigned = assignShoppingItems([item(500, "chicken"), item(400), item(400, "fruit")], guests);
     expect(assigned.map((entry) => entry.assignedToGuestId)).toEqual(["b", "a", "a"]);
