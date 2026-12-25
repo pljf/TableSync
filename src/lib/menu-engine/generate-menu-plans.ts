@@ -12,12 +12,9 @@ import type {
 import { eventFormatLabel, eventFormats } from "@/lib/event-formats";
 import { dietViolation, dishMatchesTerms, evaluateDishConstraints, evaluateDishForGuest } from "@/lib/menu-engine/constraints";
 import { selectTopCandidates, type Candidate } from "@/lib/menu-engine/plan-ranking";
+import { combinations, scaledCost, searchMenus } from "@/lib/menu-engine/plan-search";
 import { scoreDish } from "@/lib/menu-engine/score-dish";
 import { createSearchStats, type MenuSearchStats } from "@/lib/menu-engine/search-stats";
-
-function scaledCost(dish: Dish, servings: number): number {
-  return Math.round(dish.estimatedCostCents * (servings / dish.baseServings));
-}
 
 function servingsForDish(dish: Dish, guestCount: number): number {
   if (dish.category === "DRINK" || dish.category === "DESSERT") {
@@ -42,16 +39,6 @@ function mainServings(
     }
   }
   return new Map([...portions].map(([dishId, servings]) => [dishId, Math.max(minimum, Math.ceil(servings))]));
-}
-
-function combinations<T>(items: T[], size: number): T[][] {
-  if (size === 0) {
-    return [[]];
-  }
-
-  return items.flatMap((item, index) =>
-    combinations(items.slice(index + 1), size - 1).map((rest) => [item, ...rest])
-  );
 }
 
 function adjustmentWarnings(dishes: Dish[], warningsByDishId: Map<string, PlanWarning[]>): PlanWarning[] {
@@ -153,76 +140,53 @@ function generateDinnerPlans(
   const sides = byCategory("SIDE");
   const desserts = byCategory("DESSERT");
   const drinks = byCategory("DRINK");
-  const mainSets = [...combinations(mains, 1), ...combinations(mains, 2)];
-  const sideSets = combinations(sides, 2);
-  const dessertPool: Array<Dish | undefined> = [undefined, ...desserts];
   const guestCount = Math.max(room.expectedGuests ?? guests.length, guests.length, 1);
   const budget = room.totalBudgetCents ?? Number.POSITIVE_INFINITY;
-  const candidates: Candidate[] = [];
-  let closestOverBudget: Candidate | undefined;
+  const usualServings = (choice: Dish[]) => choice.map((dish) => servingsForDish(dish, guestCount));
 
-  const coversEveryGuest = (candidateDishes: Dish[]) =>
-    guests.every((guest) => {
-      const safeMains = candidateDishes.some(
-        (dish) => dish.category === "MAIN" && safeGuestIdsByDishId.get(dish.id)?.has(guest.id)
-      );
-      const safeSides = candidateDishes.some(
-        (dish) => dish.category === "SIDE" && safeGuestIdsByDishId.get(dish.id)?.has(guest.id)
-      );
-      return safeMains && safeSides;
-    });
-
-  const scoreDinnerPlan = (candidateDishes: Dish[]) => {
-    const averageDishScore =
-      candidateDishes.reduce((sum, dish) => sum + (scoreByDishId.get(dish.id) ?? 0), 0) / candidateDishes.length;
-    const likedGuestIds = new Set(
-      candidateDishes.flatMap((dish) => [...(likedGuestIdsByDishId.get(dish.id) ?? new Set<string>())])
-    );
-    const dessertBonus = candidateDishes.some((dish) => dish.category === "DESSERT") ? 4 : 0;
-    return Math.round(averageDishScore + 12 + dessertBonus + likedGuestIds.size * 4);
-  };
-
-  for (const selectedMains of mainSets) {
-    const servingsByMain = mainServings(selectedMains, guests, guestCount, safeGuestIdsByDishId, 2);
-    for (const selectedSides of sideSets) {
-      for (const drink of drinks) {
-        for (const dessert of dessertPool) {
-          stats.combinationsChecked += 1;
-          const dishesForPlan = [...selectedMains, ...selectedSides, dessert, drink].filter(Boolean) as Dish[];
-          if (!coversEveryGuest(dishesForPlan)) {
-            continue;
+  // 1 or 2 mains, 2 sides, a drink, and a dessert or none. Every guest needs a safe main and a safe side.
+  const { candidates, closestOverBudget } = searchMenus(
+    {
+      slots: [
+        {
+          pool: mains,
+          min: 1,
+          max: 2,
+          servings: (choice) => {
+            const servingsByMain = mainServings(choice, guests, guestCount, safeGuestIdsByDishId, 2);
+            return choice.map((dish) => servingsByMain.get(dish.id) ?? servingsForDish(dish, guestCount));
           }
-
-          const planDishes: MenuPlanDish[] = dishesForPlan.map((dish) => ({
-            dish,
-            servings: servingsByMain.get(dish.id) ?? servingsForDish(dish, guestCount)
-          }));
-          const estimatedCostCents = planDishes.reduce((sum, item) => sum + scaledCost(item.dish, item.servings), 0);
-          const key = dishesForPlan
-            .map((dish) => dish.id)
-            .sort()
-            .join("|");
-          const cuisines = [...new Set(selectedMains.map((dish) => dish.cuisine))];
-          const title = cuisines.length === 1 ? `${cuisines[0]} Dinner Plan` : "Shared Dinner Plan";
-          const candidate: Candidate = {
-            key,
-            title,
-            summary: `Pairs ${selectedMains.map((dish) => dish.name.toLowerCase()).join(" and ")} with two shared sides.`,
-            score: scoreDinnerPlan(dishesForPlan),
-            estimatedCostCents,
-            warnings: adjustmentWarnings(dishesForPlan, warningsByDishId),
-            dishes: planDishes
-          };
-          if (estimatedCostCents > budget) {
-            closestOverBudget = rememberClosestOverBudget(closestOverBudget, candidate);
-            continue;
-          }
-
-          candidates.push(candidate);
-        }
+        },
+        { pool: sides, min: 2, max: 2, servings: usualServings },
+        { pool: drinks, min: 1, max: 1, servings: usualServings },
+        { pool: desserts, min: 0, max: 1, servings: usualServings, scoreBonusWhenFilled: 4 }
+      ],
+      guests,
+      dishScore: (dish) => scoreByDishId.get(dish.id) ?? 0,
+      safeGuestIds: (dish) => safeGuestIdsByDishId.get(dish.id) ?? [],
+      likedGuestIds: (dish) => likedGuestIdsByDishId.get(dish.id) ?? [],
+      coverageGroups: [(dish) => dish.category === "MAIN", (dish) => dish.category === "SIDE"],
+      scoreConstant: 12,
+      budgetCents: budget,
+      buildCandidate: ([selectedMains, selectedSides, selectedDrinks, selectedDesserts], details) => {
+        // Shown in menu order: the dessert comes before the drink.
+        const [mainServingCounts, sideServingCounts, drinkServingCounts, dessertServingCounts] = details.servings;
+        const dishesForPlan = [...selectedMains, ...selectedSides, ...selectedDesserts, ...selectedDrinks];
+        const servingsForPlan = [...mainServingCounts, ...sideServingCounts, ...dessertServingCounts, ...drinkServingCounts];
+        const cuisines = [...new Set(selectedMains.map((dish) => dish.cuisine))];
+        return {
+          key: details.key,
+          title: cuisines.length === 1 ? `${cuisines[0]} Dinner Plan` : "Shared Dinner Plan",
+          summary: `Pairs ${selectedMains.map((dish) => dish.name.toLowerCase()).join(" and ")} with two shared sides.`,
+          score: details.score,
+          estimatedCostCents: details.estimatedCostCents,
+          warnings: adjustmentWarnings(dishesForPlan, warningsByDishId),
+          dishes: dishesForPlan.map((dish, index) => ({ dish, servings: servingsForPlan[index] }))
+        };
       }
-    }
-  }
+    },
+    stats
+  );
 
   const selected = selectTopCandidates(candidates);
   if (selected.length > 0) {
