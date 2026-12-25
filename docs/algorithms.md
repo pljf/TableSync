@@ -2,7 +2,15 @@
 
 TableSync solves two optimisation problems for a group that plans a meal together: choosing a menu that works for every guest, and dividing the shopping fairly. This document states both problems, explains the algorithms the app uses for them, and reports what was measured.
 
-Every number below comes from a result file saved in [`docs/evidence/`](evidence/), measured at the commit named with it. The test rooms are made up from a fixed seed; they are not real usage.
+Every number below comes from a result file saved in [`docs/evidence/`](evidence/), measured at the commit named with it. The test rooms are made up from a fixed seed; they are not real usage. [Section 6](#6-how-it-was-measured) says how the numbers were produced, and [section 8](#8-limits) says what they do not show.
+
+## At a glance
+
+| Part | Before | Now | Measured |
+| --- | --- | --- | --- |
+| Menu search | Builds every possible menu | Branch and bound | The same plans in all 2,100 test rooms, with 45.5× fewer complete menus built |
+| Menu ranking | Average of hand-weighted dish scores | The least satisfied guest first | That guest is better off in 252 rooms, equally well off in 1,329 and worse off in none |
+| Shopping split | Greedy pass with one retry | Improvement steps with exact sub-searches | Equal to the best possible split on about 85% of small lists, and never worse than greedy |
 
 ## 1. The menu problem
 
@@ -186,3 +194,48 @@ Every step makes the split strictly better by the goal, and with whole cents eve
 | Time per list at the median: greedy / new / exact | 0.008 ms / 0.293 ms / 2.8 ms | 0.007 ms / 0.294 ms / 4.7 ms |
 
 With guests as generated, greedy already places almost everything, because most lists have a volunteer without a limit; the gain there is fairness. With every volunteer limited, the new method also places 438 more items. Items come before cents in the goal, so when limits are tight it places cheap items first and an expensive one can stay unassigned. Even the exact best split has a fairness gap ($0.61 on average where all three methods place the same), because items cannot be cut.
+
+## 6. How it was measured
+
+- **A made-up workload from a fixed seed.** 300 rooms per format, 2,100 in all, from seed 20261224. A room has 2 to 10 guests. One guest in five has an allergy, and each guest has up to 3 likes and 2 dislikes. One room in five has no budget; the others have $6 to $24 per expected guest. For shopping, a guest can bring groceries with probability 0.7, and half of the guests give a limit, from $10 to $60. Every setting is copied into the `meta` section of each result file.
+- **The same rooms for every engine.** All engines in a file ran on the same rooms in the same run, taking turns room by room.
+- **Results and timings are kept apart.** Counts and fingerprints of the answers are identical on every machine for the same commit, seed and settings. Timings are from one run on a shared 2-core machine and should only be compared within one file.
+- **Each file names the commit it measured**, and was written from a clean working tree.
+
+| File | What it holds | Commit |
+| --- | --- | --- |
+| [`engine/baseline.json`](evidence/engine/baseline.json) | The original engine alone | `defc64a` |
+| [`engine/branch-and-bound.json`](evidence/engine/branch-and-bound.json) | The first branch and bound against the original engine, same ranking | `8939693` |
+| [`engine/fair-ranking.json`](evidence/engine/fair-ranking.json) | The new ranking: the app's search, building everything, and the original engine | `fc15204` |
+| [`shopping/fair-split.json`](evidence/shopping/fair-split.json) | The shopping split: greedy, the app's method and the exact solver | `22fd8ac` |
+
+Two notes on these files. `baseline.json` was measured before a correction to allergy matching, so its Dinner numbers differ from the later files; every comparison in this document uses numbers from inside one file. `branch-and-bound.json` measured a search that was later replaced, so it can only be reproduced at its commit. The guides in [`evidence/engine/`](evidence/engine/README.md) and [`evidence/shopping/`](evidence/shopping/README.md) explain every field.
+
+## 7. How correctness was checked
+
+- **Reference implementations** are kept, unchanged, in [`tests/reference/`](../tests/reference): the original engine, a build-everything search for the new ranking, the old greedy split and the exact split solver. The app uses none of them.
+- **Search.** Branch and bound must return exactly the plans that building everything returns. The unit tests compare the two on seeded rooms, and the measurement compares a fingerprint of every answer in all 2,100 rooms.
+- **Ranking.** Against the original engine, the same rooms get a plan and the least satisfied guest is never worse off. The plans do not depend on the order of the dishes or of the guests.
+- **Shopping.** On seeded lists every rule is kept, checked by code that shares nothing with the split. The split is the same for any order of the guests, never worse than greedy and never better than the exact solver, and the exact solver agrees with trying every assignment on small lists. The measuring script stops if any of this fails.
+- **Every push** runs the unit tests (1,088 of them), the database tests and the browser tests on GitHub.
+
+## 8. Limits
+
+- **The workload is made up.** It mixes easy rooms, tight budgets and rooms where no menu is possible, but it is not data about real groups.
+- **The satisfaction scale is a model.** Its steps were chosen, not learned from people. Votes cannot be used to tune it: a vote is deleted together with its plan, and rooms expire, so no history of choices is kept.
+- **The ranking gain is modest.** In 1,329 of 1,581 rooms the original ranking already gave the least satisfied guest as much as any allowed menu can.
+- **Larger catalogs are variants** of the real dishes, as section 3 says, and each size was run on only five rooms.
+- **The shopping split is a heuristic.** It equals the exact best on about 85% of small lists. With every volunteer limited it places one item fewer than possible on 1 list and fewer cents on 14. The 38 lists with more than 16 priced items have no exact answer to compare with.
+- **Timings come from one run on one shared machine.**
+- **Room sizes.** The workload has at most 10 guests per room; the app accepts up to 50.
+- **Hotpot often has no plan.** Only 131 of the 300 Hotpot rooms get one, most often because a kind of dish that the format needs is ruled out for the group (95 rooms). That comes from the small catalog, not from the search.
+
+## 9. Reproduce
+
+```bash
+npm run test
+npm run measure -- --out docs/evidence/engine/<name>.json --label <name>
+npm run measure:shopping -- --out docs/evidence/shopping/<name>.json --label <name>
+```
+
+`npm run test` includes the comparisons with the reference implementations. Run the measuring scripts on a clean working tree, so that the file names the commit it measured; `--help` lists their options. The code is in [`src/lib/menu-engine/`](../src/lib/menu-engine) and [`src/lib/shopping-engine/`](../src/lib/shopping-engine).
