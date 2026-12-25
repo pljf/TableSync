@@ -144,5 +144,3 @@ Complete religious-diet certification is not implemented. See the [user guide](d
 - [Interface design](docs/design/editorial-ui.md) — layouts, motion, accessibility, and photography.
 - [Deployment operations](docs/deployment/STAGING_OPERATIONS_RUNBOOK.md) — managed database configuration, staging acceptance, and recovery.
 - [Meal-format specification](docs/product/EVENT_FORMAT_EXPANSION.md) — menu structures and contribution rules.
-
-Development logs, original plans, and dated reviews are organized in the [documentation archive](docs/archive/README.md).

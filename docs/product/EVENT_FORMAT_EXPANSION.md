@@ -2,9 +2,9 @@
 
 Status: implementation and local acceptance complete. Started and accepted 2026-09-08.
 
-The later collaboration changes are recorded in the [collaboration review](../archive/reviews/COLLABORATION_RELIABILITY_2026_09_08.md). The acceptance status and dated evidence below describe the original format expansion. See the [user guide](../user-guide.md) for the current planning workflow.
+The acceptance status and dated evidence below describe the original format expansion. Later collaboration changes are not recorded here; see the [user guide](../user-guide.md) for the current planning workflow.
 
-This user-authorized expansion supersedes the Dinner/Hotpot-only scope restriction in the core execution plan and the deferral of additional formats. It retains that plan's safety, workflow, persistence, visual, accessibility, performance, and evidence standards. Production deployment and unrelated integrations remain separate work.
+This user-authorized expansion supersedes the Dinner/Hotpot-only scope restriction in the original core execution plan (no longer in the repository; it remains in the git history) and the deferral of additional formats. It retains that plan's safety, workflow, persistence, visual, accessibility, performance, and evidence standards. Production deployment and unrelated integrations remain separate work.
 
 ## Menu structures
 

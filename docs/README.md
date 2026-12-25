@@ -18,10 +18,9 @@ Start with the [project overview](../README.md), then choose the guide for your 
 
 - [Product images](images/): selected website screenshots used in the project README.
 - [Evidence](evidence/): retained audit summaries, reports, and representative screenshots. These paths are also used by verification scripts and CI.
-- [Archive](archive/README.md): development log, original plans, and dated reviews. Their status statements describe past work and are not the current deployment status.
 
 ## Keeping the repository organized
 
-Keep the root README focused on the product and getting started. Put maintained guides here, operational instructions in `deployment/`, and product contracts in `product/`. Add development history to `archive/`, with plans in `archive/plans/` and reviews in `archive/reviews/`.
+Keep the root README focused on the product and getting started. Put maintained guides here, operational instructions in `deployment/`, and product contracts in `product/`. Development history lives in the git history and the pull requests, not in separate documents.
 
 Runtime logs, local screenshots, build output, and test reports are already excluded by `.gitignore`. Retain only intentional, redacted evidence in `evidence/`; never include secrets, raw session data, or database dumps.
