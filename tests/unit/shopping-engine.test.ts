@@ -92,7 +92,7 @@ describe("shopping engine", () => {
     expect(items.every((item) => item.assignedToGuestId && eligibleGuestIds.has(item.assignedToGuestId))).toBe(true);
   });
 
-  it("balances expensive items greedily across eligible guests", () => {
+  it("spreads expensive items across eligible guests", () => {
     const assigned = assignShoppingItems(
       [
         { ingredient: ingredients.rice, quantity: 1, unit: "bag", estimatedCostCents: 2000 },
