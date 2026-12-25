@@ -13,6 +13,7 @@ import type {
 import { eventFormatLabel, eventFormats } from "@/lib/event-formats";
 import { dietViolation, dishMatchesTerms, evaluateDishConstraints, evaluateDishForGuest } from "@/lib/menu-engine/constraints";
 import { scoreDish } from "@/lib/menu-engine/score-dish";
+import { createSearchStats, type MenuSearchStats } from "@/lib/menu-engine/search-stats";
 
 type Candidate = GeneratedPlan & {
   key: string;
@@ -163,7 +164,10 @@ function noSolutionResult(
   };
 }
 
-function generateDinnerPlans(input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] }): MenuGenerationResult {
+function generateDinnerPlans(
+  input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
+  stats: MenuSearchStats
+): MenuGenerationResult {
   const { room, guests, dishes } = input;
   const eligible = dishes.filter(
     (dish) => dish.supportedEventTypes.includes("DINNER") && evaluateDishConstraints(dish, guests).allowed
@@ -235,6 +239,7 @@ function generateDinnerPlans(input: { room: DinnerRoom; guests: Guest[]; dishes:
     for (const selectedSides of sideSets) {
       for (const drink of drinks) {
         for (const dessert of dessertPool) {
+          stats.combinationsChecked += 1;
           const dishesForPlan = [...selectedMains, ...selectedSides, dessert, drink].filter(Boolean) as Dish[];
           if (!coversEveryGuest(dishesForPlan)) {
             continue;
@@ -333,7 +338,10 @@ function generateDinnerPlans(input: { room: DinnerRoom; guests: Guest[]; dishes:
   return noSolutionResult(room, issues, closestOverBudget);
 }
 
-function generateStructuredPlans(input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] }): MenuGenerationResult {
+function generateStructuredPlans(
+  input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
+  stats: MenuSearchStats
+): MenuGenerationResult {
   const { room, guests, dishes } = input;
   const format = eventFormats[room.eventType];
   const slots = format.slots ?? [];
@@ -381,6 +389,7 @@ function generateStructuredPlans(input: { room: DinnerRoom; guests: Guest[]; dis
       }
       return;
     }
+    stats.combinationsChecked += 1;
     const mains = selection.filter((dish) => dish.category === "MAIN");
     if (format.requiresPlantBasedMain && !mains.some(plantBased)) return;
     if (!coversEveryGuest(selection)) return;
@@ -471,7 +480,10 @@ function generateStructuredPlans(input: { room: DinnerRoom; guests: Guest[]; dis
   return noSolutionResult(room, issues, closestOverBudget);
 }
 
-function generateHotpotPlans(input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] }): MenuGenerationResult {
+function generateHotpotPlans(
+  input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
+  stats: MenuSearchStats
+): MenuGenerationResult {
   const { room, guests, dishes } = input;
   const eligible = dishes.filter(
     (dish) =>
@@ -551,6 +563,7 @@ function generateHotpotPlans(input: { room: DinnerRoom; guests: Guest[]; dishes:
         for (const staple of staples) {
           for (const selectedSauces of sauceSets) {
             for (const drink of drinks) {
+              stats.combinationsChecked += 1;
               const dishesForPlan = [
                 broth,
                 ...selectedProteins,
@@ -683,18 +696,37 @@ function generateHotpotPlans(input: { room: DinnerRoom; guests: Guest[]; dishes:
   return noSolutionResult(room, issues, closestOverBudget);
 }
 
+/**
+ * The same search as generateMenuPlans, together with a count of the work it did.
+ * Used by the measuring script; the app itself calls generateMenuPlans.
+ */
+export function generateMenuPlansWithStats(input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] }): {
+  result: MenuGenerationResult;
+  stats: MenuSearchStats;
+} {
+  const stats = createSearchStats();
+  return { result: searchMenuPlans(input, stats), stats };
+}
+
 export function generateMenuPlans(input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] }): MenuGenerationResult {
+  return searchMenuPlans(input, createSearchStats());
+}
+
+function searchMenuPlans(
+  input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
+  stats: MenuSearchStats
+): MenuGenerationResult {
   const { room } = input;
   if (room.eventType === "DINNER") {
-    return generateDinnerPlans(input);
+    return generateDinnerPlans(input, stats);
   }
 
   if (room.eventType === "HOTPOT") {
-    return generateHotpotPlans(input);
+    return generateHotpotPlans(input, stats);
   }
 
   if (eventFormats[room.eventType]?.slots) {
-    return generateStructuredPlans(input);
+    return generateStructuredPlans(input, stats);
   }
 
   return {
