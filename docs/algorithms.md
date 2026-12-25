@@ -132,3 +132,57 @@ Code: [`guest-satisfaction.ts`](../src/lib/menu-engine/guest-satisfaction.ts) an
 "Worse off in none" is a check, not a finding: the new ranking maximises exactly this number over the same allowed menus. The finding is the 252 rooms, and the 1,329 say that the original ranking was already as good for that guest in most rooms. Where the new ranking is better, the gain averages 8 to 11 points out of 100 (about 4 for Hotpot).
 
 Three other things changed with the ranking. Price now only breaks ties. Preparation time plays no part. The fixed bonus for vegan or gluten-free dishes is gone, because a dish is now rated by the guests who are actually in the room.
+
+## 5. The shopping split
+
+Code: [`assign-items.ts`](../src/lib/shopping-engine/assign-items.ts), [`fair-shares.ts`](../src/lib/shopping-engine/fair-shares.ts) and [`closest-subset.ts`](../src/lib/shopping-engine/closest-subset.ts).
+
+**The problem.** After a menu is chosen, its ingredients are merged into one shopping list. Item `i` has an estimated cost `c_i` in whole cents, or no known cost. The volunteers are the guests who offered to bring groceries. Volunteer `v` may have a limit `L_v`, and starts at `s_v`, the cost of the Potluck dishes they already bring. Each item goes to at most one volunteer, and a volunteer who is given an item must end within their limit:
+
+```math
+s_v + \sum_{i \,\to\, v} c_i \;\le\; L_v
+```
+
+An item without a known cost stays unassigned, because it cannot be checked against a limit.
+
+**The goal**, in this order:
+
+1. as many items as possible have a shopper;
+2. then those items cover as many cents as possible;
+3. then every volunteer pays as close as possible to their fair share.
+
+**Fair shares.** Fair means equal dollars per volunteer, within each limit. Picture one common level `λ` that rises from zero. Each volunteer pays the level, but never less than what they already pay and never more than their limit. The level stops where the payments add up to the total:
+
+```math
+f_v = \min\big(\max(\lambda,\, s_v),\; \max(L_v,\, s_v)\big), \qquad \sum_v f_v = \text{total paid}
+```
+
+Example: $45 of groceries, Ana's limit is $10, Ben's is $40 and Cy gave none. $15 each would be equal, but Ana stops at $10, so Ben and Cy share the other $35. The fair shares are $10, $17.50 and $17.50. The **fairness gap** of a split is the root mean square of what each volunteer pays minus their fair share; 0 is perfectly fair.
+
+**Why not solve it exactly every time.** With two volunteers who have no limit and start at zero, a perfectly fair split exists exactly when the costs can be divided into two halves with the same sum. That is the partition problem. With limits, asking whether every item can be placed is bin packing. Both are NP-hard, so no method is known that solves every list quickly.
+
+**The method.** The app builds four simple splits, improves each one until no step helps, and returns the best of the four.
+
+- *Starting points:* the two tries of the old greedy pass (the most expensive item first, to whoever pays the least so far, or to whoever has the least room left); the largest number of cheapest items that a simple packing can place; and the most expensive item first, to whoever is furthest below their fair share.
+- *Steps:* place a waiting item; re-pick one volunteer's items together with the waiting ones (the most items, then the most cents, that fit); re-pack two volunteers' items together with the waiting ones (more items between the two); re-divide what two volunteers hold, so that both end as close to their fair shares as possible.
+
+Re-pick, re-pack and re-divide each need the set of costs whose sum is closest to a target inside a range. That sub-search is exact, and it uses *meet in the middle*: the items are cut into two halves, every sum of each half is listed, one list is sorted, and for each sum of the other list the best partner is found by binary search. For 16 items that is 2 × 256 sums, where trying every set would take 65,536. A step looks at no more than 16 items at a time.
+
+Every step makes the split strictly better by the goal, and with whole cents every comparison is between whole numbers, so the search always ends. The old pass's own two tries are among the starting points, so the result is never worse than what the old pass returned.
+
+**The exact yardstick.** For lists of at most 16 priced items, [`tests/reference/shopping-exact.ts`](../tests/reference/shopping-exact.ts) finds the best possible split by dynamic programming over sets of items. It takes about 3^n steps per volunteer for n items, and 3^16 is about 43 million. The app never uses it; tests and measurements do.
+
+**Measured** (`fair-split.json`, commit `22fd8ac`). The 2,100 test rooms go through the menu engine and the list builder. 1,554 of them become a shopping list, with 19,107 priced items in all. Two workloads share those lists: the guests as generated, where half of them give no limit, and every volunteer with a limit.
+
+| | Guests as generated | Every volunteer limited |
+| --- | --- | --- |
+| Items placed, greedy → new | 18,830 → 18,963 (98.55% → 99.25%) | 18,276 → 18,714 (95.65% → 97.94%) |
+| New against greedy, list by list: more items / more cents / only fairer / same / worse | 41 / 0 / 1,228 / 285 / 0 | 142 / 4 / 1,184 / 224 / 0 |
+| Mean fairness gap where both place the same | $0.89 → $0.62 | $0.93 → $0.62 |
+| Greedy equal to the exact best (1,516 small lists) | 269 (17.74%) | 210 (13.85%) |
+| New equal to the exact best | 1,291 (85.16%) | 1,292 (85.22%) |
+| New short of exact: fewer items / fewer cents / only less fair | 0 / 0 / 225 | 1 / 14 / 209 |
+| Extra gap when only less fair, median / largest | $0.03 / $0.42 | $0.03 / $0.67 |
+| Time per list at the median: greedy / new / exact | 0.008 ms / 0.293 ms / 2.8 ms | 0.007 ms / 0.294 ms / 4.7 ms |
+
+With guests as generated, greedy already places almost everything, because most lists have a volunteer without a limit; the gain there is fairness. With every volunteer limited, the new method also places 438 more items. Items come before cents in the goal, so when limits are tight it places cheap items first and an expensive one can stay unassigned. Even the exact best split has a fairness gap ($0.61 on average where all three methods place the same), because items cannot be cut.
