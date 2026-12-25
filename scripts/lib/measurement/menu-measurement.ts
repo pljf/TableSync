@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Dish, EventType, GenerateMenuInput, MenuGenerationResult, NoSolutionIssueCode } from "../../../src/lib/domain";
-import { planSatisfaction } from "../../../src/lib/menu-engine/guest-satisfaction";
+import { courseSatisfaction, dishPointsForGuest, planSatisfaction } from "../../../src/lib/menu-engine/guest-satisfaction";
 import type { MenuSearchStats } from "../../../src/lib/menu-engine/search-stats";
 import { scaleCatalog } from "./catalogs";
 import { generateCases, type MeasuredCase } from "./guest-groups";
@@ -23,10 +23,23 @@ export type CaseMeasurement = {
   combinationsChecked: number;
   /** Partly built menus the engine dropped early, by reason. All zero for an engine that tries everything. */
   branchesCut: MenuSearchStats["branchesCut"];
-  /** The top plan's least satisfied guest, 0 to 100. Null when there is no plan. */
+  /**
+   * The top plan's least satisfied guest, 0 to 100, counted course by course: each
+   * guest's best dish in every course. This is what plans are ranked by. Null when there is no plan.
+   */
+  lowestCourseSatisfaction: number | null;
+  /** The top plan's mean guest satisfaction, 0 to 100, counted course by course. Null when there is no plan. */
+  averageCourseSatisfaction: number | null;
+  /** The top plan's least satisfied guest, 0 to 100, over the whole table: every dish counts for every guest. */
   lowestGuestSatisfaction: number | null;
-  /** The top plan's mean guest satisfaction, 0 to 100. Null when there is no plan. */
+  /** The top plan's mean guest satisfaction, 0 to 100, over the whole table. */
   averageGuestSatisfaction: number | null;
+  /** The top plan's dishes: their sorted ids, how many there are, and the estimated cost. Null when there is no plan. */
+  topPlanKey: string | null;
+  topPlanDishes: number | null;
+  topPlanCostCents: number | null;
+  /** True when the top plan has at least one dish that at least one guest cannot eat. */
+  topPlanHasDishSomeoneCannotEat: boolean | null;
   /** The top plan's cost as a percentage of the room budget. Null without a plan or without a budget. */
   budgetUsePercent: number | null;
   /** Median wall-clock time of the repeated runs, in milliseconds. Depends on the machine. */
@@ -48,6 +61,10 @@ export type FormatSummary = {
     combinationsChecked: { mean: number | null; median: number | null; max: number | null; total: number };
     /** Mean number of partly built menus dropped early per room, by reason. */
     branchesCutPerRoom: { budget: number | null; coverage: number | null; score: number | null };
+    /** Counted course by course (each guest's best dish per course): what plans are ranked by. */
+    lowestCourseSatisfaction: { mean: number | null; worstRoom: number | null };
+    averageCourseSatisfaction: { mean: number | null };
+    /** Counted over the whole table (every dish for every guest): the measure the first baseline used. */
     lowestGuestSatisfaction: { mean: number | null; worstRoom: number | null };
     averageGuestSatisfaction: { mean: number | null };
     budgetUsePercent: { mean: number | null; rooms: number };
@@ -56,6 +73,41 @@ export type FormatSummary = {
   };
   /** Depends on the machine. Only compare timings taken in the same run. */
   timing: { medianMs: number | null; p95Ms: number | null; maxMs: number | null; totalMs: number };
+};
+
+/**
+ * What changing the ranking did to the first plan of each room. "Before" and
+ * "after" are two engines that allow exactly the same menus and only rank them
+ * differently, measured on the same rooms.
+ */
+export type RankingComparison = {
+  eventType: EventType;
+  rooms: number;
+  /** True when every room got a plan from both engines or from neither. */
+  samePlanFound: boolean;
+  /** Rooms where both engines returned a plan. Every number below is about these rooms. */
+  roomsWithPlans: number;
+  /** In how many of them the first plan is a different set of dishes. */
+  firstPlanDiffers: { rooms: number; percent: number | null };
+  /** The least satisfied guest of the first plan, counted course by course, 0 to 100. */
+  leastSatisfiedGuest: {
+    before: number | null;
+    after: number | null;
+    betterRooms: number;
+    sameRooms: number;
+    worseRooms: number;
+    /** Mean gain in the rooms where the guest is better off. */
+    gainWhereBetter: number | null;
+  };
+  /** The mean guest of the first plan, counted course by course, 0 to 100. */
+  averageGuest: { before: number | null; after: number | null };
+  /** The same two numbers over the whole table, where every dish counts for every guest. */
+  wholeTable: { lowest: { before: number | null; after: number | null }; average: { before: number | null; after: number | null } };
+  /** Percentage of first plans with a dish that at least one guest cannot eat. */
+  withDishSomeoneCannotEatPercent: { before: number | null; after: number | null };
+  dishesPerPlan: { before: number | null; after: number | null };
+  costCents: { before: number | null; after: number | null };
+  budgetUsePercent: { before: number | null; after: number | null; rooms: number };
 };
 
 /** How a faster engine did against the reference on the same rooms in the same run. */
@@ -145,9 +197,9 @@ export function measureCase(
   }
 
   const topPlan = result.kind === "success" ? result.plans[0] : undefined;
-  const satisfaction = topPlan
-    ? planSatisfaction(topPlan.dishes.map(({ dish }) => dish), item.guests)
-    : undefined;
+  const topDishes = topPlan?.dishes.map(({ dish }) => dish);
+  const satisfaction = topDishes ? planSatisfaction(topDishes, item.guests) : undefined;
+  const byCourse = topDishes ? courseSatisfaction(item.room.eventType, topDishes, item.guests) : undefined;
   const budget = item.room.totalBudgetCents;
 
   return {
@@ -157,8 +209,16 @@ export function measureCase(
     plansReturned: result.kind === "success" ? result.plans.length : 0,
     combinationsChecked: stats.combinationsChecked,
     branchesCut: { ...stats.branchesCut },
+    lowestCourseSatisfaction: byCourse?.lowest ?? null,
+    averageCourseSatisfaction: byCourse?.average ?? null,
     lowestGuestSatisfaction: satisfaction?.lowest ?? null,
     averageGuestSatisfaction: satisfaction?.average ?? null,
+    topPlanKey: topDishes ? topDishes.map((dish) => dish.id).sort().join("|") : null,
+    topPlanDishes: topDishes?.length ?? null,
+    topPlanCostCents: topPlan?.estimatedCostCents ?? null,
+    topPlanHasDishSomeoneCannotEat: topDishes
+      ? topDishes.some((dish) => item.guests.some((guest) => dishPointsForGuest(dish, guest) === 0))
+      : null,
     budgetUsePercent: topPlan && budget !== undefined ? (topPlan.estimatedCostCents * 100) / budget : null,
     runtimeMs: median(durations)!,
     resultDigest
@@ -175,6 +235,7 @@ export function summarizeFormat(eventType: EventType, measurements: CaseMeasurem
   const combinations = measurements.map((item) => item.combinationsChecked);
   const runtimes = measurements.map((item) => item.runtimeMs);
   const lowest = known(measurements.map((item) => item.lowestGuestSatisfaction));
+  const lowestByCourse = known(measurements.map((item) => item.lowestCourseSatisfaction));
   const budgetUse = known(measurements.map((item) => item.budgetUsePercent));
 
   const noSolutionReasons: Partial<Record<NoSolutionIssueCode, number>> = {};
@@ -201,6 +262,13 @@ export function summarizeFormat(eventType: EventType, measurements: CaseMeasurem
         coverage: rounded(mean(measurements.map((item) => item.branchesCut.coverage)), 1),
         score: rounded(mean(measurements.map((item) => item.branchesCut.score)), 1)
       },
+      lowestCourseSatisfaction: {
+        mean: rounded(mean(lowestByCourse), 2),
+        worstRoom: lowestByCourse.length === 0 ? null : rounded(Math.min(...lowestByCourse), 2)
+      },
+      averageCourseSatisfaction: {
+        mean: rounded(mean(known(measurements.map((item) => item.averageCourseSatisfaction))), 2)
+      },
       lowestGuestSatisfaction: {
         mean: rounded(mean(lowest), 2),
         worstRoom: lowest.length === 0 ? null : rounded(Math.min(...lowest), 2)
@@ -221,16 +289,16 @@ export function summarizeFormat(eventType: EventType, measurements: CaseMeasurem
 }
 
 /**
- * Measures several engines on the same made-up rooms in one go. The engines
- * take turns going first, room by room, so neither always runs on a warmer or
- * a busier machine than the other.
+ * Measures several engines on the same made-up rooms in one go and returns what
+ * was recorded for every room. The engines take turns going first, room by
+ * room, so none always runs on a warmer or a busier machine than the others.
  */
-export function measureFormatAcrossEngines<Name extends string>(
+export function measureCasesAcrossEngines<Name extends string>(
   engines: Record<Name, MeasurableMenuEngine>,
   eventType: EventType,
   dishes: Dish[],
   options: TimingOptions & { rooms: number; baseSeed: number }
-): Record<Name, FormatSummary> {
+): Record<Name, CaseMeasurement[]> {
   const names = Object.keys(engines) as Name[];
   const cases = generateCases(eventType, options.rooms, options.baseSeed);
   // One untimed pass over a few rooms lets the JavaScript engine finish compiling first.
@@ -246,7 +314,20 @@ export function measureFormatAcrossEngines<Name extends string>(
       measurements[name].push(measureCase(engines[name], item, dishes, options));
     }
   });
-  return Object.fromEntries(names.map((name) => [name, summarizeFormat(eventType, measurements[name])])) as Record<Name, FormatSummary>;
+  return measurements;
+}
+
+/** The same, boiled down to one summary per engine. */
+export function measureFormatAcrossEngines<Name extends string>(
+  engines: Record<Name, MeasurableMenuEngine>,
+  eventType: EventType,
+  dishes: Dish[],
+  options: TimingOptions & { rooms: number; baseSeed: number }
+): Record<Name, FormatSummary> {
+  const measurements = measureCasesAcrossEngines(engines, eventType, dishes, options);
+  return Object.fromEntries(
+    (Object.keys(engines) as Name[]).map((name) => [name, summarizeFormat(eventType, measurements[name])])
+  ) as Record<Name, FormatSummary>;
 }
 
 /** Measures one engine on the first `rooms` made-up rooms of one format. */
@@ -283,6 +364,56 @@ export function compareWithReference(reference: FormatSummary, candidate: Format
       reference: reference.timing.medianMs,
       candidate: candidate.timing.medianMs,
       timesFaster: ratio(reference.timing.medianMs, candidate.timing.medianMs)
+    }
+  };
+}
+
+/**
+ * Compares the first plan of every room under two rankings. Both lists must come
+ * from the same rooms in the same order.
+ */
+export function compareRankings(eventType: EventType, before: CaseMeasurement[], after: CaseMeasurement[]): RankingComparison {
+  if (before.length !== after.length || before.some((item, index) => item.caseId !== after[index].caseId)) {
+    throw new Error("The two rankings were not measured on the same rooms.");
+  }
+  const pairs = before
+    .map((item, index) => ({ before: item, after: after[index] }))
+    .filter((pair) => pair.before.planFound && pair.after.planFound);
+  const meanOf = (side: "before" | "after", pick: (item: CaseMeasurement) => number | null, decimals = 2) =>
+    rounded(mean(known(pairs.map((pair) => pick(pair[side])))), decimals);
+  const bothSides = (pick: (item: CaseMeasurement) => number | null, decimals = 2) => ({
+    before: meanOf("before", pick, decimals),
+    after: meanOf("after", pick, decimals)
+  });
+  const gains = pairs.map((pair) => (pair.after.lowestCourseSatisfaction ?? 0) - (pair.before.lowestCourseSatisfaction ?? 0));
+  const differing = pairs.filter((pair) => pair.before.topPlanKey !== pair.after.topPlanKey).length;
+  const withBudget = pairs.filter((pair) => pair.before.budgetUsePercent !== null && pair.after.budgetUsePercent !== null);
+
+  return {
+    eventType,
+    rooms: before.length,
+    samePlanFound: before.every((item, index) => item.planFound === after[index].planFound),
+    roomsWithPlans: pairs.length,
+    firstPlanDiffers: { rooms: differing, percent: pairs.length === 0 ? null : rounded((differing * 100) / pairs.length, 1) },
+    leastSatisfiedGuest: {
+      ...bothSides((item) => item.lowestCourseSatisfaction),
+      betterRooms: gains.filter((gain) => gain > 0).length,
+      sameRooms: gains.filter((gain) => gain === 0).length,
+      worseRooms: gains.filter((gain) => gain < 0).length,
+      gainWhereBetter: rounded(mean(gains.filter((gain) => gain > 0)), 2)
+    },
+    averageGuest: bothSides((item) => item.averageCourseSatisfaction),
+    wholeTable: {
+      lowest: bothSides((item) => item.lowestGuestSatisfaction),
+      average: bothSides((item) => item.averageGuestSatisfaction)
+    },
+    withDishSomeoneCannotEatPercent: bothSides((item) => (item.topPlanHasDishSomeoneCannotEat ? 100 : 0), 1),
+    dishesPerPlan: bothSides((item) => item.topPlanDishes),
+    costCents: bothSides((item) => item.topPlanCostCents, 0),
+    budgetUsePercent: {
+      before: rounded(mean(known(withBudget.map((pair) => pair.before.budgetUsePercent))), 2),
+      after: rounded(mean(known(withBudget.map((pair) => pair.after.budgetUsePercent))), 2),
+      rooms: withBudget.length
     }
   };
 }
