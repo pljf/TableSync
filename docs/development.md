@@ -86,6 +86,7 @@ Follow the [operations runbook](deployment/STAGING_OPERATIONS_RUNBOOK.md) for ma
 | `npm run test:e2e` | Run production-build Playwright acceptance scenarios. |
 | `npm run audit:performance` | Run Lighthouse performance gates. |
 | `npm run measure` | Measure the menu engine on seeded, made-up rooms and larger catalogs. Add `-- --help` for options. |
+| `npm run measure:shopping` | Measure the shopping split against the earlier greedy pass and an exact solver on seeded, made-up lists. Add `-- --help` for options. |
 | `npm run security:secrets` | Scan for committed secrets. |
 | `npm run db:studio` | Inspect the local database with Prisma Studio. |
 
@@ -98,7 +99,7 @@ src/
   app/                  Next.js routes and server actions
   components/           Room, menu, shopping, layout, and UI components
   lib/
-    menu-engine/        Constraint filtering, dish scoring, plan generation
+    menu-engine/        Constraint filtering, guest satisfaction, menu search
     shopping-engine/    Ingredient scaling, merging, and assignment
     seed-data.ts        Ingredient/dish catalog and deterministic test fixtures
     prisma.ts           Prisma Client singleton and PostgreSQL adapter
@@ -112,11 +113,12 @@ tests/
   unit/                 Domain and application logic tests
   database/             PostgreSQL integration tests
   e2e/                  Browser workflows and interaction checks
+  reference/            Earlier engines and exact solvers that tests and measurements compare with
 ```
 
 Application, authentication, guest-session, rate-limit, and security-audit data is stored in PostgreSQL. Visible room pages check for changes every eight seconds while preserving unsaved form drafts.
 
-The menu engine separates hard constraints from soft scoring. Hard constraints exclude dishes that conflict with allergies, strict diet rules, severe spice mismatch, pork or shellfish restrictions, or gluten-free requirements. Soft scoring rewards liked ingredients and broadly compatible dishes, then penalizes dislikes, spice mismatch, cost pressure, and long preparation time. It returns up to three menu plans.
+The menu engine separates hard rules from ranking. A dish with an allergen of any guest is never served. A dish does not count as safe for a guest when it breaks their diet (vegetarian, vegan, pescatarian, pork or shellfish restrictions, gluten-free) or is spicier than they tolerate and cannot be adjusted, and every guest must have a safe main and a safe side (at a Hotpot, a safe protein and a safe vegetable or staple). The menu must also fit the meal format and the budget. Among the menus that are left, the engine ranks by the least satisfied guest first (each guest's best dish in every course), then by all guests together, then by how well the whole table suits the group, then by the lower price. It finds the best menus by branch and bound instead of building every menu, and returns up to three plans. [Algorithms in TableSync](algorithms.md) describes the search, the ranking and the shopping split, with their measurements.
 
 Food text is compared as whole singular words (`food-words.ts`), so disliking "ice" does not affect rice. Allergies use `allergens.ts`: `allergenNames` lists the names for each allergen, and `hiddenFoods` lists what prepared ingredients usually contain, such as sesame in hummus. A dish is excluded when it shares an allergen or an ingredient with a guest's entry. When you add an ingredient to the catalog, add what it contains to `hiddenFoods`. `unchecked-allergies.ts` finds entries that match nothing, and the app shows them as not checked.
 

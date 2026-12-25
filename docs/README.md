@@ -5,6 +5,7 @@ Start with the [project overview](../README.md), then choose the guide for your 
 | Guide | Contents |
 | --- | --- |
 | [Development](development.md) | Local setup, environment variables, commands, and architecture |
+| [Algorithms](algorithms.md) | The menu search, the ranking by the least satisfied guest and the fair shopping split, with their measurements |
 | [User guide](user-guide.md) | Guest access, rooms, menus, voting, shopping, and room expiry |
 | [Interface design](design/editorial-ui.md) | Current layouts, motion, accessibility, and photography |
 | [Meal formats](product/EVENT_FORMAT_EXPANSION.md) | Menu structures and Potluck contribution rules, with dated acceptance evidence |
