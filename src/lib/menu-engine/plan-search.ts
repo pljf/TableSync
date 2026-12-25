@@ -1,0 +1,279 @@
+import type { Dish, Guest } from "@/lib/domain";
+import type { Candidate } from "@/lib/menu-engine/plan-ranking";
+import type { MenuSearchStats } from "@/lib/menu-engine/search-stats";
+
+/** One part of a menu, filled from its own pool: "1 or 2 mains", "2 sides", "a drink". */
+export type MenuSlot = {
+  /** The dishes allowed here, in the order they are tried. */
+  pool: Dish[];
+  /** The fewest and the most dishes taken from the pool. */
+  min: number;
+  max: number;
+  /** Servings for each dish of one choice, in the same order as the choice. */
+  servings: (choice: Dish[]) => number[];
+  /** Points added to the plan score when the slot gets at least one dish (Dinner's dessert bonus). */
+  scoreBonusWhenFilled?: number;
+  /** A structure rule on this slot's choice, such as "a BBQ needs one plant-based main". */
+  accepts?: (choice: Dish[]) => boolean;
+};
+
+export type MenuSearchProblem = {
+  /** The slots in the order they are filled. Menus are tried in this order, first slot outermost. */
+  slots: MenuSlot[];
+  guests: Guest[];
+  /** The group's score for one dish. */
+  dishScore: (dish: Dish) => number;
+  /** Ids of the guests who can safely eat a dish. */
+  safeGuestIds: (dish: Dish) => Iterable<string>;
+  /** Ids of the guests who like something in a dish. */
+  likedGuestIds: (dish: Dish) => Iterable<string>;
+  /** Every guest needs at least one safe dish from each group, for example a main and a side. */
+  coverageGroups: Array<(dish: Dish) => boolean>;
+  /** Added to the average dish score: 12 for Dinner, 16 for the slot formats, 18 for Hotpot. */
+  scoreConstant: number;
+  /** Infinity when the room has no budget. */
+  budgetCents: number;
+  /** True when a dish can sit in two pools and must not be served twice in one menu. */
+  skipDishesAlreadyChosen?: boolean;
+  /** Turns a complete choice into the plan the app shows. selection[i] is what slot i received. */
+  buildCandidate: (
+    selection: Dish[][],
+    details: { key: string; servings: number[][]; estimatedCostCents: number; score: number }
+  ) => Candidate;
+};
+
+export type MenuSearchResult = {
+  /** Every menu that covers every guest and fits the budget, in the order the search meets them. */
+  candidates: Candidate[];
+  /** The cheapest covering menu that is over the budget (ties: higher score, then met first). */
+  closestOverBudget?: Candidate;
+};
+
+export function scaledCost(dish: Dish, servings: number): number {
+  return Math.round(dish.estimatedCostCents * (servings / dish.baseServings));
+}
+
+/** Every way to take `size` items from a list, in list order. */
+export function combinations<T>(items: T[], size: number): T[][] {
+  if (size === 0) {
+    return [[]];
+  }
+
+  return items.flatMap((item, index) =>
+    combinations(items.slice(index + 1), size - 1).map((rest) => [item, ...rest])
+  );
+}
+
+/** A set of guests, one bit per guest, so "who is covered" and "who likes this" take a few machine operations. */
+type GuestBits = Uint32Array;
+
+function countBits(bits: GuestBits): number {
+  let total = 0;
+  for (let index = 0; index < bits.length; index += 1) {
+    let word = bits[index];
+    word -= (word >>> 1) & 0x55555555;
+    word = (word & 0x33333333) + ((word >>> 2) & 0x33333333);
+    total += Math.imul((word + (word >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24;
+  }
+  return total;
+}
+
+function addInto(target: GuestBits, extra: GuestBits): void {
+  for (let index = 0; index < target.length; index += 1) {
+    target[index] |= extra[index];
+  }
+}
+
+function uniteInto(target: GuestBits, a: GuestBits, b: GuestBits): void {
+  for (let index = 0; index < target.length; index += 1) {
+    target[index] = a[index] | b[index];
+  }
+}
+
+function isEveryone(bits: GuestBits, everyone: GuestBits): boolean {
+  for (let index = 0; index < everyone.length; index += 1) {
+    if (bits[index] !== everyone[index]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** One way to fill one slot, with everything the search needs to know about it worked out once. */
+type Choice = {
+  dishes: Dish[];
+  servings: number[];
+  costCents: number;
+  scoreSum: number;
+  bonus: number;
+  /** Guests who like at least one of these dishes. */
+  liked: GuestBits;
+  /** For each coverage group, the guests these dishes cover. */
+  covered: GuestBits[];
+  /** False when the choice breaks the slot's own structure rule. */
+  accepted: boolean;
+};
+
+/**
+ * Builds every menu the slots allow, slot by slot in a fixed order, and keeps
+ * the ones that follow the structure rules, cover every guest and fit the budget.
+ *
+ * This is the same try-everything search the three meal generators each had
+ * their own copy of, written once. It does not skip anything yet.
+ */
+export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats): MenuSearchResult {
+  const { slots, guests, coverageGroups, scoreConstant, budgetCents } = problem;
+  const depth = slots.length;
+  const groupCount = coverageGroups.length;
+  const wordCount = Math.max(1, Math.ceil(guests.length / 32));
+  const guestPosition = new Map(guests.map((guest, index) => [guest.id, index]));
+  const bitsOf = (guestIds: Iterable<string>): GuestBits => {
+    const bits = new Uint32Array(wordCount);
+    for (const guestId of guestIds) {
+      const position = guestPosition.get(guestId);
+      if (position !== undefined) {
+        bits[position >>> 5] |= 1 << (position & 31);
+      }
+    }
+    return bits;
+  };
+  const everyone = bitsOf(guests.map((guest) => guest.id));
+
+  // Work out each dish once.
+  const dishFacts = new Map<Dish, { score: number; liked: GuestBits; safe: GuestBits; groups: boolean[] }>();
+  const factsOf = (dish: Dish) => {
+    let facts = dishFacts.get(dish);
+    if (!facts) {
+      facts = {
+        score: problem.dishScore(dish),
+        liked: bitsOf(problem.likedGuestIds(dish)),
+        safe: bitsOf(problem.safeGuestIds(dish)),
+        groups: coverageGroups.map((belongs) => belongs(dish))
+      };
+      dishFacts.set(dish, facts);
+    }
+    return facts;
+  };
+
+  // Work out each way of filling each slot once: smaller choices first, then in pool order.
+  const choicesBySlot: Choice[][] = slots.map((slot) => {
+    const choices: Choice[] = [];
+    for (let size = slot.min; size <= slot.max; size += 1) {
+      for (const dishes of combinations(slot.pool, size)) {
+        const servings = slot.servings(dishes);
+        const choice: Choice = {
+          dishes,
+          servings,
+          costCents: 0,
+          scoreSum: 0,
+          bonus: dishes.length > 0 ? (slot.scoreBonusWhenFilled ?? 0) : 0,
+          liked: new Uint32Array(wordCount),
+          covered: coverageGroups.map(() => new Uint32Array(wordCount)),
+          accepted: slot.accepts ? slot.accepts(dishes) : true
+        };
+        dishes.forEach((dish, index) => {
+          const facts = factsOf(dish);
+          choice.costCents += scaledCost(dish, servings[index]);
+          choice.scoreSum += facts.score;
+          addInto(choice.liked, facts.liked);
+          for (let group = 0; group < groupCount; group += 1) {
+            if (facts.groups[group]) {
+              addInto(choice.covered[group], facts.safe);
+            }
+          }
+        });
+        choices.push(choice);
+      }
+    }
+    return choices;
+  });
+
+  // One set of buffers per depth, so going deeper never allocates.
+  const likedAt: GuestBits[] = Array.from({ length: depth + 1 }, () => new Uint32Array(wordCount));
+  const coveredAt: GuestBits[][] = Array.from({ length: depth + 1 }, () => coverageGroups.map(() => new Uint32Array(wordCount)));
+  const chosen: Choice[] = new Array(depth);
+  const chosenIds = new Set<string>();
+
+  // The same expression, in the same order, as the plan score has always used.
+  const scoreOf = (size: number, scoreSum: number, bonus: number, likedCount: number) =>
+    Math.round(scoreSum / size + scoreConstant + bonus + likedCount * 4);
+
+  const coversEveryone = (): boolean => {
+    for (let group = 0; group < groupCount; group += 1) {
+      if (!isEveryone(coveredAt[depth][group], everyone)) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  /** The key that identifies a set of dishes: their ids in sorted order. */
+  const keyOf = (choices: Choice[]): string => {
+    const ids: string[] = [];
+    for (const choice of choices) {
+      for (const dish of choice.dishes) {
+        ids.push(dish.id);
+      }
+    }
+    return ids.sort().join("|");
+  };
+
+  const buildChosen = (choices: Choice[], key: string, estimatedCostCents: number, score: number): Candidate =>
+    problem.buildCandidate(
+      choices.map((choice) => choice.dishes),
+      { key, servings: choices.map((choice) => choice.servings), estimatedCostCents, score }
+    );
+
+  const candidates: Candidate[] = [];
+  let cheapestOver: { costCents: number; score: number; choices: Choice[] } | undefined;
+
+  /** One complete menu: check the rules, then file it under "fits the budget" or "over budget". */
+  const visitMenu = (size: number, scoreSum: number, bonus: number, costCents: number): void => {
+    stats.combinationsChecked += 1;
+    if (!chosen.every((choice) => choice.accepted) || !coversEveryone()) {
+      return;
+    }
+    const score = scoreOf(size, scoreSum, bonus, countBits(likedAt[depth]));
+    if (costCents > budgetCents) {
+      if (!cheapestOver || costCents < cheapestOver.costCents || (costCents === cheapestOver.costCents && score > cheapestOver.score)) {
+        cheapestOver = { costCents, score, choices: [...chosen] };
+      }
+      return;
+    }
+    candidates.push(buildChosen(chosen, keyOf(chosen), costCents, score));
+  };
+
+  /** Fills the slots from `slotIndex` on, in order. */
+  const explore = (slotIndex: number, size: number, scoreSum: number, bonus: number, costCents: number): void => {
+    if (slotIndex === depth) {
+      visitMenu(size, scoreSum, bonus, costCents);
+      return;
+    }
+    const next = slotIndex + 1;
+    for (const choice of choicesBySlot[slotIndex]) {
+      if (problem.skipDishesAlreadyChosen && choice.dishes.some((dish) => chosenIds.has(dish.id))) {
+        continue;
+      }
+      uniteInto(likedAt[next], likedAt[slotIndex], choice.liked);
+      for (let group = 0; group < groupCount; group += 1) {
+        uniteInto(coveredAt[next][group], coveredAt[slotIndex][group], choice.covered[group]);
+      }
+      chosen[slotIndex] = choice;
+      if (problem.skipDishesAlreadyChosen) {
+        choice.dishes.forEach((dish) => chosenIds.add(dish.id));
+      }
+      explore(next, size + choice.dishes.length, scoreSum + choice.scoreSum, bonus + choice.bonus, costCents + choice.costCents);
+      if (problem.skipDishesAlreadyChosen) {
+        choice.dishes.forEach((dish) => chosenIds.delete(dish.id));
+      }
+    }
+  };
+  explore(0, 0, 0, 0, 0);
+
+  return {
+    candidates,
+    ...(cheapestOver
+      ? { closestOverBudget: buildChosen(cheapestOver.choices, keyOf(cheapestOver.choices), cheapestOver.costCents, cheapestOver.score) }
+      : {})
+  };
+}
