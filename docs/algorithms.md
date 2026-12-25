@@ -1,8 +1,8 @@
 # Algorithms in TableSync
 
-TableSync solves two optimisation problems for a group that plans a meal together: choosing a menu that works for every guest, and dividing the shopping fairly. This document states both problems, explains the algorithms the app uses for them, and reports what was measured.
+TableSync solves two optimization problems for a group that plans a meal together: choosing a menu that works for every guest, and dividing the shopping fairly. This document states both problems, explains the algorithms the app uses for them, and reports what was measured.
 
-Every number below comes from a result file saved in [`docs/evidence/`](evidence/), measured at the commit named with it. The test rooms are made up from a fixed seed; they are not real usage. [Section 6](#6-how-it-was-measured) says how the numbers were produced, and [section 8](#8-limits) says what they do not show.
+Every measured number below comes from a result file saved in [`docs/evidence/`](evidence/), measured at the commit named with it. The test rooms are made up from a fixed seed; they are not real usage. [Section 6](#6-how-it-was-measured) says how the numbers were produced, and [section 8](#8-limits) says what they do not show.
 
 ## At a glance
 
@@ -34,7 +34,7 @@ If slot `s` takes between `min_s` and `max_s` dishes from a pool of `n_s` dishes
 \prod_{s} \; \sum_{k=\min_s}^{\max_s} \binom{n_s}{k}
 ```
 
-This is the number of possible menus (a structure rule such as the plant-based main at a BBQ removes a few more). With the app's catalog it is 24,948 for Dinner when no guest rules out a dish, and between 18 and 216 for the other formats. It grows fast with the catalog: with eight times as many dishes it is 5.9 billion for Dinner and 12.2 billion for Hotpot.
+This is the number of possible menus (a structure rule, such as the plant-based main at a BBQ, removes a few of them). With the app's catalog it is 24,948 for Dinner when no guest rules out a dish, and between 18 and 216 for the other formats. It grows fast with the catalog: with eight times as many dishes it is 5.9 billion for Dinner and 12.2 billion for Hotpot.
 
 **Hard rules.** A menu is allowed only if all of these hold.
 
@@ -43,7 +43,7 @@ This is the number of possible menus (a structure rule such as the plant-based m
 3. *Structure.* Every slot is filled as the format says, and no dish is served twice.
 4. *Budget.* When the room has a budget, the estimated cost of the menu, with every dish scaled to its servings, does not exceed it.
 
-**What is maximised.** Each guest rates each dish in whole points: 0 for a dish they cannot eat and 4 for one they can, plus 2 when it matches one of their likes, minus 2 when it matches a dislike, minus 1 when its spicy part has to be served separately. Write `r_g(d)` for the rating guest `g` gives dish `d`. A guest's points for a menu `M` count, in every course of the format, the best dish they can have:
+**What is maximized.** Each guest rates each dish in whole points: 0 for a dish they cannot eat and 4 for one they can, plus 2 when it matches one of their likes, minus 2 when it matches a dislike, minus 1 when its spicy part has to be served separately. Write `r_g(d)` for the rating guest `g` gives dish `d`. A guest's points for a menu `M` count, in every course of the format, the best dish they can have:
 
 ```math
 p_g(M) = \sum_{c \,\in\, \text{courses}} \; \max_{d \,\in\, M_c} r_g(d)
@@ -78,7 +78,7 @@ Code: [`src/lib/menu-engine/menu-search.ts`](../src/lib/menu-engine/menu-search.
 
 - **Budget.** The cost so far plus the cheapest possible choice for every remaining slot is over the budget.
 - **Coverage.** Some guest still needs a safe dish from a group, and no remaining slot can give them one.
-- **Rank.** Give every guest their favourite dish in every remaining slot, and give every remaining slot its best, its most appealing and its cheapest choice. If even that imaginary menu could not be one of the plans shown, no real way to finish can be.
+- **Rank.** Give every guest their favorite dish in every remaining slot, and give every remaining slot its best, its most appealing and its cheapest choice. If even that imaginary menu could not be one of the plans shown, no real way to finish can be.
 
 **Why the answer stays exact.** Each bound is optimistic: it is never worse than what a real way to finish reaches. So a dropped branch only holds menus that could not be in the answer, and the result is the same as building everything. The search also has to remember very little: the three best menus with different dishes and the best menu of each of the three best families, at most six menus. The weakest of them is what a branch has to beat. A menu must be strictly better than a kept one to replace it, so a branch that can at best tie is dropped as well.
 
@@ -137,7 +137,7 @@ Code: [`guest-satisfaction.ts`](../src/lib/menu-engine/guest-satisfaction.ts) an
 | Brunch | 258 | 64.9 → 66.1 | 28 / 230 / 0 | 27.1% → 14.7% | 60.5% → 60.3% |
 | Other | 238 | 62.7 → 64.8 | 46 / 192 / 0 | 30.7% → 26.9% | 63.5% → 61.4% |
 
-"Worse off in none" is a check, not a finding: the new ranking maximises exactly this number over the same allowed menus. The finding is the 252 rooms, and the 1,329 say that the original ranking was already as good for that guest in most rooms. Where the new ranking is better, the gain averages 8 to 11 points out of 100 (about 4 for Hotpot).
+"Worse off in none" is a check, not a finding: the new ranking maximizes exactly this number over the same allowed menus. The finding is the 252 rooms, and the 1,329 say that the original ranking was already as good for that guest in most rooms. Where the new ranking is better, the gain averages 8 to 11 points out of 100 (about 4 for Hotpot).
 
 Three other things changed with the ranking. Price now only breaks ties. Preparation time plays no part. The fixed bonus for vegan or gluten-free dishes is gone, because a dish is now rated by the guests who are actually in the room.
 
@@ -226,7 +226,7 @@ Two notes on these files. `baseline.json` was measured before a correction to al
 - **The ranking gain is modest.** In 1,329 of 1,581 rooms the original ranking already gave the least satisfied guest as much as any allowed menu can.
 - **Larger catalogs are variants** of the real dishes, as section 3 says, and each size was run on only five rooms.
 - **The shopping split is a heuristic.** It equals the exact best on about 85% of small lists. With every volunteer limited it places one item fewer than possible on 1 list and fewer cents on 14. The 38 lists with more than 16 priced items have no exact answer to compare with.
-- **Timings come from one run on one shared machine.**
+- **Timings are rough.** Each file's timings come from one run on a shared 2-core machine.
 - **Room sizes.** The workload has at most 10 guests per room; the app accepts up to 50.
 - **Hotpot often has no plan.** Only 131 of the 300 Hotpot rooms get one, most often because a kind of dish that the format needs is ruled out for the group (95 rooms). That comes from the small catalog, not from the search.
 
