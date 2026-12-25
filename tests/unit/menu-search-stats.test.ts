@@ -135,7 +135,7 @@ describe("menu search work counter", () => {
     expect(search("DINNER").stats.branchesCut.coverage).toBe(0);
   });
 
-  it("skips menus that cannot score high enough to be one of the plans shown", () => {
+  it("skips menus that cannot rank high enough to be one of the plans shown", () => {
     const everything = tryEverything("DINNER", { guests: demoGuests, budget: 30000 });
     const bounded = search("DINNER", { guests: demoGuests, budget: 30000 });
     expect(bounded.result).toEqual(everything.result);

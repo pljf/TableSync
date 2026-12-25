@@ -1,13 +1,19 @@
 /**
  * REFERENCE COPY - do not optimize or "fix" this file.
  *
- * This is the menu engine exactly as it was before the branch-and-bound search:
- * it builds every possible menu and then filters. It is kept so tests and the
- * measuring script can check that the faster engine in
- * src/lib/menu-engine/generate-menu-plans.ts still returns the same answers.
+ * This is the menu engine exactly as it was before the algorithm work: it
+ * builds every possible menu, filters, and ranks what is left by an average of
+ * hand-weighted dish scores.
+ *
+ * The branch-and-bound search was first checked against it and returned the
+ * same answers in every room. Since plans are ranked by the least satisfied
+ * guest, the app's engine picks different menus on purpose, so this file is now
+ * the "before" that the measuring script and the fairness tests compare with.
+ * It allows exactly the same menus as the app's engine; only the ranking differs.
  *
  * Copied from src/lib/menu-engine/generate-menu-plans.ts at commit 8de4499.
- * The only differences are comments and the names of the two exported functions.
+ * The only differences are comments, the names of the two exported functions,
+ * and where the dish score is imported from.
  */
 import type {
   ClosestOverBudgetPlan,
@@ -23,7 +29,7 @@ import type {
 } from "@/lib/domain";
 import { eventFormatLabel, eventFormats } from "@/lib/event-formats";
 import { dietViolation, dishMatchesTerms, evaluateDishConstraints, evaluateDishForGuest } from "@/lib/menu-engine/constraints";
-import { scoreDish } from "@/lib/menu-engine/score-dish";
+import { scoreDish } from "./legacy-score-dish";
 import { createSearchStats, type MenuSearchStats } from "@/lib/menu-engine/search-stats";
 
 type Candidate = GeneratedPlan & {

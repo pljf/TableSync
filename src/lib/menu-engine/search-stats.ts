@@ -8,7 +8,11 @@ export type MenuSearchStats = {
    * the shape the meal format asks for, before the guest-coverage and budget checks.
    */
   combinationsChecked: number;
-  /** Partly built menus the search dropped early, by the reason they could not matter. */
+  /**
+   * Partly built menus the search dropped early, by the reason they could not
+   * matter: over the budget, unable to cover every guest, or ("score") unable to
+   * rank high enough to be one of the plans shown.
+   */
   branchesCut: { budget: number; coverage: number; score: number };
 };
 
