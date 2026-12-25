@@ -11,11 +11,12 @@ const dinner = (category: Dish["category"]) =>
   dishCatalog.filter((dish) => dish.supportedEventTypes.includes("DINNER") && dish.category === category);
 
 /**
- * The same old-versus-new comparison as menu-engine-equivalence.test.ts, on
- * catalogs chosen to be harder than the real one: larger, full of exact ties,
- * with holes in them, and with dishes that fit two slots at once.
- * Dinner gets smaller additions than the other formats because the
- * try-everything reference is slow on a fully doubled Dinner catalog.
+ * The same comparison as menu-engine-equivalence.test.ts, branch and bound
+ * against trying everything, on catalogs chosen to be harder than the real
+ * one: larger, full of exact ties, with holes in them, and with dishes that
+ * fit two slots at once.
+ * Dinner gets smaller additions than the other formats because trying
+ * everything is slow on a fully doubled Dinner catalog.
  */
 describe("the menu engine matches the try-everything reference on harder catalogs", () => {
   const doubled = scaleCatalog(dishCatalog, 2);
@@ -39,7 +40,7 @@ describe("the menu engine matches the try-everything reference on harder catalog
     expect(tally.plans).toBeGreaterThan(0);
   });
 
-  it.each(slotFormats)("for %s when every dish has an identical twin, so scores tie everywhere", (eventType) => {
+  it.each(slotFormats)("for %s when every dish has an identical twin, so menus tie everywhere", (eventType) => {
     const withTwins = [...dishCatalog, ...twinsOf(dishCatalog)];
     const tally = newTally();
     for (const item of generateCases(eventType, 4, 33)) {

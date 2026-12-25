@@ -2,16 +2,17 @@ import { describe, expect, it } from "vitest";
 import type { EventType, Guest } from "@/lib/domain";
 import { demoGuests, dishCatalog, eventTypes } from "@/lib/seed-data";
 import { generateCases } from "../../scripts/lib/measurement/guest-groups";
-import { expectSameAnswer, newTally } from "../reference/compare-engines";
-import { generateMenuPlansExhaustive } from "../reference/exhaustive-menu-plans";
+import { expectSameAnswer, generateMenuPlansByTryingEverything, newTally } from "../reference/compare-engines";
 
 /**
- * The engine in src/ must return exactly what the try-everything reference in
- * tests/reference returns. These tests use the real catalog; the larger and
- * trickier catalogs are in menu-engine-equivalence-catalogs.test.ts.
+ * The engine must return exactly the same answer with its branch-and-bound
+ * search as with the try-everything search in tests/reference, which builds
+ * every menu and ranks each one from scratch. Both rank menus the same way, by
+ * the least satisfied guest first. These tests use the real catalog; the larger
+ * and trickier catalogs are in menu-engine-equivalence-catalogs.test.ts.
  *
- * The reference is slowest on Dinner, which has by far the most combinations,
- * so Dinner gets fewer rooms than the other formats.
+ * Trying everything is slowest on Dinner, which has by far the most
+ * combinations, so Dinner gets fewer rooms than the other formats.
  */
 const rooms = (eventType: EventType, usual: number, forDinner: number) => (eventType === "DINNER" ? forDinner : usual);
 
@@ -30,7 +31,7 @@ describe("the menu engine returns exactly what trying every combination returns"
     for (const item of generateCases(eventType, rooms(eventType, 8, 4), 99)) {
       const input = { room: item.room, guests: item.guests, dishes: dishCatalog };
       // With a one-cent budget the reference reports the cheapest complete menu, if any menu exists at all.
-      const cheapest = generateMenuPlansExhaustive({ ...input, room: { ...item.room, totalBudgetCents: 1 } });
+      const cheapest = generateMenuPlansByTryingEverything({ ...input, room: { ...item.room, totalBudgetCents: 1 } });
       const cheapestCost = cheapest.kind === "no-solution" ? cheapest.report.closestOverBudgetPlan?.estimatedCostCents : undefined;
       if (cheapestCost === undefined) {
         expectSameAnswer({ ...input, room: { ...item.room, totalBudgetCents: 1 } }, `${item.id} with a 1 cent budget`, tally);

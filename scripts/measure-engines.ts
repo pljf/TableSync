@@ -27,7 +27,7 @@ import { eventFormatLabel } from "../src/lib/event-formats";
 import { generateMenuPlansWithStats } from "../src/lib/menu-engine/generate-menu-plans";
 import { satisfactionScale } from "../src/lib/menu-engine/guest-satisfaction";
 import { dishCatalog, eventTypes } from "../src/lib/seed-data";
-import { generateMenuPlansExhaustiveWithStats } from "../tests/reference/exhaustive-menu-plans";
+import { searchMenusExhaustively } from "../tests/reference/exhaustive-search";
 import { catalogVariation, scaleCatalog } from "./lib/measurement/catalogs";
 import { DEFAULT_BASE_SEED, workloadProfile } from "./lib/measurement/guest-groups";
 import {
@@ -47,7 +47,7 @@ const engines = {
     label: "exhaustive search (the reference: tries every combination)",
     shortLabel: "try everything",
     triesEveryCombination: true,
-    run: generateMenuPlansExhaustiveWithStats
+    run: (input) => generateMenuPlansWithStats(input, searchMenusExhaustively)
   },
   "branch-and-bound": {
     label: "branch and bound (the app's engine)",

@@ -9,7 +9,8 @@ import {
   evaluatePlanCoverage
 } from "@/lib/menu-engine/constraints";
 import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
-import { scoreDish } from "@/lib/menu-engine/score-dish";
+import { courseSatisfaction, dishPointsForGuest } from "@/lib/menu-engine/guest-satisfaction";
+import { DIVERSITY_WINDOW_POINTS } from "@/lib/menu-engine/plan-ranking";
 import { demoGuests, demoRoom, dishCatalog } from "@/lib/seed-data";
 
 function dish(id: string) {
@@ -108,8 +109,9 @@ describe("menu engine constraints", () => {
 
   it("does not lower a rice dish for a guest who dislikes ice", () => {
     const guest = { ...demoGuests[0], preference: { ...demoGuests[0].preference, likes: [], dislikes: ["ice"] } };
-    expect(scoreDish(dish("steamed-rice"), [guest], demoRoom).dislikesMatched).toBe(0);
-    expect(scoreDish(dish("ice-cream"), [guest], demoRoom).dislikesMatched).toBe(1);
+    // 4 points is "fine", 2 points is "dislikes".
+    expect(dishPointsForGuest(dish("steamed-rice"), guest)).toBe(4);
+    expect(dishPointsForGuest(dish("ice-cream"), guest)).toBe(2);
   });
 
   it("excludes dishes that match a guest allergy", () => {
@@ -187,8 +189,8 @@ describe("menu engine constraints", () => {
       }
     };
 
-    expect(scoreDish(beefBulgogi, [alex as Guest], demoRoom).score).toBeGreaterThan(
-      scoreDish(beefBulgogi, [withoutLikes], demoRoom).score
+    expect(dishPointsForGuest(beefBulgogi, alex as Guest)).toBeGreaterThan(
+      dishPointsForGuest(beefBulgogi, withoutLikes)
     );
   });
 
@@ -207,9 +209,10 @@ describe("menu engine constraints", () => {
   it("counts distinct guests' likes while ignoring duplicate terms from one guest", () => {
     const guest = { ...demoGuests[0], preference: { ...demoGuests[0].preference, likes: ["rice"], dislikes: [] } };
     const repeated = { ...guest, preference: { ...guest.preference, likes: ["rice", "Rice", "rice"] } };
-    const oneGuestScore = scoreDish(dish("steamed-rice"), [guest], demoRoom).score;
-    expect(scoreDish(dish("steamed-rice"), [repeated], demoRoom).score).toBe(oneGuestScore);
-    expect(scoreDish(dish("steamed-rice"), [guest, { ...guest, id: "another-guest" }], demoRoom).score).toBe(oneGuestScore + 10);
+    // A like counts once however often it is written, and every guest is rated on their own.
+    expect(dishPointsForGuest(dish("steamed-rice"), guest)).toBe(6);
+    expect(dishPointsForGuest(dish("steamed-rice"), repeated)).toBe(6);
+    expect(dishPointsForGuest(dish("steamed-rice"), { ...guest, id: "another-guest" })).toBe(6);
   });
 });
 
@@ -335,7 +338,13 @@ describe("Hotpot menu generation", () => {
 
     expect(new Set(familyKeys).size).toBe(plans.length);
     expect(new Set(plans.map((plan) => plan.title)).size).toBe(plans.length);
-    expect(Math.max(...plans.map((plan) => plan.score)) - Math.min(...plans.map((plan) => plan.score))).toBeLessThanOrEqual(10);
+    // An alternative may cost the least satisfied guest at most the diversity window.
+    const lowestPoints = plans.map((plan) =>
+      Math.min(
+        ...courseSatisfaction(demoRoom.eventType, plan.dishes.map(({ dish }) => dish), demoGuests).guests.map((guest) => guest.points)
+      )
+    );
+    expect(Math.max(...lowestPoints) - Math.min(...lowestPoints)).toBeLessThanOrEqual(DIVERSITY_WINDOW_POINTS);
   });
 });
 

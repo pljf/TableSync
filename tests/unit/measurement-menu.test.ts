@@ -19,7 +19,7 @@ import {
 } from "../../scripts/lib/measurement/menu-measurement";
 import { choose, countPossibleMenus } from "../../scripts/lib/measurement/search-space";
 import { mean, median, percentile, rounded } from "../../scripts/lib/measurement/statistics";
-import { generateMenuPlansExhaustiveWithStats } from "../reference/exhaustive-menu-plans";
+import { generateMenuPlansByTryingEverythingWithStats } from "../reference/compare-engines";
 
 /** A clock that reports the given run lengths, one after another. */
 function clockWithRuns(...durations: number[]): () => number {
@@ -75,7 +75,7 @@ describe("search space size by formula", () => {
   };
   // The reference in tests/reference builds every possible menu, so its count is the size of the search space.
   const combinationsFor = (eventType: EventType, dishes: typeof dishCatalog) =>
-    generateMenuPlansExhaustiveWithStats({ room: { ...demoRoom, eventType, totalBudgetCents: undefined }, guests: [unrestricted], dishes })
+    generateMenuPlansByTryingEverythingWithStats({ room: { ...demoRoom, eventType, totalBudgetCents: undefined }, guests: [unrestricted], dishes })
       .stats.combinationsChecked;
 
   it.each(eventTypes)("matches what trying everything really checks for an unrestricted %s group", (eventType) => {
@@ -263,7 +263,7 @@ describe("measuring a whole format", () => {
 
   it("measures two engines on the same rooms and reports that their answers are identical", () => {
     const summaries = measureFormatAcrossEngines(
-      { reference: generateMenuPlansExhaustiveWithStats, app: generateMenuPlansWithStats },
+      { reference: generateMenuPlansByTryingEverythingWithStats, app: generateMenuPlansWithStats },
       "PICNIC",
       dishCatalog,
       options

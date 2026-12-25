@@ -9,10 +9,10 @@ import type {
   PlanWarning
 } from "@/lib/domain";
 import { eventFormatLabel, eventFormats } from "@/lib/event-formats";
-import { dietViolation, dishMatchesTerms, evaluateDishConstraints, evaluateDishForGuest } from "@/lib/menu-engine/constraints";
-import { selectTopCandidates, type Candidate } from "@/lib/menu-engine/plan-ranking";
-import { searchMenus } from "@/lib/menu-engine/plan-search";
-import { scoreDish } from "@/lib/menu-engine/score-dish";
+import { dietViolation, evaluateDishConstraints, evaluateDishForGuest } from "@/lib/menu-engine/constraints";
+import { rateDishForGuest } from "@/lib/menu-engine/guest-satisfaction";
+import { searchMenus, type MenuSearch } from "@/lib/menu-engine/menu-search";
+import { selectPlansToShow, type RankedCandidate } from "@/lib/menu-engine/plan-ranking";
 import { createSearchStats, type MenuSearchStats } from "@/lib/menu-engine/search-stats";
 
 function servingsForDish(dish: Dish, guestCount: number): number {
@@ -21,6 +21,30 @@ function servingsForDish(dish: Dish, guestCount: number): number {
   }
 
   return Math.max(guestCount, 4);
+}
+
+/** What every guest thinks of every dish, and who can safely eat it, worked out once. */
+function rateDishes(dishes: Dish[], guests: Guest[]) {
+  const pointsByDishId = new Map<string, Uint8Array>();
+  const safeGuestIdsByDishId = new Map<string, Set<string>>();
+  for (const dish of dishes) {
+    const points = new Uint8Array(guests.length);
+    const safeGuestIds = new Set<string>();
+    guests.forEach((guest, index) => {
+      const rating = rateDishForGuest(dish, guest);
+      points[index] = rating.points;
+      if (rating.safe) {
+        safeGuestIds.add(guest.id);
+      }
+    });
+    pointsByDishId.set(dish.id, points);
+    safeGuestIdsByDishId.set(dish.id, safeGuestIds);
+  }
+  const nobody = new Uint8Array(guests.length);
+  return {
+    safeGuestIdsByDishId,
+    dishPoints: (dish: Dish) => pointsByDishId.get(dish.id) ?? nobody
+  };
 }
 
 function mainServings(
@@ -58,7 +82,7 @@ function sentenceCase(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-function closestOverBudgetReference(candidate: Candidate | undefined, budgetCents?: number): ClosestOverBudgetPlan | undefined {
+function closestOverBudgetReference(candidate: RankedCandidate | undefined, budgetCents?: number): ClosestOverBudgetPlan | undefined {
   if (!candidate || budgetCents === undefined) {
     return undefined;
   }
@@ -74,7 +98,7 @@ function closestOverBudgetReference(candidate: Candidate | undefined, budgetCent
 function noSolutionResult(
   room: DinnerRoom,
   issues: NoSolutionIssue[],
-  closestOverBudget?: Candidate
+  closestOverBudget?: RankedCandidate
 ): MenuGenerationResult {
   const closestOverBudgetPlan = closestOverBudgetReference(closestOverBudget, room.totalBudgetCents);
   return {
@@ -90,40 +114,19 @@ function noSolutionResult(
 
 function generateDinnerPlans(
   input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
-  stats: MenuSearchStats
+  stats: MenuSearchStats,
+  search: MenuSearch
 ): MenuGenerationResult {
   const { room, guests, dishes } = input;
   const eligible = dishes.filter(
     (dish) => dish.supportedEventTypes.includes("DINNER") && evaluateDishConstraints(dish, guests).allowed
   );
-  const scored = eligible
-    .map((dish) => scoreDish(dish, guests, room))
-    .sort((a, b) => b.score - a.score || a.dish.id.localeCompare(b.dish.id));
-  const scoreByDishId = new Map(scored.map((item) => [item.dish.id, item.score]));
   const warningsByDishId = new Map(eligible.map((dish) => [
     dish.id,
     evaluateDishConstraints(dish, guests).warnings.filter((warning) => warning.type === "SPICE_ADJUSTMENT")
   ]));
-  const safeGuestIdsByDishId = new Map(
-    eligible.map((dish) => [
-      dish.id,
-      new Set(guests.filter((guest) => evaluateDishForGuest(dish, guest).safe).map((guest) => guest.id))
-    ])
-  );
-  const likedGuestIdsByDishId = new Map(
-    eligible.map((dish) => [
-      dish.id,
-      new Set(
-        guests
-          .filter((guest) => dishMatchesTerms(dish, guest.preference.likes).length > 0)
-          .map((guest) => guest.id)
-      )
-    ])
-  );
-  const byCategory = (category: Dish["category"]) =>
-    scored
-      .filter(({ dish }) => dish.category === category)
-      .map(({ dish }) => dish);
+  const { safeGuestIdsByDishId, dishPoints } = rateDishes(eligible, guests);
+  const byCategory = (category: Dish["category"]) => eligible.filter((dish) => dish.category === category);
 
   const mains = byCategory("MAIN");
   const sides = byCategory("SIDE");
@@ -134,28 +137,27 @@ function generateDinnerPlans(
   const usualServings = (choice: Dish[]) => choice.map((dish) => servingsForDish(dish, guestCount));
 
   // 1 or 2 mains, 2 sides, a drink, and a dessert or none. Every guest needs a safe main and a safe side.
-  const { candidates, closestOverBudget } = searchMenus(
+  const { candidates, closestOverBudget } = search(
     {
       slots: [
         {
           pool: mains,
           min: 1,
           max: 2,
+          course: "MAIN",
           servings: (choice) => {
             const servingsByMain = mainServings(choice, guests, guestCount, safeGuestIdsByDishId, 2);
             return choice.map((dish) => servingsByMain.get(dish.id) ?? servingsForDish(dish, guestCount));
           }
         },
-        { pool: sides, min: 2, max: 2, servings: usualServings },
-        { pool: drinks, min: 1, max: 1, servings: usualServings },
-        { pool: desserts, min: 0, max: 1, servings: usualServings, scoreBonusWhenFilled: 4 }
+        { pool: sides, min: 2, max: 2, course: "SIDE", servings: usualServings },
+        { pool: drinks, min: 1, max: 1, course: "DRINK", servings: usualServings },
+        { pool: desserts, min: 0, max: 1, course: "DESSERT", servings: usualServings }
       ],
       guests,
-      dishScore: (dish) => scoreByDishId.get(dish.id) ?? 0,
+      dishPoints,
       safeGuestIds: (dish) => safeGuestIdsByDishId.get(dish.id) ?? [],
-      likedGuestIds: (dish) => likedGuestIdsByDishId.get(dish.id) ?? [],
       coverageGroups: [(dish) => dish.category === "MAIN", (dish) => dish.category === "SIDE"],
-      scoreConstant: 12,
       budgetCents: budget,
       buildCandidate: ([selectedMains, selectedSides, selectedDrinks, selectedDesserts], details) => {
         // Shown in menu order: the dessert comes before the drink.
@@ -168,6 +170,7 @@ function generateDinnerPlans(
           title: cuisines.length === 1 ? `${cuisines[0]} Dinner Plan` : "Shared Dinner Plan",
           summary: `Pairs ${selectedMains.map((dish) => dish.name.toLowerCase()).join(" and ")} with two shared sides.`,
           score: details.score,
+          rank: details.rank,
           estimatedCostCents: details.estimatedCostCents,
           warnings: adjustmentWarnings(dishesForPlan, warningsByDishId),
           dishes: dishesForPlan.map((dish, index) => ({ dish, servings: servingsForPlan[index] }))
@@ -177,7 +180,7 @@ function generateDinnerPlans(
     stats
   );
 
-  const selected = selectTopCandidates(candidates);
+  const selected = selectPlansToShow(candidates);
   if (selected.length > 0) {
     return { kind: "success", plans: selected };
   }
@@ -241,7 +244,8 @@ function generateDinnerPlans(
 
 function generateStructuredPlans(
   input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
-  stats: MenuSearchStats
+  stats: MenuSearchStats,
+  search: MenuSearch
 ): MenuGenerationResult {
   const { room, guests, dishes } = input;
   const format = eventFormats[room.eventType];
@@ -249,23 +253,13 @@ function generateStructuredPlans(
   const eligible = dishes.filter((dish) =>
     dish.supportedEventTypes.includes(room.eventType) && evaluateDishConstraints(dish, guests).allowed
   );
-  const scored = eligible.map((dish) => scoreDish(dish, guests, room));
-  const scoreByDishId = new Map(scored.map((item) => [item.dish.id, item.score]));
   const warningsByDishId = new Map(eligible.map((dish) => [
     dish.id,
     evaluateDishConstraints(dish, guests).warnings.filter((warning) => warning.type === "SPICE_ADJUSTMENT")
   ]));
-  const safeGuestIdsByDishId = new Map(eligible.map((dish) => [
-    dish.id,
-    new Set(guests.filter((guest) => evaluateDishForGuest(dish, guest).safe).map((guest) => guest.id))
-  ]));
-  const likedGuestIdsByDishId = new Map(eligible.map((dish) => [
-    dish.id,
-    guests.filter((guest) => dishMatchesTerms(dish, guest.preference.likes).length > 0).map((guest) => guest.id)
-  ]));
+  const { safeGuestIdsByDishId, dishPoints } = rateDishes(eligible, guests);
   const pools = slots.map((slot) => eligible
-    .filter((dish) => dish.category === slot.category && (!slot.requiredTag || dish.tags.includes(slot.requiredTag)))
-    .sort((a, b) => a.id.localeCompare(b.id)));
+    .filter((dish) => dish.category === slot.category && (!slot.requiredTag || dish.tags.includes(slot.requiredTag))));
   const guestCount = Math.max(room.expectedGuests ?? guests.length, guests.length, 1);
   const budget = room.totalBudgetCents ?? Number.POSITIVE_INFINITY;
   const plantBased = (dish: Dish) => dish.tags.includes("vegan") && dietViolation(dish, "VEGAN") === null;
@@ -276,12 +270,13 @@ function generateStructuredPlans(
   }
 
   // Fill the actual format slots; never relax structure or guest coverage to fit a budget.
-  const { candidates, closestOverBudget } = searchMenus(
+  const { candidates, closestOverBudget } = search(
     {
       slots: slots.map((slot, index) => ({
         pool: pools[index],
         min: slot.min,
         max: slot.max,
+        course: slot.category,
         servings: (choice: Dish[]) => {
           if (slot.category !== "MAIN") {
             return choice.map(() => guestCount);
@@ -294,11 +289,9 @@ function generateStructuredPlans(
           : {})
       })),
       guests,
-      dishScore: (dish) => scoreByDishId.get(dish.id) ?? 0,
+      dishPoints,
       safeGuestIds: (dish) => safeGuestIdsByDishId.get(dish.id) ?? [],
-      likedGuestIds: (dish) => likedGuestIdsByDishId.get(dish.id) ?? [],
       coverageGroups: [(dish) => dish.category === "MAIN", (dish) => dish.category === "SIDE"],
-      scoreConstant: 16,
       budgetCents: budget,
       skipDishesAlreadyChosen: true,
       buildCandidate: (selection, details) => {
@@ -310,6 +303,7 @@ function generateStructuredPlans(
           title: `${format.label === "Other" ? "Shared buffet" : format.label}: ${mains.map((dish) => dish.name.toLowerCase()).join(" + ")}`,
           summary: `${format.structure} Features ${mains.map((dish) => dish.name.toLowerCase()).join(" and ")}.`,
           score: details.score,
+          rank: details.rank,
           estimatedCostCents: details.estimatedCostCents,
           warnings: adjustmentWarnings(dishesForPlan, warningsByDishId),
           dishes: dishesForPlan.map((dish, index) => ({ dish, servings: servingsForPlan[index] }))
@@ -318,7 +312,7 @@ function generateStructuredPlans(
     },
     stats
   );
-  const selected = selectTopCandidates(candidates);
+  const selected = selectPlansToShow(candidates);
   if (selected.length > 0) {
     // When the mains match, name the differing accompaniments so options remain easy to compare.
     const titledPlans = selected.map((plan) => {
@@ -385,7 +379,8 @@ function generateStructuredPlans(
 
 function generateHotpotPlans(
   input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
-  stats: MenuSearchStats
+  stats: MenuSearchStats,
+  search: MenuSearch
 ): MenuGenerationResult {
   const { room, guests, dishes } = input;
   const eligible = dishes.filter(
@@ -394,34 +389,12 @@ function generateHotpotPlans(
       dish.hotpotRole !== undefined &&
       evaluateDishConstraints(dish, guests).allowed
   );
-  const scored = eligible
-    .map((dish) => scoreDish(dish, guests, room))
-    .sort((a, b) => b.score - a.score || a.dish.id.localeCompare(b.dish.id));
-  const scoreByDishId = new Map(scored.map((item) => [item.dish.id, item.score]));
   const warningsByDishId = new Map(eligible.map((dish) => [
     dish.id,
     evaluateDishConstraints(dish, guests).warnings.filter((warning) => warning.type === "SPICE_ADJUSTMENT")
   ]));
-  const safeGuestIdsByDishId = new Map(
-    eligible.map((dish) => [
-      dish.id,
-      new Set(guests.filter((guest) => evaluateDishForGuest(dish, guest).safe).map((guest) => guest.id))
-    ])
-  );
-  const likedGuestIdsByDishId = new Map(
-    eligible.map((dish) => [
-      dish.id,
-      new Set(
-        guests
-          .filter((guest) => dishMatchesTerms(dish, guest.preference.likes).length > 0)
-          .map((guest) => guest.id)
-      )
-    ])
-  );
-  const byRole = (role: HotpotRole) =>
-    scored
-      .filter(({ dish }) => dish.hotpotRole === role)
-      .map(({ dish }) => dish);
+  const { safeGuestIdsByDishId, dishPoints } = rateDishes(eligible, guests);
+  const byRole = (role: HotpotRole) => eligible.filter((dish) => dish.hotpotRole === role);
 
   const brothPool = byRole("BROTH");
   const proteins = byRole("PROTEIN");
@@ -438,33 +411,32 @@ function generateHotpotPlans(
 
   // 1 broth safe for everyone, 2 proteins, 2 vegetables, 1 staple, 2 sauces and a drink.
   // Every guest needs a safe protein and a safe vegetable or staple.
-  const { candidates, closestOverBudget } = searchMenus(
+  const { candidates, closestOverBudget } = search(
     {
       slots: [
-        { pool: broths, min: 1, max: 1, servings: forEveryGuest },
+        { pool: broths, min: 1, max: 1, course: "BROTH", servings: forEveryGuest },
         {
           pool: proteins,
           min: 2,
           max: 2,
+          course: "PROTEIN",
           servings: (choice) => {
             const servingsByProtein = mainServings(choice, guests, guestCount, safeGuestIdsByDishId, 1);
             return choice.map((dish) => servingsByProtein.get(dish.id) ?? guestCount);
           }
         },
-        { pool: vegetables, min: 2, max: 2, servings: forEveryGuest },
-        { pool: staples, min: 1, max: 1, servings: forEveryGuest },
-        { pool: sauces, min: 2, max: 2, servings: forEveryGuest },
-        { pool: drinks, min: 1, max: 1, servings: forEveryGuest }
+        { pool: vegetables, min: 2, max: 2, course: "VEGETABLE", servings: forEveryGuest },
+        { pool: staples, min: 1, max: 1, course: "STAPLE", servings: forEveryGuest },
+        { pool: sauces, min: 2, max: 2, course: "SAUCE", servings: forEveryGuest },
+        { pool: drinks, min: 1, max: 1, course: "DRINK", servings: forEveryGuest }
       ],
       guests,
-      dishScore: (dish) => scoreByDishId.get(dish.id) ?? 0,
+      dishPoints,
       safeGuestIds: (dish) => safeGuestIdsByDishId.get(dish.id) ?? [],
-      likedGuestIds: (dish) => likedGuestIdsByDishId.get(dish.id) ?? [],
       coverageGroups: [
         (dish) => dish.hotpotRole === "PROTEIN",
         (dish) => dish.hotpotRole === "VEGETABLE" || dish.hotpotRole === "STAPLE"
       ],
-      scoreConstant: 18,
       budgetCents: budget,
       buildCandidate: (selection, details) => {
         const [[broth], selectedProteins, selectedVegetables] = selection;
@@ -483,6 +455,7 @@ function generateHotpotPlans(
             .map((dish) => dish.name.toLowerCase())
             .join(" and ")} with two vegetables, a staple, and shared dipping sauces.`,
           score: details.score,
+          rank: details.rank,
           estimatedCostCents: details.estimatedCostCents,
           warnings: adjustmentWarnings(dishesForPlan, warningsByDishId),
           dishes: dishesForPlan.map((dish, index) => ({ dish, servings: servingsForPlan[index] }))
@@ -492,7 +465,7 @@ function generateHotpotPlans(
     stats
   );
 
-  const selected = selectTopCandidates(candidates);
+  const selected = selectPlansToShow(candidates);
   if (selected.length > 0) {
     return { kind: "success", plans: selected };
   }
@@ -574,33 +547,37 @@ function generateHotpotPlans(
  * The same search as generateMenuPlans, together with a count of the work it did.
  * Used by the measuring script; the app itself calls generateMenuPlans.
  */
-export function generateMenuPlansWithStats(input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] }): {
+export function generateMenuPlansWithStats(
+  input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
+  search: MenuSearch = searchMenus
+): {
   result: MenuGenerationResult;
   stats: MenuSearchStats;
 } {
   const stats = createSearchStats();
-  return { result: searchMenuPlans(input, stats), stats };
+  return { result: searchMenuPlans(input, stats, search), stats };
 }
 
 export function generateMenuPlans(input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] }): MenuGenerationResult {
-  return searchMenuPlans(input, createSearchStats());
+  return searchMenuPlans(input, createSearchStats(), searchMenus);
 }
 
 function searchMenuPlans(
   input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
-  stats: MenuSearchStats
+  stats: MenuSearchStats,
+  search: MenuSearch
 ): MenuGenerationResult {
   const { room } = input;
   if (room.eventType === "DINNER") {
-    return generateDinnerPlans(input, stats);
+    return generateDinnerPlans(input, stats, search);
   }
 
   if (room.eventType === "HOTPOT") {
-    return generateHotpotPlans(input, stats);
+    return generateHotpotPlans(input, stats, search);
   }
 
   if (eventFormats[room.eventType]?.slots) {
-    return generateStructuredPlans(input, stats);
+    return generateStructuredPlans(input, stats, search);
   }
 
   return {
