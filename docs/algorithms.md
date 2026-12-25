@@ -61,3 +61,74 @@ A complete tie goes to the menu the search meets first, in an order fixed by the
 The original engine built every combination of slot choices, dropped the ones that broke a hard rule, scored the rest and sorted them. It is correct by construction, so it is kept unchanged in [`tests/reference/exhaustive-menu-plans.ts`](../tests/reference/exhaustive-menu-plans.ts) as the yardstick for everything that follows.
 
 Its work is the size of the search space. Over the 2,100 test rooms it built 2,866,665 complete menus, 2,666,634 of them for Dinner (`fair-ranking.json`). On larger catalogs it stops being usable: the measuring script does not run it above 2,000,000 possible menus, a line Dinner crosses at three times the catalog (16,964,640 possible menus).
+
+## 3. Branch and bound
+
+Code: [`src/lib/menu-engine/menu-search.ts`](../src/lib/menu-engine/menu-search.ts).
+
+**The idea.** The app builds a menu slot by slot. That is a tree: each level is a slot, each branch is one way to fill it, and each leaf is a complete menu. Before it goes deeper, the search asks what the best way to finish this partly built menu could achieve, and drops the branch when that cannot matter:
+
+- **Budget.** The cost so far plus the cheapest possible choice for every remaining slot is over the budget.
+- **Coverage.** Some guest still needs a safe dish from a group, and no remaining slot can give them one.
+- **Rank.** Give every guest their favourite dish in every remaining slot, and give every remaining slot its best, its most appealing and its cheapest choice. If even that imaginary menu could not be one of the plans shown, no real way to finish can be.
+
+**Why the answer stays exact.** Each bound is optimistic: it is never worse than what a real way to finish reaches. So a dropped branch only holds menus that could not be in the answer, and the result is the same as building everything. The search also has to remember very little: the three best menus with different dishes and the best menu of each of the three best families, at most six menus. The weakest of them is what a branch has to beat. A menu must be strictly better than a kept one to replace it, so a branch that can at best tie is dropped as well.
+
+**What is worked out once.** For every possible choice of every slot, the search works out its cost, each guest's best rating in it, its table appeal and the guests it covers. Covered guests are kept as bit sets, so "is everyone covered" takes a few machine operations.
+
+**Measured in two steps.** First the search changed and the ranking did not (`branch-and-bound.json`, commit `8939693`). Both engines returned identical plans in all 2,100 rooms, and the complete menus built went from 2,866,665 to 87,780 (32.7× fewer; 93× fewer for Dinner). That step also showed a weak spot. The old score was a rounded number that many menus shared, and a branch that can still tie could not be dropped. On a Hotpot catalog six times the real size, the search did not finish within the 120-second limit.
+
+Then the ranking changed (section 4), and the search was rebuilt for it, with one bound for each of the four rank numbers and the strict rule for ties (`fair-ranking.json`, commit `fc15204`). Against building every menu under the same new ranking, the plans are again identical in all 2,100 rooms:
+
+| Format | Complete menus built | Fewer | Time for 300 rooms | Faster |
+| --- | --- | --- | --- | --- |
+| Dinner | 2,666,634 → 32,705 | 81.5× | 14.0 s → 1.1 s | 12.5× |
+| BBQ | 54,648 → 5,830 | 9.4× | 1.2 s → 0.5 s | 2.3× |
+| Picnic | 49,824 → 6,360 | 7.8× | 0.8 s → 0.4 s | 2× |
+| Other | 42,345 → 6,463 | 6.6× | 0.7 s → 0.4 s | 1.7× |
+| Brunch | 25,980 → 5,135 | 5.1× | 0.5 s → 0.4 s | 1.5× |
+| Potluck | 23,760 → 4,797 | 5× | 0.6 s → 0.4 s | 1.5× |
+| Hotpot | 3,474 → 1,722 | 2× | 0.5 s → 0.4 s | 1× |
+| All | 2,866,665 → 63,012 | 45.5× | 18.3 s → 3.7 s | 4.9× |
+
+At the real catalog size only Dinner has a search space worth cutting. For the small formats the time barely moves, because a call also checks every dish against every guest before the search starts, and that part is the same for both engines.
+
+**Larger catalogs.** To see how the search behaves as the space grows, the measuring script builds catalogs several times the real size and runs five rooms on each (`fair-ranking.json`). The search now finishes every format at eight times the catalog:
+
+| Format | Possible menus at 8× | Branch and bound at 8×, median per room | Slowest room | Largest size where building everything ran, median per room |
+| --- | --- | --- | --- | --- |
+| Dinner | 5,934,149,760 | 281 ms | 1,364 ms | 2×: 7,823 ms |
+| Hotpot | 12,209,356,800 | 34.8 ms | 105 ms | 3×: 9,623 ms |
+| Potluck | 52,568,064 | 29.1 ms | 58.3 ms | 4×: 5,454 ms |
+| BBQ | 94,470,144 | 78.5 ms | 284 ms | 4×: 14,475 ms |
+| Picnic | 55,959,552 | 22.7 ms | 66.4 ms | 4×: 10,630 ms |
+| Brunch | 3,244,032 | 24.5 ms | 77.1 ms | 6×: 10,006 ms |
+| Other | 4,866,048 | 25.0 ms | 55.3 ms | 6×: 11,003 ms |
+
+Read this table with care. The larger catalogs are copies of the real dishes with a different price and preparation time, so they hold many menus that are equally good for the guests. A search that drops ties is at its best on exactly such a catalog. The table shows that the size of the space alone is no longer the obstacle. It does not show how the search would do on a large catalog of truly different dishes.
+
+## 4. Ranking by the least satisfied guest
+
+Code: [`guest-satisfaction.ts`](../src/lib/menu-engine/guest-satisfaction.ts) and [`plan-ranking.ts`](../src/lib/menu-engine/plan-ranking.ts).
+
+**Why change it.** The original ranking averaged a hand-weighted score per dish: 50 points, plus 10 for each like it matched, minus 8 for each dislike, minus penalties for spice, price and preparation time, plus 8 for a vegan or gluten-free dish. An average can hide one guest who gets very little behind several who do well.
+
+**The new ranking** is the one in section 1: the guest with the fewest points decides first, and the group as a whole only breaks ties. This is the max–min idea from fair division, applied to one shared menu.
+
+**Why "the best dish in each course".** The other natural measure counts every dish for every guest. Then a dish that a guest would never pick lowers their number, and ranking by the least satisfied guest shrinks the menu to what the most restricted guest can eat. Counting the best dish per course only counts what a guest would actually have.
+
+**Measured against the original ranking** (`fair-ranking.json`). The hard rules are the same for both, so the same 1,581 of the 2,100 rooms get a plan. In the first plan of each of those rooms, the least satisfied guest is better off in 252, equally well off in 1,329 and worse off in none. Satisfaction is a guest's points as a share of the most they could have, from 0 to 100.
+
+| Format | Rooms with a plan | Least satisfied guest | Better / same / worse | First plans with a dish someone cannot eat | Budget used |
+| --- | --- | --- | --- | --- | --- |
+| Dinner | 235 | 61.2 → 63.8 | 75 / 160 / 0 | 77.4% → 59.1% | 86.2% → 82.6% |
+| Hotpot | 131 | 62.5 → 62.9 | 11 / 120 / 0 | 70.2% → 70.2% | 79.7% → 77.0% |
+| Potluck | 211 | 65.3 → 65.8 | 13 / 198 / 0 | 50.7% → 32.2% | 68.5% → 66.5% |
+| BBQ | 256 | 65.5 → 66.6 | 34 / 222 / 0 | 32.0% → 9.4% | 69.1% → 67.3% |
+| Picnic | 252 | 64.5 → 66.0 | 45 / 207 / 0 | 26.2% → 10.7% | 69.3% → 67.9% |
+| Brunch | 258 | 64.9 → 66.1 | 28 / 230 / 0 | 27.1% → 14.7% | 60.5% → 60.3% |
+| Other | 238 | 62.7 → 64.8 | 46 / 192 / 0 | 30.7% → 26.9% | 63.5% → 61.4% |
+
+"Worse off in none" is a check, not a finding: the new ranking maximises exactly this number over the same allowed menus. The finding is the 252 rooms, and the 1,329 say that the original ranking was already as good for that guest in most rooms. Where the new ranking is better, the gain averages 8 to 11 points out of 100 (about 4 for Hotpot).
+
+Three other things changed with the ranking. Price now only breaks ties. Preparation time plays no part. The fixed bonus for vegan or gluten-free dishes is gone, because a dish is now rated by the guests who are actually in the room.
