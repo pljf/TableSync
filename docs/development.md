@@ -89,7 +89,7 @@ Follow the [operations runbook](deployment/STAGING_OPERATIONS_RUNBOOK.md) for ma
 | `npm run security:secrets` | Scan for committed secrets. |
 | `npm run db:studio` | Inspect the local database with Prisma Studio. |
 
-Tests cover domain logic, authentication and permissions, deployment boundaries, concurrent updates, rate limiting, presentation, and audit behavior. Browser checks include accessibility and responsive layouts. See [`package.json`](../package.json) and [`tests/`](../tests) for all commands and scenarios. Test counts and dated results belong in the [archive](archive/) and [evidence](evidence/), rather than serving as a claim about the current deployment.
+Tests cover domain logic, authentication and permissions, deployment boundaries, concurrent updates, rate limiting, presentation, and audit behavior. Browser checks include accessibility and responsive layouts. See [`package.json`](../package.json) and [`tests/`](../tests) for all commands and scenarios. Test counts and dated results belong in [evidence](evidence/), rather than serving as a claim about the current deployment.
 
 ## Architecture
 
