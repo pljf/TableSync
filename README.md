@@ -62,13 +62,15 @@ Photos offer serving inspiration and may differ from the selected menu's ingredi
 
 ## Engineering
 
-The application separates meal-planning logic from presentation and persistence so its rules can be tested independently.
+The application separates meal-planning logic from presentation and persistence so its rules can be tested independently. Its two planning algorithms are described, with their measurements, in [Algorithms in TableSync](docs/algorithms.md).
 
-- **Explainable recommendations.** The [menu engine](src/lib/menu-engine/) separates constraint checks from preference scoring and format-specific menu assembly. It produces deterministic, catalog-based results without an external AI API.
+- **Exact menu search by branch and bound.** The [menu engine](src/lib/menu-engine/) treats allergies, diets, meal-format structure and the budget as hard rules. It then builds menus slot by slot and drops every branch that cannot fit the budget, cover every guest, or outrank the menus already found. On 2,100 seeded test rooms it returns exactly the plans that building every menu returns, with 45.5× fewer complete menus built (81.5× fewer for Dinner). Results are deterministic and use no external AI API.
+- **Ranking by the least satisfied guest.** Menus are ordered by the guest who gets the least from them, and the group as a whole only breaks ties. Compared with the earlier average-score ranking on the same rooms, that guest is better off in 252 rooms, equally well off in 1,329 and worse off in none.
+- **A fair shopping split, measured against the best possible one.** The [shopping engine](src/lib/shopping-engine/) scales and merges ingredients, then assigns groceries within each volunteer's budget comfort: the most items first, then the most cost, then shares as equal as possible. It equals an exact solver on about 85% of small lists and is never worse than the greedy pass it replaced. Covered purchases are preserved after Potluck changes, and increased quantities require a fresh purchase check.
+- **Reproducible measurements.** `npm run measure` and `npm run measure:shopping` repeat every comparison on seeded, made-up test rooms. The results are saved in [docs/evidence](docs/evidence/) with the commit they were measured at.
 - **Consistent workflow transitions.** A [state machine](src/lib/workflow/state-machine.ts) defines when preferences, voting, finalization, and shopping are available. [Database transactions and room locks](src/lib/store.ts) coordinate concurrent mutations.
 - **Room-scoped authorization.** Better Auth manages host accounts. Separate [guest sessions](src/lib/guest-session.ts) use hashed tokens and HttpOnly cookies, with expiry and revocation, to scope participant access to each room.
 - **Updates that preserve input.** Visible pages [poll room revisions](src/components/rooms/room-sync.tsx) every eight seconds. Refreshes account for drafts and pending submissions, with backoff and retry after failures.
-- **Shopping reconciliation.** The [shopping engine](src/lib/shopping-engine/) scales and merges ingredients, balances assignments, and preserves covered purchases after Potluck changes. Increased quantities require a fresh purchase check.
 
 ### Tech stack
 
@@ -141,6 +143,7 @@ Complete religious-diet certification is not implemented. See the [user guide](d
 - [Documentation index](docs/README.md) — all guides and supporting material.
 - [User guide](docs/user-guide.md) — preferences, voting, shopping, and Potluck contributions.
 - [Development guide](docs/development.md) — setup, environment variables, commands, and architecture.
+- [Algorithms](docs/algorithms.md) — the menu search, the ranking, and the shopping split, with their measurements.
 - [Interface design](docs/design/editorial-ui.md) — layouts, motion, accessibility, and photography.
 - [Deployment operations](docs/deployment/STAGING_OPERATIONS_RUNBOOK.md) — managed database configuration, staging acceptance, and recovery.
 - [Meal-format specification](docs/product/EVENT_FORMAT_EXPANSION.md) — menu structures and contribution rules.
