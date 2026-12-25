@@ -200,9 +200,29 @@ describe("menu search", () => {
     expect(titles(result.candidates)).toEqual(["m2 s1", "m1 m2 s1"]);
   });
 
-  it("drops choices that break a slot's own structure rule", () => {
+  it("drops a branch as soon as the slots still to come cannot cover a guest", () => {
+    const slots = [slotOf([m1, m2], 1, 1), slotOf([s1, s2], 1, 1), slotOf([d1], 0, 1)];
+    const result = run(problemOf(slots, { safeOnlyFor: { m1: ["ann"] } }));
+    // Bo cannot eat m1 and no later slot holds another main, so m1's 4 menus are never built.
+    expect(titles(result.candidates)).toEqual(["m2 s1", "m2 s1 d1", "m2 s2", "m2 s2 d1"]);
+    expect(result.stats.combinationsChecked).toBe(4);
+    expect(result.stats.branchesCut.coverage).toBe(1);
+  });
+
+  it("keeps a branch while a later slot can still cover the guest", () => {
+    const lateSide = dishOf("late-side", "SIDE", 500);
+    const slots = [slotOf([m1], 1, 1), slotOf([s1], 1, 1), slotOf([lateSide], 0, 1)];
+    const result = run(problemOf(slots, { safeOnlyFor: { s1: ["ann"] } }));
+    // After s1, Bo still has no safe side, but the last slot can give him one.
+    expect(titles(result.candidates)).toEqual(["m1 s1 late-side"]);
+    expect(result.stats.branchesCut.coverage).toBe(1);
+  });
+
+  it("drops choices that break a slot's own structure rule, without building their menus", () => {
     const needsM2 = slotOf([m1, m2], 1, 2, { accepts: (choice) => choice.includes(m2) });
-    expect(titles(run(problemOf([needsM2, slotOf([s1], 1, 1)])).candidates)).toEqual(["m2 s1", "m1 m2 s1"]);
+    const result = run(problemOf([needsM2, slotOf([s1, s2], 1, 1)]));
+    expect(titles(result.candidates)).toEqual(["m2 s1", "m2 s2", "m1 m2 s1", "m1 m2 s2"]);
+    expect(result.stats.combinationsChecked).toBe(4);
   });
 
   it("keeps menus within the budget, including one that costs exactly the budget", () => {

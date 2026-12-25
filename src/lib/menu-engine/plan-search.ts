@@ -90,9 +90,9 @@ function uniteInto(target: GuestBits, a: GuestBits, b: GuestBits): void {
   }
 }
 
-function isEveryone(bits: GuestBits, everyone: GuestBits): boolean {
+function togetherAreEveryone(a: GuestBits, b: GuestBits, everyone: GuestBits): boolean {
   for (let index = 0; index < everyone.length; index += 1) {
-    if (bits[index] !== everyone[index]) {
+    if ((a[index] | b[index]) >>> 0 !== everyone[index]) {
       return false;
     }
   }
@@ -110,8 +110,6 @@ type Choice = {
   liked: GuestBits;
   /** For each coverage group, the guests these dishes cover. */
   covered: GuestBits[];
-  /** False when the choice breaks the slot's own structure rule. */
-  accepted: boolean;
 };
 
 /**
@@ -119,9 +117,11 @@ type Choice = {
  * fits the budget.
  *
  * Menus are built slot by slot in a fixed order. Before going deeper, a partly
- * built menu is dropped when even the cheapest remaining dishes would take it
- * over the budget. A dropped branch only holds menus that are too expensive,
- * so the result is the same as trying every combination.
+ * built menu is dropped when no way of finishing it could be accepted:
+ *   - budget: even the cheapest remaining dishes would go over the budget;
+ *   - coverage: the remaining slots cannot give some guest a safe dish they still need.
+ * A dropped branch only holds menus that break a hard rule, so the result is
+ * the same as trying every combination.
  */
 export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats): MenuSearchResult {
   const { slots, guests, coverageGroups, scoreConstant, budgetCents } = problem;
@@ -158,10 +158,14 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   };
 
   // Work out each way of filling each slot once: smaller choices first, then in pool order.
+  // A choice that breaks the slot's own structure rule is never tried at all.
   const choicesBySlot: Choice[][] = slots.map((slot) => {
     const choices: Choice[] = [];
     for (let size = slot.min; size <= slot.max; size += 1) {
       for (const dishes of combinations(slot.pool, size)) {
+        if (slot.accepts && !slot.accepts(dishes)) {
+          continue;
+        }
         const servings = slot.servings(dishes);
         const choice: Choice = {
           dishes,
@@ -170,8 +174,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
           scoreSum: 0,
           bonus: dishes.length > 0 ? (slot.scoreBonusWhenFilled ?? 0) : 0,
           liked: new Uint32Array(wordCount),
-          covered: coverageGroups.map(() => new Uint32Array(wordCount)),
-          accepted: slot.accepts ? slot.accepts(dishes) : true
+          covered: coverageGroups.map(() => new Uint32Array(wordCount))
         };
         dishes.forEach((dish, index) => {
           const facts = factsOf(dish);
@@ -190,15 +193,22 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     return choices;
   });
 
-  // The least and the most the slots from position i onward can cost.
+  // What the slots from position i onward cost at the very least and at the very most, and whom they can still cover.
   const cheapestRest: number[] = new Array(depth + 1).fill(0);
   const dearestRest: number[] = new Array(depth + 1).fill(0);
+  const coverableLater: GuestBits[][] = Array.from({ length: depth + 1 }, () => coverageGroups.map(() => new Uint32Array(wordCount)));
   for (let index = depth - 1; index >= 0; index -= 1) {
     let cheapest = Number.POSITIVE_INFINITY;
     let dearest = Number.NEGATIVE_INFINITY;
+    for (let group = 0; group < groupCount; group += 1) {
+      coverableLater[index][group].set(coverableLater[index + 1][group]);
+    }
     for (const choice of choicesBySlot[index]) {
       cheapest = Math.min(cheapest, choice.costCents);
       dearest = Math.max(dearest, choice.costCents);
+      for (let group = 0; group < groupCount; group += 1) {
+        addInto(coverableLater[index][group], choice.covered[group]);
+      }
     }
     cheapestRest[index] = cheapestRest[index + 1] + cheapest;
     dearestRest[index] = dearestRest[index + 1] + dearest;
@@ -214,9 +224,10 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   const scoreOf = (size: number, scoreSum: number, bonus: number, likedCount: number) =>
     Math.round(scoreSum / size + scoreConstant + bonus + likedCount * 4);
 
-  const coversEveryone = (): boolean => {
+  /** True while every guest is covered already or can still be covered by the slots from `slotIndex` on. */
+  const coversEveryone = (slotIndex: number): boolean => {
     for (let group = 0; group < groupCount; group += 1) {
-      if (!isEveryone(coveredAt[depth][group], everyone)) {
+      if (!togetherAreEveryone(coveredAt[slotIndex][group], coverableLater[slotIndex][group], everyone)) {
         return false;
       }
     }
@@ -285,9 +296,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     }
   };
 
-  const followsTheRules = (): boolean => chosen.every((choice) => choice.accepted) && coversEveryone();
-
-  // Search 1: the menus that fit the budget.
+  // Search 1: the menus that cover everyone and fit the budget.
   const candidates: Candidate[] = [];
   explore(
     0,
@@ -296,13 +305,15 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     0,
     0,
     (size, scoreSum, bonus, costCents) => {
-      if (followsTheRules()) {
-        candidates.push(buildChosen(chosen, keyOf(chosen), costCents, scoreOf(size, scoreSum, bonus, countBits(likedAt[depth]))));
-      }
+      candidates.push(buildChosen(chosen, keyOf(chosen), costCents, scoreOf(size, scoreSum, bonus, countBits(likedAt[depth]))));
     },
     (slotIndex, _size, _scoreSum, _bonus, costCents) => {
       if (costCents + cheapestRest[slotIndex] > budgetCents) {
         stats.branchesCut.budget += 1;
+        return true;
+      }
+      if (!coversEveryone(slotIndex)) {
+        stats.branchesCut.coverage += 1;
         return true;
       }
       return false;
@@ -321,9 +332,6 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
       0,
       0,
       (size, scoreSum, bonus, costCents) => {
-        if (!followsTheRules()) {
-          return;
-        }
         const score = scoreOf(size, scoreSum, bonus, countBits(likedAt[depth]));
         if (!cheapestOver || costCents < cheapestOver.costCents || (costCents === cheapestOver.costCents && score > cheapestOver.score)) {
           cheapestOver = { costCents, score, choices: [...chosen] };
@@ -335,6 +343,10 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
           (cheapestOver !== undefined && costCents + cheapestRest[slotIndex] > cheapestOver.costCents)
         ) {
           stats.branchesCut.budget += 1;
+          return true;
+        }
+        if (!coversEveryone(slotIndex)) {
+          stats.branchesCut.coverage += 1;
           return true;
         }
         return false;

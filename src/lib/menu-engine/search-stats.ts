@@ -9,9 +9,9 @@ export type MenuSearchStats = {
    */
   combinationsChecked: number;
   /** Partly built menus the search dropped early, by the reason they could not matter. */
-  branchesCut: { budget: number };
+  branchesCut: { budget: number; coverage: number };
 };
 
 export function createSearchStats(): MenuSearchStats {
-  return { combinationsChecked: 0, branchesCut: { budget: 0 } };
+  return { combinationsChecked: 0, branchesCut: { budget: 0, coverage: 0 } };
 }

@@ -125,6 +125,28 @@ describe("menu search work counter", () => {
     expect(tryEverything("DINNER").stats.branchesCut.budget).toBe(0);
   });
 
+  it("stops building menus that can no longer give every guest a safe dish", () => {
+    // The demo table has a vegetarian, a gluten-free guest and others, so many mains cannot stand alone.
+    const everything = tryEverything("DINNER", { guests: demoGuests });
+    const covered = search("DINNER", { guests: demoGuests });
+    expect(covered.result).toEqual(everything.result);
+    expect(covered.stats.branchesCut.coverage).toBeGreaterThan(0);
+    expect(covered.stats.combinationsChecked).toBeLessThan(everything.stats.combinationsChecked);
+    expect(search("DINNER").stats.branchesCut.coverage).toBe(0);
+  });
+
+  it("never tries a pair of BBQ mains without a plant-based one", () => {
+    // The shipped catalog has one meat main for BBQ. With a second one, exactly one pair of mains has no plant-based dish.
+    const chicken = dishCatalog.find((dish) => dish.id === "bbq-chicken-skewers")!;
+    const dishes = [...dishCatalog, { ...chicken, id: "bbq-chicken-thighs", name: "BBQ chicken thighs" }];
+    const everything = tryEverything("BBQ", { dishes });
+    const structured = search("BBQ", { dishes });
+    expect(structured.result).toEqual(everything.result);
+    // 10 pairs of mains, 6 pairs of sides, 2 sauces, 3 drinks; the search skips the one all-meat pair.
+    expect(everything.stats.combinationsChecked).toBe(10 * 6 * 2 * 3);
+    expect(structured.stats.combinationsChecked).toBeLessThanOrEqual(9 * 6 * 2 * 3);
+  });
+
   it("starts from zero on every call and stays at zero when nothing can be combined", () => {
     const first = search("HOTPOT").stats;
     expect(search("HOTPOT").stats).toEqual(first);
