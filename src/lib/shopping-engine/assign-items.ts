@@ -51,6 +51,10 @@ import {
  * always ends, and the best of the four results is returned. Because the greedy
  * pass's own two tries are among the starting points, the result is never worse
  * than what the greedy pass returned.
+ *
+ * Amounts are whole cents, as the app stores them, and with whole cents every
+ * comparison here is exact. Other amounts work too, but a limit is then only kept
+ * up to the rounding of the last digit.
  */
 
 /** A step looks at no more than this many items at once: the cheapest ones, when there are more. */
@@ -118,6 +122,26 @@ function hasLimitWithRoom({ volunteers }: Problem, volunteer: number): boolean {
 
 function sumOfPicked(costs: readonly number[], picked: readonly boolean[]): number {
   return costs.reduce((sum, cost, index) => sum + (picked[index] ? cost : 0), 0);
+}
+
+/**
+ * What a volunteer pays for the items they hold, added up in one fixed order.
+ * The same items therefore always give exactly the same amount, however the
+ * split got there. With whole cents every order gives the same sum anyway; this
+ * only matters for amounts that are not whole cents.
+ */
+function paymentOf(problem: Problem, shopper: readonly number[], volunteer: number): number {
+  let paid = problem.volunteers[volunteer].startCents;
+  shopper.forEach((owner, item) => {
+    if (owner === volunteer) {
+      paid += problem.items[item].cost;
+    }
+  });
+  return paid;
+}
+
+function recountPayments(problem: Problem, split: Split): void {
+  split.paid = problem.volunteers.map((_volunteer, volunteer) => paymentOf(problem, split.shopper, volunteer));
 }
 
 /**
@@ -375,19 +399,25 @@ function redivideTwo(problem: Problem, split: Split): boolean {
         poolCents - (problem.volunteers[second].limitCents - secondBase),
         problem.volunteers[first].limitCents - firstBase
       );
-      if (!picked) {
+      const current = pool.map((item) => split.shopper[item]);
+      if (!picked || picked.every((toFirst, place) => toFirst === (current[place] === first))) {
         continue;
       }
-      const firstPaid = firstBase + sumOfPicked(costs, picked);
-      const secondPaid = secondBase + poolCents - sumOfPicked(costs, picked);
-      // Compared on whole numbers, so "closer" can never be a rounding effect.
+      // Try the new division, and keep it only if the two end strictly closer to their fair shares.
+      // With whole cents both sides of the comparison are whole numbers, so "closer" is never a rounding effect.
+      pool.forEach((item, place) => {
+        split.shopper[item] = picked[place] ? first : second;
+      });
+      const firstPaid = paymentOf(problem, split.shopper, first);
+      const secondPaid = paymentOf(problem, split.shopper, second);
       if (squaredGap(first, firstPaid) + squaredGap(second, secondPaid) < squaredGap(first, split.paid[first]) + squaredGap(second, split.paid[second])) {
         split.paid[first] = firstPaid;
         split.paid[second] = secondPaid;
-        pool.forEach((item, place) => {
-          split.shopper[item] = picked[place] ? first : second;
-        });
         changed = true;
+      } else {
+        pool.forEach((item, place) => {
+          split.shopper[item] = current[place];
+        });
       }
     }
   }
@@ -449,10 +479,12 @@ export function assignShoppingItemsWithStats(
     let best: { split: Split; quality: SplitQuality } | undefined;
     for (const start of startingPoints) {
       const split = starts[start]();
+      recountPayments(problem, split);
       let round = 0;
       // More items or more cents first; fairness only once nothing more can be placed.
       while (round < ROUND_LIMIT && (placeWaiting(problem, split) || repickOne(problem, split) || repackTwo(problem, split) || redivideTwo(problem, split))) {
         round += 1;
+        recountPayments(problem, split);
       }
       stats.improvementRounds += round;
       stats.stoppedEarly ||= round === ROUND_LIMIT;

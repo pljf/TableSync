@@ -216,6 +216,32 @@ describe("the shopping split, on seeded lists", () => {
     }
   });
 
+  it("also ends by itself when amounts are not whole cents", () => {
+    // The app only ever passes whole cents. With fractions, sums depend on the order they are added in, and
+    // before payments were added up in one fixed order this list ran until the round limit: 4,000 rounds.
+    const costs = [2417.13, 1525.48, 1411.96, 2473.24, 2016.65, 1208.44, 368.94, 702.3, 396.16, 1672.31, 1592.24, 997.92, 2408.64, 1881.87, 174.73, 2095.92, 2215.02, 1873.01, 1458.24, 100.26];
+    const looping = assignShoppingItemsWithStats(priced(...costs), [volunteer("a"), volunteer("b"), volunteer("c", 8633.8)]);
+    expect(looping.stats.stoppedEarly).toBe(false);
+    expect(looping.stats.improvementRounds).toBeLessThan(100);
+    expect(looping.items.every((item) => item.assignedToGuestId !== undefined)).toBe(true);
+
+    const random = createSeededRandom("split fractions");
+    for (let round = 0; round < 500; round += 1) {
+      // Hundredths of a cent, thirds of a cent, or any fraction at all.
+      const amount = () => (round % 3 === 0 ? random.int(1, 250000) / 100 : round % 3 === 1 ? random.int(1, 9000) / 3 : random.next() * 2500);
+      const guests = Array.from({ length: random.int(1, 7) }, (_, index) => volunteer(`g${index}`, random.chance(0.5) ? undefined : amount() * random.int(1, 4)));
+      const items = priced(...Array.from({ length: random.int(1, 20) }, amount));
+      const { items: split, stats } = assignShoppingItemsWithStats(items, guests);
+      expect(stats.stoppedEarly, `list ${round}`).toBe(false);
+      for (const guest of guests) {
+        // A limit can only be kept up to the rounding of the last digit here.
+        expect(total(givenTo(split, guest.id)), `list ${round}`).toBeLessThanOrEqual((guest.preference.maxBudgetCents ?? Infinity) + 1e-6);
+      }
+      const greedy = assignShoppingItemsGreedy(items, guests);
+      expect(givenTo(split, undefined).length, `list ${round}`).toBeLessThanOrEqual(givenTo(greedy, undefined).length);
+    }
+  });
+
   it("reports what the search did and always ends by itself", () => {
     const random = createSeededRandom("split stats");
     const bestStarts = new Set<string>();
