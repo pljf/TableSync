@@ -17,6 +17,7 @@ import {
 } from "../../scripts/lib/measurement/menu-measurement";
 import { choose, countPossibleMenus } from "../../scripts/lib/measurement/search-space";
 import { mean, median, percentile, rounded } from "../../scripts/lib/measurement/statistics";
+import { generateMenuPlansExhaustiveWithStats } from "../reference/exhaustive-menu-plans";
 
 /** A clock that reports the given run lengths, one after another. */
 function clockWithRuns(...durations: number[]): () => number {
@@ -70,16 +71,17 @@ describe("search space size by formula", () => {
     ...demoGuests[0],
     preference: { ...demoGuests[0].preference, dietType: "OMNIVORE", allergies: [], likes: [], dislikes: [], spiceLevel: "HOT" }
   };
+  // The reference in tests/reference builds every possible menu, so its count is the size of the search space.
   const combinationsFor = (eventType: EventType, dishes: typeof dishCatalog) =>
-    generateMenuPlansWithStats({ room: { ...demoRoom, eventType, totalBudgetCents: undefined }, guests: [unrestricted], dishes }).stats
-      .combinationsChecked;
+    generateMenuPlansExhaustiveWithStats({ room: { ...demoRoom, eventType, totalBudgetCents: undefined }, guests: [unrestricted], dishes })
+      .stats.combinationsChecked;
 
-  it.each(eventTypes)("matches what the engine really checks for an unrestricted %s group", (eventType) => {
+  it.each(eventTypes)("matches what trying everything really checks for an unrestricted %s group", (eventType) => {
     expect(countPossibleMenus(eventType, dishCatalog)).toBeGreaterThan(0);
     expect(countPossibleMenus(eventType, dishCatalog)).toBe(combinationsFor(eventType, dishCatalog));
   });
 
-  it.each(eventTypes.filter((eventType) => eventType !== "DINNER"))("still matches the engine on a doubled %s catalog", (eventType) => {
+  it.each(eventTypes.filter((eventType) => eventType !== "DINNER"))("still matches trying everything on a doubled %s catalog", (eventType) => {
     const doubled = scaleCatalog(dishCatalog, 2);
     expect(countPossibleMenus(eventType, doubled)).toBe(combinationsFor(eventType, doubled));
   });

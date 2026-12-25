@@ -45,7 +45,7 @@ export type MenuSearchProblem = {
 export type MenuSearchResult = {
   /** Every menu that covers every guest and fits the budget, in the order the search meets them. */
   candidates: Candidate[];
-  /** The cheapest covering menu that is over the budget (ties: higher score, then met first). */
+  /** The cheapest covering menu when none fits the budget (ties: higher score, then met first). */
   closestOverBudget?: Candidate;
 };
 
@@ -115,11 +115,13 @@ type Choice = {
 };
 
 /**
- * Builds every menu the slots allow, slot by slot in a fixed order, and keeps
- * the ones that follow the structure rules, cover every guest and fit the budget.
+ * Finds every menu that follows the structure rules, covers every guest and
+ * fits the budget.
  *
- * This is the same try-everything search the three meal generators each had
- * their own copy of, written once. It does not skip anything yet.
+ * Menus are built slot by slot in a fixed order. Before going deeper, a partly
+ * built menu is dropped when even the cheapest remaining dishes would take it
+ * over the budget. A dropped branch only holds menus that are too expensive,
+ * so the result is the same as trying every combination.
  */
 export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats): MenuSearchResult {
   const { slots, guests, coverageGroups, scoreConstant, budgetCents } = problem;
@@ -188,6 +190,20 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     return choices;
   });
 
+  // The least and the most the slots from position i onward can cost.
+  const cheapestRest: number[] = new Array(depth + 1).fill(0);
+  const dearestRest: number[] = new Array(depth + 1).fill(0);
+  for (let index = depth - 1; index >= 0; index -= 1) {
+    let cheapest = Number.POSITIVE_INFINITY;
+    let dearest = Number.NEGATIVE_INFINITY;
+    for (const choice of choicesBySlot[index]) {
+      cheapest = Math.min(cheapest, choice.costCents);
+      dearest = Math.max(dearest, choice.costCents);
+    }
+    cheapestRest[index] = cheapestRest[index + 1] + cheapest;
+    dearestRest[index] = dearestRest[index + 1] + dearest;
+  }
+
   // One set of buffers per depth, so going deeper never allocates.
   const likedAt: GuestBits[] = Array.from({ length: depth + 1 }, () => new Uint32Array(wordCount));
   const coveredAt: GuestBits[][] = Array.from({ length: depth + 1 }, () => coverageGroups.map(() => new Uint32Array(wordCount)));
@@ -224,28 +240,21 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
       { key, servings: choices.map((choice) => choice.servings), estimatedCostCents, score }
     );
 
-  const candidates: Candidate[] = [];
-  let cheapestOver: { costCents: number; score: number; choices: Choice[] } | undefined;
+  type VisitMenu = (size: number, scoreSum: number, bonus: number, costCents: number) => void;
+  type CutBranch = (slotIndex: number, size: number, scoreSum: number, bonus: number, costCents: number) => boolean;
 
-  /** One complete menu: check the rules, then file it under "fits the budget" or "over budget". */
-  const visitMenu = (size: number, scoreSum: number, bonus: number, costCents: number): void => {
-    stats.combinationsChecked += 1;
-    if (!chosen.every((choice) => choice.accepted) || !coversEveryone()) {
-      return;
-    }
-    const score = scoreOf(size, scoreSum, bonus, countBits(likedAt[depth]));
-    if (costCents > budgetCents) {
-      if (!cheapestOver || costCents < cheapestOver.costCents || (costCents === cheapestOver.costCents && score > cheapestOver.score)) {
-        cheapestOver = { costCents, score, choices: [...chosen] };
-      }
-      return;
-    }
-    candidates.push(buildChosen(chosen, keyOf(chosen), costCents, score));
-  };
-
-  /** Fills the slots from `slotIndex` on, in order. */
-  const explore = (slotIndex: number, size: number, scoreSum: number, bonus: number, costCents: number): void => {
+  /** Fills the slots from `slotIndex` on, in order, skipping every branch `cutBranch` rejects. */
+  const explore = (
+    slotIndex: number,
+    size: number,
+    scoreSum: number,
+    bonus: number,
+    costCents: number,
+    visitMenu: VisitMenu,
+    cutBranch: CutBranch
+  ): void => {
     if (slotIndex === depth) {
+      stats.combinationsChecked += 1;
       visitMenu(size, scoreSum, bonus, costCents);
       return;
     }
@@ -258,17 +267,80 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
       for (let group = 0; group < groupCount; group += 1) {
         uniteInto(coveredAt[next][group], coveredAt[slotIndex][group], choice.covered[group]);
       }
+      const nextSize = size + choice.dishes.length;
+      const nextScoreSum = scoreSum + choice.scoreSum;
+      const nextBonus = bonus + choice.bonus;
+      const nextCost = costCents + choice.costCents;
+      if (cutBranch(next, nextSize, nextScoreSum, nextBonus, nextCost)) {
+        continue;
+      }
       chosen[slotIndex] = choice;
       if (problem.skipDishesAlreadyChosen) {
         choice.dishes.forEach((dish) => chosenIds.add(dish.id));
       }
-      explore(next, size + choice.dishes.length, scoreSum + choice.scoreSum, bonus + choice.bonus, costCents + choice.costCents);
+      explore(next, nextSize, nextScoreSum, nextBonus, nextCost, visitMenu, cutBranch);
       if (problem.skipDishesAlreadyChosen) {
         choice.dishes.forEach((dish) => chosenIds.delete(dish.id));
       }
     }
   };
-  explore(0, 0, 0, 0, 0);
+
+  const followsTheRules = (): boolean => chosen.every((choice) => choice.accepted) && coversEveryone();
+
+  // Search 1: the menus that fit the budget.
+  const candidates: Candidate[] = [];
+  explore(
+    0,
+    0,
+    0,
+    0,
+    0,
+    (size, scoreSum, bonus, costCents) => {
+      if (followsTheRules()) {
+        candidates.push(buildChosen(chosen, keyOf(chosen), costCents, scoreOf(size, scoreSum, bonus, countBits(likedAt[depth]))));
+      }
+    },
+    (slotIndex, _size, _scoreSum, _bonus, costCents) => {
+      if (costCents + cheapestRest[slotIndex] > budgetCents) {
+        stats.branchesCut.budget += 1;
+        return true;
+      }
+      return false;
+    }
+  );
+
+  // Search 2, only when nothing fits the budget: the cheapest covering menu, for the no-solution report.
+  // Here a branch is dropped when it cannot end up over the budget (search 1 has already been through
+  // those menus) or cannot be cheaper than the cheapest menu found so far.
+  let cheapestOver: { costCents: number; score: number; choices: Choice[] } | undefined;
+  if (candidates.length === 0 && Number.isFinite(budgetCents)) {
+    explore(
+      0,
+      0,
+      0,
+      0,
+      0,
+      (size, scoreSum, bonus, costCents) => {
+        if (!followsTheRules()) {
+          return;
+        }
+        const score = scoreOf(size, scoreSum, bonus, countBits(likedAt[depth]));
+        if (!cheapestOver || costCents < cheapestOver.costCents || (costCents === cheapestOver.costCents && score > cheapestOver.score)) {
+          cheapestOver = { costCents, score, choices: [...chosen] };
+        }
+      },
+      (slotIndex, _size, _scoreSum, _bonus, costCents) => {
+        if (
+          costCents + dearestRest[slotIndex] <= budgetCents ||
+          (cheapestOver !== undefined && costCents + cheapestRest[slotIndex] > cheapestOver.costCents)
+        ) {
+          stats.branchesCut.budget += 1;
+          return true;
+        }
+        return false;
+      }
+    );
+  }
 
   return {
     candidates,

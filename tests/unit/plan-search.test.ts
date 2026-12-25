@@ -211,6 +211,27 @@ describe("menu search", () => {
     expect(titles(result.candidates)).toEqual(["m1 s1", "m1 s2"]);
   });
 
+  it("stops building a menu as soon as the cheapest way to finish it would go over the budget", () => {
+    const pricey = dishOf("pricey", "MAIN", 9000);
+    const slots = [slotOf([m1, pricey], 1, 1), slotOf([s1, s2], 1, 1), slotOf([d1], 0, 1)];
+    const result = run(problemOf(slots, { budgetCents: 2700 }));
+    // Only m1 + s1 (2600) fits. "pricey" is dropped at once, without trying its 4 menus.
+    expect(titles(result.candidates)).toEqual(["m1 s1"]);
+    expect(result.stats.combinationsChecked).toBe(1);
+    expect(result.stats.branchesCut.budget).toBeGreaterThanOrEqual(3);
+    expect(run(problemOf(slots)).stats).toMatchObject({ combinationsChecked: 8, branchesCut: { budget: 0 } });
+  });
+
+  it("looks for the cheapest menu only among menus over the budget, and stops as soon as a branch cannot beat it", () => {
+    const pricey = dishOf("pricey", "MAIN", 9000);
+    const slots = [slotOf([m1, pricey], 1, 1), slotOf([s1, s2], 1, 1), slotOf([d1], 0, 1)];
+    const result = run(problemOf(slots, { budgetCents: 100 }));
+    expect(result.candidates).toEqual([]);
+    expect(result.closestOverBudget?.title).toBe("m1 s1");
+    // After m1 + s1 is found, every other branch costs at least as much and is dropped or loses the tie.
+    expect(result.stats.combinationsChecked).toBeLessThan(8);
+  });
+
   it("reports the cheapest covering menu when nothing fits the budget", () => {
     const result = run(problemOf([slotOf([m1, m2], 1, 1), slotOf([s1, s2], 1, 1)], { budgetCents: 100, safeOnlyFor: { m1: ["ann"] } }));
     expect(result.candidates).toEqual([]);

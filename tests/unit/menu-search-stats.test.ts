@@ -3,6 +3,8 @@ import type { Dish, EventType, Guest } from "@/lib/domain";
 import { eventFormats } from "@/lib/event-formats";
 import { generateMenuPlans, generateMenuPlansWithStats } from "@/lib/menu-engine/generate-menu-plans";
 import { demoGuests, demoRoom, dishCatalog, eventTypes } from "@/lib/seed-data";
+import { generateCases } from "../../scripts/lib/measurement/guest-groups";
+import { generateMenuPlansExhaustiveWithStats } from "../reference/exhaustive-menu-plans";
 
 /** A guest who can eat everything, so no dish is filtered out before the search. */
 const unrestrictedGuest: Guest = {
@@ -22,20 +24,18 @@ function poolSize(eventType: EventType, matches: (dish: Dish) => boolean): numbe
   return dishCatalog.filter((dish) => dish.supportedEventTypes.includes(eventType) && matches(dish)).length;
 }
 
-function search(eventType: EventType, options: { guests?: Guest[]; dishes?: Dish[]; budget?: number } = {}) {
-  return generateMenuPlansWithStats({
-    room: { ...demoRoom, eventType, expectedGuests: 6, totalBudgetCents: options.budget },
-    guests: options.guests ?? [unrestrictedGuest],
-    dishes: options.dishes ?? dishCatalog
-  });
-}
+type Options = { guests?: Guest[]; dishes?: Dish[]; budget?: number };
+const inputFor = (eventType: EventType, options: Options = {}) => ({
+  room: { ...demoRoom, eventType, expectedGuests: 6, totalBudgetCents: options.budget },
+  guests: options.guests ?? [unrestrictedGuest],
+  dishes: options.dishes ?? dishCatalog
+});
+/** The app's engine. */
+const search = (eventType: EventType, options: Options = {}) => generateMenuPlansWithStats(inputFor(eventType, options));
+/** The reference in tests/reference, which builds every possible menu. */
+const tryEverything = (eventType: EventType, options: Options = {}) => generateMenuPlansExhaustiveWithStats(inputFor(eventType, options));
 
-describe("menu search work counter", () => {
-  it.each(eventTypes)("returns exactly what generateMenuPlans returns for %s", (eventType) => {
-    const input = { room: { ...demoRoom, eventType, totalBudgetCents: 25000 }, guests: demoGuests, dishes: dishCatalog };
-    expect(generateMenuPlansWithStats(input).result).toEqual(generateMenuPlans(input));
-  });
-
+describe("the try-everything reference counts every possible menu", () => {
   it("counts every Dinner combination: 1 or 2 mains, 2 sides, a drink, and a dessert or none", () => {
     const mains = poolSize("DINNER", (dish) => dish.category === "MAIN");
     const sides = poolSize("DINNER", (dish) => dish.category === "SIDE");
@@ -43,7 +43,7 @@ describe("menu search work counter", () => {
     const drinks = poolSize("DINNER", (dish) => dish.category === "DRINK");
     const expected = (mains + choose(mains, 2)) * choose(sides, 2) * drinks * (desserts + 1);
     expect(expected).toBeGreaterThan(0);
-    expect(search("DINNER").stats.combinationsChecked).toBe(expected);
+    expect(tryEverything("DINNER").stats.combinationsChecked).toBe(expected);
   });
 
   it("counts every Hotpot combination: 1 broth, 2 proteins, 2 vegetables, 1 staple, 2 sauces, 1 drink", () => {
@@ -51,7 +51,7 @@ describe("menu search work counter", () => {
     const expected =
       role("BROTH") * choose(role("PROTEIN"), 2) * choose(role("VEGETABLE"), 2) * role("STAPLE") * choose(role("SAUCE"), 2) * role("DRINK");
     expect(expected).toBeGreaterThan(0);
-    expect(search("HOTPOT").stats.combinationsChecked).toBe(expected);
+    expect(tryEverything("HOTPOT").stats.combinationsChecked).toBe(expected);
   });
 
   it.each(["POTLUCK", "BBQ", "PICNIC", "BRUNCH", "OTHER"] as EventType[])(
@@ -76,13 +76,13 @@ describe("menu search work counter", () => {
         return product * ways;
       }, 1);
       expect(expected).toBeGreaterThan(0);
-      expect(search(eventType).stats.combinationsChecked).toBe(expected);
+      expect(tryEverything(eventType).stats.combinationsChecked).toBe(expected);
     }
   );
 
   it("checks the same number of combinations whatever the budget is", () => {
-    const withoutBudget = search("DINNER");
-    const tinyBudget = search("DINNER", { budget: 1 });
+    const withoutBudget = tryEverything("DINNER");
+    const tinyBudget = tryEverything("DINNER", { budget: 1 });
     expect(withoutBudget.result.kind).toBe("success");
     expect(tinyBudget.result.kind).toBe("no-solution");
     expect(tinyBudget.stats.combinationsChecked).toBe(withoutBudget.stats.combinationsChecked);
@@ -90,14 +90,44 @@ describe("menu search work counter", () => {
 
   it("checks fewer combinations when a guest's diet removes dishes before the search", () => {
     const vegan: Guest = { ...unrestrictedGuest, preference: { ...unrestrictedGuest.preference, dietType: "VEGAN" } };
-    const restricted = search("DINNER", { guests: [vegan] }).stats.combinationsChecked;
+    const restricted = tryEverything("DINNER", { guests: [vegan] }).stats.combinationsChecked;
     expect(restricted).toBeGreaterThan(0);
-    expect(restricted).toBeLessThan(search("DINNER").stats.combinationsChecked);
+    expect(restricted).toBeLessThan(tryEverything("DINNER").stats.combinationsChecked);
+  });
+});
+
+describe("menu search work counter", () => {
+  it.each(eventTypes)("returns exactly what generateMenuPlans returns for %s", (eventType) => {
+    const input = { room: { ...demoRoom, eventType, totalBudgetCents: 25000 }, guests: demoGuests, dishes: dishCatalog };
+    expect(generateMenuPlansWithStats(input).result).toEqual(generateMenuPlans(input));
+  });
+
+  it.each(eventTypes)("never checks more %s menus than trying everything does", (eventType) => {
+    for (const item of generateCases(eventType, 25, 3)) {
+      const input = { room: item.room, guests: item.guests, dishes: dishCatalog };
+      expect(generateMenuPlansWithStats(input).stats.combinationsChecked, item.id).toBeLessThanOrEqual(
+        generateMenuPlansExhaustiveWithStats(input).stats.combinationsChecked
+      );
+    }
+  });
+
+  it("stops building menus that can no longer fit the budget", () => {
+    const everything = tryEverything("DINNER", { budget: 1 });
+    const tinyBudget = search("DINNER", { budget: 1 });
+    expect(tinyBudget.result).toEqual(everything.result);
+    expect(tinyBudget.result.kind).toBe("no-solution");
+    expect(tinyBudget.stats.branchesCut.budget).toBeGreaterThan(0);
+    expect(tinyBudget.stats.combinationsChecked).toBeLessThan(everything.stats.combinationsChecked / 100);
+  });
+
+  it("cuts nothing for the budget when the room has no budget", () => {
+    expect(search("DINNER").stats.branchesCut.budget).toBe(0);
+    expect(tryEverything("DINNER").stats.branchesCut.budget).toBe(0);
   });
 
   it("starts from zero on every call and stays at zero when nothing can be combined", () => {
-    const first = search("HOTPOT").stats.combinationsChecked;
-    expect(search("HOTPOT").stats.combinationsChecked).toBe(first);
+    const first = search("HOTPOT").stats;
+    expect(search("HOTPOT").stats).toEqual(first);
     expect(search("DINNER", { dishes: dishCatalog.filter((dish) => dish.category !== "DRINK") }).stats.combinationsChecked).toBe(0);
     const unsupported = search("FESTIVAL" as EventType);
     expect(unsupported.result.kind).toBe("no-solution");
