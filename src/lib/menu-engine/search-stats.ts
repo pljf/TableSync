@@ -8,8 +8,10 @@ export type MenuSearchStats = {
    * the shape the meal format asks for, before the guest-coverage and budget checks.
    */
   combinationsChecked: number;
+  /** Partly built menus the search dropped early, by the reason they could not matter. */
+  branchesCut: { budget: number; coverage: number; score: number };
 };
 
 export function createSearchStats(): MenuSearchStats {
-  return { combinationsChecked: 0 };
+  return { combinationsChecked: 0, branchesCut: { budget: 0, coverage: 0, score: 0 } };
 }

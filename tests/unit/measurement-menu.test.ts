@@ -6,9 +6,11 @@ import { demoGuests, demoRoom, dishCatalog, eventTypes } from "@/lib/seed-data";
 import { scaleCatalog } from "../../scripts/lib/measurement/catalogs";
 import { generateCases } from "../../scripts/lib/measurement/guest-groups";
 import {
+  compareWithReference,
   digestOf,
   measureCase,
   measureFormat,
+  measureFormatAcrossEngines,
   measureGrowth,
   stableStringify,
   summarizeFormat,
@@ -17,6 +19,7 @@ import {
 } from "../../scripts/lib/measurement/menu-measurement";
 import { choose, countPossibleMenus } from "../../scripts/lib/measurement/search-space";
 import { mean, median, percentile, rounded } from "../../scripts/lib/measurement/statistics";
+import { generateMenuPlansExhaustiveWithStats } from "../reference/exhaustive-menu-plans";
 
 /** A clock that reports the given run lengths, one after another. */
 function clockWithRuns(...durations: number[]): () => number {
@@ -70,16 +73,17 @@ describe("search space size by formula", () => {
     ...demoGuests[0],
     preference: { ...demoGuests[0].preference, dietType: "OMNIVORE", allergies: [], likes: [], dislikes: [], spiceLevel: "HOT" }
   };
+  // The reference in tests/reference builds every possible menu, so its count is the size of the search space.
   const combinationsFor = (eventType: EventType, dishes: typeof dishCatalog) =>
-    generateMenuPlansWithStats({ room: { ...demoRoom, eventType, totalBudgetCents: undefined }, guests: [unrestricted], dishes }).stats
-      .combinationsChecked;
+    generateMenuPlansExhaustiveWithStats({ room: { ...demoRoom, eventType, totalBudgetCents: undefined }, guests: [unrestricted], dishes })
+      .stats.combinationsChecked;
 
-  it.each(eventTypes)("matches what the engine really checks for an unrestricted %s group", (eventType) => {
+  it.each(eventTypes)("matches what trying everything really checks for an unrestricted %s group", (eventType) => {
     expect(countPossibleMenus(eventType, dishCatalog)).toBeGreaterThan(0);
     expect(countPossibleMenus(eventType, dishCatalog)).toBe(combinationsFor(eventType, dishCatalog));
   });
 
-  it.each(eventTypes.filter((eventType) => eventType !== "DINNER"))("still matches the engine on a doubled %s catalog", (eventType) => {
+  it.each(eventTypes.filter((eventType) => eventType !== "DINNER"))("still matches trying everything on a doubled %s catalog", (eventType) => {
     const doubled = scaleCatalog(dishCatalog, 2);
     expect(countPossibleMenus(eventType, doubled)).toBe(combinationsFor(eventType, doubled));
   });
@@ -103,6 +107,7 @@ describe("measuring one room", () => {
       noSolutionReasons: [],
       plansReturned: result.plans.length,
       combinationsChecked: stats.combinationsChecked,
+      branchesCut: stats.branchesCut,
       lowestGuestSatisfaction: satisfaction.lowest,
       averageGuestSatisfaction: satisfaction.average,
       budgetUsePercent: (result.plans[0].estimatedCostCents * 100) / solvedCase.room.totalBudgetCents!,
@@ -164,6 +169,7 @@ describe("summarizing a format", () => {
     noSolutionReasons: [],
     plansReturned: 3,
     combinationsChecked: 100,
+    branchesCut: { budget: 4, coverage: 2, score: 10 },
     lowestGuestSatisfaction: 50,
     averageGuestSatisfaction: 70,
     budgetUsePercent: 80,
@@ -178,6 +184,7 @@ describe("summarizing a format", () => {
       noSolutionReasons: reasons,
       plansReturned: 0,
       combinationsChecked: 40,
+      branchesCut: { budget: 8, coverage: 0, score: 0 },
       lowestGuestSatisfaction: null,
       averageGuestSatisfaction: null,
       budgetUsePercent: null,
@@ -200,6 +207,7 @@ describe("summarizing a format", () => {
       noSolutionReasons: { BUDGET_LIMIT: 2, GUEST_COVERAGE: 1 },
       plansPerSolvedRoom: 2.5,
       combinationsChecked: { mean: 120, median: 70, max: 300, total: 480 },
+      branchesCutPerRoom: { budget: 6, coverage: 1, score: 5 },
       lowestGuestSatisfaction: { mean: 50, worstRoom: 40 },
       averageGuestSatisfaction: { mean: 70 },
       budgetUsePercent: { mean: 90, rooms: 1 }
@@ -251,6 +259,39 @@ describe("measuring a whole format", () => {
     const changed = measureFormat(fewerPlans, "PICNIC", dishCatalog, options);
     expect(changed.results.outputDigest).not.toBe(real.results.outputDigest);
     expect(changed.results.plansFound).toBe(real.results.plansFound);
+  });
+
+  it("measures two engines on the same rooms and reports that their answers are identical", () => {
+    const summaries = measureFormatAcrossEngines(
+      { reference: generateMenuPlansExhaustiveWithStats, app: generateMenuPlansWithStats },
+      "PICNIC",
+      dishCatalog,
+      options
+    );
+    const comparison = compareWithReference(summaries.reference, summaries.app);
+    expect(summaries.app.results.outputDigest).toBe(summaries.reference.results.outputDigest);
+    expect(comparison).toMatchObject({ eventType: "PICNIC", rooms: 12, identicalAnswers: true });
+    expect(comparison.combinationsChecked.candidate).toBeLessThan(comparison.combinationsChecked.reference);
+    expect(comparison.combinationsChecked.timesFewer).toBeGreaterThan(1);
+    expect(summaries.reference.results.branchesCutPerRoom).toEqual({ budget: 0, coverage: 0, score: 0 });
+    // Measured alone, each engine gives the same reproducible results as when measured side by side.
+    expect(measureFormat(generateMenuPlansWithStats, "PICNIC", dishCatalog, options).results).toEqual(summaries.app.results);
+  });
+
+  it("reports that answers differ when a single room's answer differs", () => {
+    let calls = 0;
+    // After the ten warm-up calls, every second run of a room returns something else.
+    const unstable: MeasurableMenuEngine = (input) => {
+      const outcome = generateMenuPlansWithStats(input);
+      calls += 1;
+      return calls > 10 && calls % 2 === 0 && outcome.result.kind === "success" ? { ...outcome, result: { kind: "success", plans: [] } } : outcome;
+    };
+    const stable: MeasurableMenuEngine = (input) => generateMenuPlansWithStats(input);
+    const first = measureFormat(stable, "BBQ", dishCatalog, options);
+    expect(compareWithReference(first, measureFormat(stable, "BBQ", dishCatalog, options)).identicalAnswers).toBe(true);
+    expect(() => measureFormat(unstable, "BBQ", dishCatalog, { ...options, repeats: 2 })).toThrow(/two different answers/);
+    expect(compareWithReference(first, { ...first, results: { ...first.results, outputDigest: "something else" } }).identicalAnswers).toBe(false);
+    expect(compareWithReference(first, { ...first, rooms: first.rooms + 1 }).identicalAnswers).toBe(false);
   });
 
   it("measures the same rooms on a larger made-up catalog", () => {

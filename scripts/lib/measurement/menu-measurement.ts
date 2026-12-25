@@ -21,6 +21,8 @@ export type CaseMeasurement = {
   noSolutionReasons: NoSolutionIssueCode[];
   plansReturned: number;
   combinationsChecked: number;
+  /** Partly built menus the engine dropped early, by reason. All zero for an engine that tries everything. */
+  branchesCut: MenuSearchStats["branchesCut"];
   /** The top plan's least satisfied guest, 0 to 100. Null when there is no plan. */
   lowestGuestSatisfaction: number | null;
   /** The top plan's mean guest satisfaction, 0 to 100. Null when there is no plan. */
@@ -44,6 +46,8 @@ export type FormatSummary = {
     noSolutionReasons: Partial<Record<NoSolutionIssueCode, number>>;
     plansPerSolvedRoom: number | null;
     combinationsChecked: { mean: number | null; median: number | null; max: number | null; total: number };
+    /** Mean number of partly built menus dropped early per room, by reason. */
+    branchesCutPerRoom: { budget: number | null; coverage: number | null; score: number | null };
     lowestGuestSatisfaction: { mean: number | null; worstRoom: number | null };
     averageGuestSatisfaction: { mean: number | null };
     budgetUsePercent: { mean: number | null; rooms: number };
@@ -52,6 +56,18 @@ export type FormatSummary = {
   };
   /** Depends on the machine. Only compare timings taken in the same run. */
   timing: { medianMs: number | null; p95Ms: number | null; maxMs: number | null; totalMs: number };
+};
+
+/** How a faster engine did against the reference on the same rooms in the same run. */
+export type EngineComparison = {
+  eventType: EventType;
+  rooms: number;
+  /** True when both engines returned exactly the same answer for every room. */
+  identicalAnswers: boolean;
+  combinationsChecked: { reference: number; candidate: number; timesFewer: number | null };
+  /** Time for all rooms together. Depends on the machine; both engines ran in the same process. */
+  totalMs: { reference: number; candidate: number; timesFaster: number | null };
+  medianMs: { reference: number | null; candidate: number | null; timesFaster: number | null };
 };
 
 export type GrowthMeasurement = {
@@ -123,7 +139,7 @@ export function measureCase(
   const resultDigest = digestOf(stableStringify(result));
   if (
     digestOf(stableStringify(lastRun!.result)) !== resultDigest ||
-    lastRun!.stats.combinationsChecked !== stats.combinationsChecked
+    stableStringify(lastRun!.stats) !== stableStringify(stats)
   ) {
     throw new Error(`The engine gave two different answers for the same room (${item.id}).`);
   }
@@ -140,6 +156,7 @@ export function measureCase(
     noSolutionReasons: result.kind === "no-solution" ? [...new Set(result.report.issues.map((issue) => issue.code))] : [],
     plansReturned: result.kind === "success" ? result.plans.length : 0,
     combinationsChecked: stats.combinationsChecked,
+    branchesCut: { ...stats.branchesCut },
     lowestGuestSatisfaction: satisfaction?.lowest ?? null,
     averageGuestSatisfaction: satisfaction?.average ?? null,
     budgetUsePercent: topPlan && budget !== undefined ? (topPlan.estimatedCostCents * 100) / budget : null,
@@ -179,6 +196,11 @@ export function summarizeFormat(eventType: EventType, measurements: CaseMeasurem
         max: combinations.length === 0 ? null : Math.max(...combinations),
         total: combinations.reduce((sum, value) => sum + value, 0)
       },
+      branchesCutPerRoom: {
+        budget: rounded(mean(measurements.map((item) => item.branchesCut.budget)), 1),
+        coverage: rounded(mean(measurements.map((item) => item.branchesCut.coverage)), 1),
+        score: rounded(mean(measurements.map((item) => item.branchesCut.score)), 1)
+      },
       lowestGuestSatisfaction: {
         mean: rounded(mean(lowest), 2),
         worstRoom: lowest.length === 0 ? null : rounded(Math.min(...lowest), 2)
@@ -198,22 +220,71 @@ export function summarizeFormat(eventType: EventType, measurements: CaseMeasurem
   };
 }
 
-/** Measures one format on the first `rooms` made-up rooms. */
+/**
+ * Measures several engines on the same made-up rooms in one go. The engines
+ * take turns going first, room by room, so neither always runs on a warmer or
+ * a busier machine than the other.
+ */
+export function measureFormatAcrossEngines<Name extends string>(
+  engines: Record<Name, MeasurableMenuEngine>,
+  eventType: EventType,
+  dishes: Dish[],
+  options: TimingOptions & { rooms: number; baseSeed: number }
+): Record<Name, FormatSummary> {
+  const names = Object.keys(engines) as Name[];
+  const cases = generateCases(eventType, options.rooms, options.baseSeed);
+  // One untimed pass over a few rooms lets the JavaScript engine finish compiling first.
+  for (const item of cases.slice(0, 10)) {
+    for (const name of names) {
+      engines[name]({ room: item.room, guests: item.guests, dishes });
+    }
+  }
+
+  const measurements = Object.fromEntries(names.map((name) => [name, [] as CaseMeasurement[]])) as Record<Name, CaseMeasurement[]>;
+  cases.forEach((item, index) => {
+    for (const name of index % 2 === 0 ? names : [...names].reverse()) {
+      measurements[name].push(measureCase(engines[name], item, dishes, options));
+    }
+  });
+  return Object.fromEntries(names.map((name) => [name, summarizeFormat(eventType, measurements[name])])) as Record<Name, FormatSummary>;
+}
+
+/** Measures one engine on the first `rooms` made-up rooms of one format. */
 export function measureFormat(
   engine: MeasurableMenuEngine,
   eventType: EventType,
   dishes: Dish[],
   options: TimingOptions & { rooms: number; baseSeed: number }
 ): FormatSummary {
-  const cases = generateCases(eventType, options.rooms, options.baseSeed);
-  // One untimed pass over a few rooms lets the JavaScript engine finish compiling first.
-  for (const item of cases.slice(0, 10)) {
-    engine({ room: item.room, guests: item.guests, dishes });
-  }
-  return summarizeFormat(
-    eventType,
-    cases.map((item) => measureCase(engine, item, dishes, options))
-  );
+  return measureFormatAcrossEngines({ engine }, eventType, dishes, options).engine;
+}
+
+function ratio(larger: number | null, smaller: number | null): number | null {
+  return larger === null || smaller === null || smaller === 0 ? null : rounded(larger / smaller, 1);
+}
+
+/** Puts a faster engine's summary next to the reference's, for rooms measured in the same run. */
+export function compareWithReference(reference: FormatSummary, candidate: FormatSummary): EngineComparison {
+  return {
+    eventType: reference.eventType,
+    rooms: reference.rooms,
+    identicalAnswers: reference.rooms === candidate.rooms && reference.results.outputDigest === candidate.results.outputDigest,
+    combinationsChecked: {
+      reference: reference.results.combinationsChecked.total,
+      candidate: candidate.results.combinationsChecked.total,
+      timesFewer: ratio(reference.results.combinationsChecked.total, candidate.results.combinationsChecked.total)
+    },
+    totalMs: {
+      reference: reference.timing.totalMs,
+      candidate: candidate.timing.totalMs,
+      timesFaster: ratio(reference.timing.totalMs, candidate.timing.totalMs)
+    },
+    medianMs: {
+      reference: reference.timing.medianMs,
+      candidate: candidate.timing.medianMs,
+      timesFaster: ratio(reference.timing.medianMs, candidate.timing.medianMs)
+    }
+  };
 }
 
 /** Measures one format on a made-up catalog `catalogSize` times as large as the given one. */
