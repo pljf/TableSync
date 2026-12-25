@@ -2,7 +2,6 @@ import type {
   ClosestOverBudgetPlan,
   DinnerRoom,
   Dish,
-  GeneratedPlan,
   Guest,
   HotpotRole,
   MenuGenerationResult,
@@ -12,12 +11,9 @@ import type {
 } from "@/lib/domain";
 import { eventFormatLabel, eventFormats } from "@/lib/event-formats";
 import { dietViolation, dishMatchesTerms, evaluateDishConstraints, evaluateDishForGuest } from "@/lib/menu-engine/constraints";
+import { selectTopCandidates, type Candidate } from "@/lib/menu-engine/plan-ranking";
 import { scoreDish } from "@/lib/menu-engine/score-dish";
 import { createSearchStats, type MenuSearchStats } from "@/lib/menu-engine/search-stats";
-
-type Candidate = GeneratedPlan & {
-  key: string;
-};
 
 function scaledCost(dish: Dish, servings: number): number {
   return Math.round(dish.estimatedCostCents * (servings / dish.baseServings));
@@ -62,54 +58,6 @@ function adjustmentWarnings(dishes: Dish[], warningsByDishId: Map<string, PlanWa
   const warnings = dishes.flatMap((dish) => warningsByDishId.get(dish.id) ?? []);
   const unique = new Map(warnings.map((warning) => [warning.message, warning]));
   return [...unique.values()];
-}
-
-function candidateFamilyKey(candidate: Candidate): string {
-  return candidate.dishes
-    .map(({ dish }) => dish)
-    .filter((dish) => dish.category !== "DRINK" && dish.hotpotRole !== "SAUCE")
-    .map((dish) => dish.id)
-    .sort()
-    .join("|");
-}
-
-function selectTopCandidates(candidates: Candidate[]): GeneratedPlan[] {
-  const ranked = candidates.sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));
-  const selected = new Map<string, Candidate>();
-  const selectedFamilies = new Set<string>();
-  const diversityFloor = (ranked[0]?.score ?? 0) - 10;
-
-  for (const candidate of ranked) {
-    if (candidate.score < diversityFloor) {
-      break;
-    }
-    const familyKey = candidateFamilyKey(candidate);
-    if (!selectedFamilies.has(familyKey)) {
-      selected.set(candidate.key, candidate);
-      selectedFamilies.add(familyKey);
-    }
-    if (selected.size >= 3) {
-      break;
-    }
-  }
-
-  for (const candidate of ranked) {
-    if (!selected.has(candidate.key)) {
-      selected.set(candidate.key, candidate);
-    }
-    if (selected.size >= 3) {
-      break;
-    }
-  }
-
-  return [...selected.values()].map((candidate) => ({
-    title: candidate.title,
-    summary: candidate.summary,
-    score: candidate.score,
-    estimatedCostCents: candidate.estimatedCostCents,
-    warnings: candidate.warnings,
-    dishes: candidate.dishes
-  }));
 }
 
 function hotpotDishLabel(name: string): string {
