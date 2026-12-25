@@ -59,7 +59,8 @@ test.describe("collaboration reliability", () => {
       await expect(page.getByRole("navigation", { name: "Your meal responses", exact: true }).getByRole("link")).toHaveCount(2);
       await expect(page.getByLabel("Name", { exact: true })).toHaveValue(room === first ? "First-room creator" : "Second-room creator");
       await expect(page.getByRole("combobox", { name: "Diet type", exact: true })).toHaveValue(room === first ? "VEGAN" : "VEGETARIAN");
-      await expect(page.getByLabel("Allergies", { exact: true })).toHaveValue(room === first ? "peanut" : "sesame");
+      await expect(page.getByRole("checkbox", { name: "Peanuts", exact: true })).toBeChecked({ checked: room === first });
+      await expect(page.getByRole("checkbox", { name: "Sesame", exact: true })).toBeChecked({ checked: room === second });
       await expect(page.getByRole("textbox", { name: "Notes", exact: true })).toHaveValue(room === first ? "First creator note" : "Second creator note");
     }
     const guestContext = await browser.newContext({ baseURL: origin });

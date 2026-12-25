@@ -4,6 +4,8 @@ import { updateGuestPreferencesAction } from "@/app/actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { MutationForm } from "@/components/ui/mutation-form";
 import { DietaryNote } from "@/components/menu/dietary-note";
+import { UncheckedAllergiesNote } from "@/components/menu/unchecked-allergies-note";
+import { AllergyFields } from "@/components/rooms/allergy-fields";
 import { GuestList } from "@/components/rooms/guest-list";
 import { RoomExpiryNotice } from "@/components/rooms/room-expiry-notice";
 import { dietLabels, eventTypeLabels, spiceLabels } from "@/lib/format";
@@ -50,6 +52,7 @@ export default async function GuestPreferencePage({ searchParams }: PageProps) {
           ))}</div>
         </nav> : null}
         {query.saved === "1" && !query.updated ? <div className="feedback success-feedback" role="status">Preferences saved. This browser can securely update them until voting starts.</div> : null}
+        <UncheckedAllergiesNote guests={[guest]} />
         <RoomExpiryNotice createdAt={room.createdAt} dateTime={room.dateTime} />
         {!canEdit ? (
           <article className="card empty-state">
@@ -68,7 +71,7 @@ export default async function GuestPreferencePage({ searchParams }: PageProps) {
               <label>Email optional<input defaultValue={guest.email} maxLength={254} name="email" type="email" /></label>
               <label>Diet type<select defaultValue={guest.preference.dietType} name="dietType">{Object.entries(dietLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
               <label>Spice tolerance<select defaultValue={guest.preference.spiceLevel} name="spiceLevel">{Object.entries(spiceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-              <label>Allergies<input defaultValue={guest.preference.allergies.join(", ")} maxLength={2000} name="allergies" /></label>
+              <AllergyFields saved={guest.preference.allergies} />
               <label>Disliked ingredients<input defaultValue={guest.preference.dislikes.join(", ")} maxLength={2000} name="dislikes" /></label>
               <label>Liked ingredients<input defaultValue={guest.preference.likes.join(", ")} maxLength={2000} name="likes" /></label>
               <label>Budget comfort<input defaultValue={guest.preference.maxBudgetCents ? guest.preference.maxBudgetCents / 100 : undefined} max="1000000" min="0.01" name="maxBudgetDollars" step="0.01" type="number" /></label>

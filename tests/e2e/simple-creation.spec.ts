@@ -28,7 +28,7 @@ test.describe("simple gathering creation", () => {
     const title = "Simple brunch " + randomUUID();
     await page.getByLabel("Title", { exact: true }).fill(title);
     await page.getByLabel("Name", { exact: true }).fill("Brunch host");
-    await page.getByLabel("Allergies", { exact: true }).fill("peanut");
+    await page.getByLabel("Other allergies", { exact: true }).fill("peanut");
     const gatheringDetails = page.locator('details[data-optional-section="gathering"]');
     const preferences = page.locator('details[data-optional-section="preferences"]');
     await expect(gatheringDetails).not.toHaveAttribute("open", "");
@@ -52,7 +52,7 @@ test.describe("simple gathering creation", () => {
     await expect(preferences).toHaveAttribute("open", "");
     await expect(page.getByLabel("Email optional", { exact: true })).toBeFocused();
     await expect(page.getByLabel("Notes", { exact: true })).toHaveValue("Keep this draft when I close the details.");
-    await expect(page.getByLabel("Allergies", { exact: true })).toHaveValue("peanut");
+    await expect(page.getByLabel("Other allergies", { exact: true })).toHaveValue("peanut");
     await page.getByLabel("Email optional", { exact: true }).fill("");
     await gatheringDetails.locator("summary").click();
     await expect(page.getByLabel("Description", { exact: true })).toHaveValue(marker);
@@ -78,7 +78,7 @@ test.describe("simple gathering creation", () => {
       const title = "Native BBQ " + randomUUID();
       await nativePage.getByLabel("Title", { exact: true }).fill(title);
       await nativePage.getByLabel("Name", { exact: true }).fill("Native host");
-      await nativePage.getByLabel("Allergies", { exact: true }).fill("peanut");
+      await nativePage.getByLabel("Other allergies", { exact: true }).fill("peanut");
       const details = nativePage.locator('details[data-optional-section="gathering"]');
       await details.locator("summary").press("Enter");
       await expect(nativePage.getByLabel("Description", { exact: true })).toBeVisible();

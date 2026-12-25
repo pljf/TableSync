@@ -2,6 +2,7 @@ import { AlertTriangle, BadgeDollarSign, Leaf, Sparkles } from "lucide-react";
 import type { EventType, Guest, SpiceLevel } from "@/lib/domain";
 import { eventFormats } from "@/lib/event-formats";
 import { dietLabels, formatMoney, spiceLabels } from "@/lib/format";
+import { UncheckedAllergiesNote } from "@/components/menu/unchecked-allergies-note";
 import { Badge } from "@/components/ui/badge";
 
 const spiceRank: Record<SpiceLevel, number> = {
@@ -52,6 +53,7 @@ export function ConstraintSummary({ guests, eventType = "DINNER" }: { guests: Gu
         <div className="tag-list">
           {allergies.length > 0 ? allergies.map((allergy) => <Badge key={allergy} tone="danger">{allergy}</Badge>) : <span className="muted">No allergies recorded</span>}
         </div>
+        <UncheckedAllergiesNote guests={guests} />
       </article>
       <article className="card">
         <div className="section-title">

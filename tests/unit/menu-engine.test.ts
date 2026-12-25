@@ -31,7 +31,8 @@ function expectSuccessfulPlans(result: MenuGenerationResult) {
 describe("menu engine constraints", () => {
   it("matches milk allergies to dairy ingredients and common plural allergen names", () => {
     expect(dishMatchesAllergens(dish("gluten-free-pasta-bake"), ["milk"])).toEqual(["milk"]);
-    expect(dishMatchesAllergens(dish("peanut-sesame-noodles"), ["peanuts", "soya"])).toEqual(["peanuts"]);
+    // Bottled peanut sauce usually contains soy too.
+    expect(dishMatchesAllergens(dish("peanut-sesame-noodles"), ["peanuts", "soya", "eggs"])).toEqual(["peanuts", "soya"]);
     expect(dishMatchesAllergens(dish("tofu-vegetable-stir-fry"), ["soybeans"])).toEqual(["soybeans"]);
     expect(dishMatchesAllergens(dish("roasted-vegetables"), ["carrot", "onions"])).toEqual(["carrot", "onions"]);
     expect(dishMatchesAllergens(dish("tomato-hotpot-broth"), ["tomato"])).toEqual(["tomato"]);
@@ -88,6 +89,27 @@ describe("menu engine constraints", () => {
     const guest = { ...demoGuests[0], preference: { ...demoGuests[0].preference, allergies: ["gluten"] } };
     const plans = expectSuccessfulPlans(generateMenuPlans({ room: { ...demoRoom, eventType: "DINNER" }, guests: [guest], dishes: dishCatalog }));
     expect(plans.every((plan) => plan.dishes.every(({ dish }) => dishMatchesAllergens(dish, ["gluten"]).length === 0))).toBe(true);
+  });
+
+  it.each([
+    ["ice", ["ice-cream"], ["steamed-rice", "coconut-rice-pudding", "iced-tea"]],
+    ["nuts", ["peanut-sesame-noodles"], ["coconut-rice-pudding", "chickpea-curry"]],
+    ["pea", [], ["peanut-sesame-noodles", "chickpea-curry"]],
+    ["milk", [], ["coconut-rice-pudding"]],
+    ["gluten", ["garlic-bread"], ["gluten-free-pasta-bake"]],
+    ["Tomatoes", ["caprese-skewers", "tomato-hotpot-broth"], ["steamed-rice"]],
+    ["soy sauce", ["beef-bulgogi-rice-bowl"], ["tofu-vegetable-stir-fry"]],
+    ["mushrooms and salmon", ["salmon-rice-bowl", "hotpot-mushroom-platter"], ["steamed-rice"]],
+    ["nothing", [], ["steamed-rice", "peanut-sesame-noodles"]]
+  ])("matches the whole food in %j", (term, matching, unrelated) => {
+    for (const id of matching) expect(dishMatchesTerms(dish(id), [term]), id).toHaveLength(1);
+    for (const id of unrelated) expect(dishMatchesTerms(dish(id), [term]), id).toEqual([]);
+  });
+
+  it("does not lower a rice dish for a guest who dislikes ice", () => {
+    const guest = { ...demoGuests[0], preference: { ...demoGuests[0].preference, likes: [], dislikes: ["ice"] } };
+    expect(scoreDish(dish("steamed-rice"), [guest], demoRoom).dislikesMatched).toBe(0);
+    expect(scoreDish(dish("ice-cream"), [guest], demoRoom).dislikesMatched).toBe(1);
   });
 
   it("excludes dishes that match a guest allergy", () => {

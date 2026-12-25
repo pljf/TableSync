@@ -1,4 +1,5 @@
 import { DietaryNote } from "@/components/menu/dietary-note";
+import { AllergyFields } from "@/components/rooms/allergy-fields";
 import { OptionalCreationFields } from "@/components/rooms/optional-creation-fields";
 import type { EventType } from "@/lib/domain";
 import { dietLabels, spiceLabels } from "@/lib/format";
@@ -35,12 +36,6 @@ export function GuestPreferenceFields({ name, email, eventType, progressive = fa
       <select name="spiceLevel" defaultValue="MEDIUM">
         {Object.entries(spiceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
-    </label>
-  );
-  const allergiesField = (
-    <label>
-      Allergies
-      <input maxLength={2000} name="allergies" placeholder="peanut, shellfish" />
     </label>
   );
   const dislikesField = (
@@ -80,11 +75,11 @@ export function GuestPreferenceFields({ name, email, eventType, progressive = fa
   if (progressive) {
     return (
       <>
+        {nameField}
         <div className="form-grid">
-          {nameField}
           {dietField}
-          {allergiesField}
           {spiceField}
+          <AllergyFields />
         </div>
         <DietaryNote />
         <OptionalCreationFields title="Favorites, budget comfort & more" section="preferences">
@@ -108,7 +103,7 @@ export function GuestPreferenceFields({ name, email, eventType, progressive = fa
         {emailField}
         {dietField}
         {spiceField}
-        {allergiesField}
+        <AllergyFields />
         {dislikesField}
         {likesField}
         {budgetField}
