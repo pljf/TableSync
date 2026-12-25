@@ -40,6 +40,10 @@ describe("expanded gathering menus", () => {
     expect(eventFormats.OTHER.description).toContain("shared buffet");
   });
 
+  it.each(addedFormats)("gives %s exactly one slot for mains, which the shared search relies on to size portions", (eventType) => {
+    expect(eventFormats[eventType].slots!.filter((slot) => slot.category === "MAIN")).toHaveLength(1);
+  });
+
   it.each(addedFormats)("builds a complete %s menu with suitable food and guest coverage", (eventType) => {
     const plans = plansFrom(generate(eventType));
     expect(plans).toHaveLength(3);
