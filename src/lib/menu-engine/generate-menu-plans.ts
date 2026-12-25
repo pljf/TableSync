@@ -544,8 +544,10 @@ function generateHotpotPlans(
 }
 
 /**
- * The same search as generateMenuPlans, together with a count of the work it did.
- * Used by the measuring script; the app itself calls generateMenuPlans.
+ * The same as generateMenuPlans, together with a count of the work the search did.
+ * Tests and the measuring script use it, and they can pass another search that
+ * solves the same problem, such as the try-everything one in tests/reference,
+ * to check that both give the same plans. The app itself calls generateMenuPlans.
  */
 export function generateMenuPlansWithStats(
   input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
