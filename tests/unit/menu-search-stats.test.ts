@@ -4,7 +4,7 @@ import { eventFormats } from "@/lib/event-formats";
 import { generateMenuPlans, generateMenuPlansWithStats } from "@/lib/menu-engine/generate-menu-plans";
 import { demoGuests, demoRoom, dishCatalog, eventTypes } from "@/lib/seed-data";
 import { generateCases } from "../../scripts/lib/measurement/guest-groups";
-import { generateMenuPlansExhaustiveWithStats } from "../reference/exhaustive-menu-plans";
+import { generateMenuPlansByTryingEverythingWithStats } from "../reference/compare-engines";
 
 /** A guest who can eat everything, so no dish is filtered out before the search. */
 const unrestrictedGuest: Guest = {
@@ -33,7 +33,7 @@ const inputFor = (eventType: EventType, options: Options = {}) => ({
 /** The app's engine. */
 const search = (eventType: EventType, options: Options = {}) => generateMenuPlansWithStats(inputFor(eventType, options));
 /** The reference in tests/reference, which builds every possible menu. */
-const tryEverything = (eventType: EventType, options: Options = {}) => generateMenuPlansExhaustiveWithStats(inputFor(eventType, options));
+const tryEverything = (eventType: EventType, options: Options = {}) => generateMenuPlansByTryingEverythingWithStats(inputFor(eventType, options));
 
 describe("the try-everything reference counts every possible menu", () => {
   it("counts every Dinner combination: 1 or 2 mains, 2 sides, a drink, and a dessert or none", () => {
@@ -106,7 +106,7 @@ describe("menu search work counter", () => {
     for (const item of generateCases(eventType, 25, 3)) {
       const input = { room: item.room, guests: item.guests, dishes: dishCatalog };
       expect(generateMenuPlansWithStats(input).stats.combinationsChecked, item.id).toBeLessThanOrEqual(
-        generateMenuPlansExhaustiveWithStats(input).stats.combinationsChecked
+        generateMenuPlansByTryingEverythingWithStats(input).stats.combinationsChecked
       );
     }
   });
@@ -135,7 +135,7 @@ describe("menu search work counter", () => {
     expect(search("DINNER").stats.branchesCut.coverage).toBe(0);
   });
 
-  it("skips menus that cannot score high enough to be one of the plans shown", () => {
+  it("skips menus that cannot rank high enough to be one of the plans shown", () => {
     const everything = tryEverything("DINNER", { guests: demoGuests, budget: 30000 });
     const bounded = search("DINNER", { guests: demoGuests, budget: 30000 });
     expect(bounded.result).toEqual(everything.result);

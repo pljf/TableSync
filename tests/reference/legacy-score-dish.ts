@@ -1,3 +1,13 @@
+/**
+ * REFERENCE COPY - do not optimize or "fix" this file.
+ *
+ * The dish score the app used before plans were ranked by the least satisfied
+ * guest: hand-picked weights for likes, dislikes, spice, price and preparation
+ * time, added up over the whole group. Only the original engine in
+ * exhaustive-menu-plans.ts uses it now, as the "before" in measurements.
+ *
+ * Moved unchanged from src/lib/menu-engine/score-dish.ts.
+ */
 import type { DinnerRoom, Dish, Guest } from "@/lib/domain";
 import { dishMatchesTerms, evaluateDishConstraints } from "@/lib/menu-engine/constraints";
 

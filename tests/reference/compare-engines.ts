@@ -1,8 +1,18 @@
 import { expect } from "vitest";
 import type { Dish, GenerateMenuInput, MenuGenerationResult } from "@/lib/domain";
-import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
+import { generateMenuPlans, generateMenuPlansWithStats } from "@/lib/menu-engine/generate-menu-plans";
 import { scaleCatalog } from "../../scripts/lib/measurement/catalogs";
-import { generateMenuPlansExhaustive } from "./exhaustive-menu-plans";
+import { searchMenusExhaustively } from "./exhaustive-search";
+
+/** The app's menu engine with its branch-and-bound search swapped for trying every combination. */
+export function generateMenuPlansByTryingEverything(input: GenerateMenuInput): MenuGenerationResult {
+  return generateMenuPlansWithStats(input, searchMenusExhaustively).result;
+}
+
+/** The same, together with the count of the work it did. */
+export function generateMenuPlansByTryingEverythingWithStats(input: GenerateMenuInput) {
+  return generateMenuPlansWithStats(input, searchMenusExhaustively);
+}
 
 /** Counts how many compared rooms ended with plans and how many without, so a test can prove it saw both. */
 export type Tally = { plans: number; noSolution: number };
@@ -12,13 +22,14 @@ export function newTally(): Tally {
 }
 
 /**
- * Runs the app's engine and the try-everything reference on the same room and
- * fails, naming the room, unless the two answers are identical in every field:
+ * Runs the app's engine with its real search and with the try-everything search
+ * on the same room and fails, naming the room, unless the two answers are
+ * identical in every field:
  * the same plans in the same order with the same dishes, servings, costs,
  * scores, titles and warnings, or the same no-solution report.
  */
 export function expectSameAnswer(input: GenerateMenuInput, label: string, tally?: Tally): MenuGenerationResult {
-  const expected = generateMenuPlansExhaustive(input);
+  const expected = generateMenuPlansByTryingEverything(input);
   const actual = generateMenuPlans(input);
   expect(actual, `the engines disagree on ${label}`).toStrictEqual(expected);
   if (tally) {
