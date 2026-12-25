@@ -135,6 +135,15 @@ describe("menu search work counter", () => {
     expect(search("DINNER").stats.branchesCut.coverage).toBe(0);
   });
 
+  it("skips menus that cannot score high enough to be one of the plans shown", () => {
+    const everything = tryEverything("DINNER", { guests: demoGuests, budget: 30000 });
+    const bounded = search("DINNER", { guests: demoGuests, budget: 30000 });
+    expect(bounded.result).toEqual(everything.result);
+    expect(bounded.result.kind).toBe("success");
+    expect(bounded.stats.branchesCut.score).toBeGreaterThan(0);
+    expect(bounded.stats.combinationsChecked).toBeLessThan(everything.stats.combinationsChecked / 10);
+  });
+
   it("never tries a pair of BBQ mains without a plant-based one", () => {
     // The shipped catalog has one meat main for BBQ. With a second one, exactly one pair of mains has no plant-based dish.
     const chicken = dishCatalog.find((dish) => dish.id === "bbq-chicken-skewers")!;

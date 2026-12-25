@@ -11,6 +11,11 @@ export type Candidate = GeneratedPlan & {
  */
 export const DIVERSITY_SCORE_WINDOW = 10;
 
+/** True when `a` comes before `b` in the ranking: higher score first, then the smaller key. */
+export function outranks(a: Candidate, b: Candidate): boolean {
+  return a.score > b.score || (a.score === b.score && a.key.localeCompare(b.key) < 0);
+}
+
 /** Menus that differ only in their drink or hotpot sauces belong to the same family. */
 export function candidateFamilyKey(candidate: Candidate): string {
   return candidate.dishes

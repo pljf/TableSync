@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Dish } from "@/lib/domain";
-import { DIVERSITY_SCORE_WINDOW, candidateFamilyKey, selectTopCandidates, type Candidate } from "@/lib/menu-engine/plan-ranking";
+import { DIVERSITY_SCORE_WINDOW, candidateFamilyKey, outranks, selectTopCandidates, type Candidate } from "@/lib/menu-engine/plan-ranking";
 import { dishCatalog } from "@/lib/seed-data";
 
 function dish(id: string): Dish {
@@ -47,6 +47,32 @@ describe("menu families", () => {
     expect(candidateFamilyKey(candidate(80, curry))).not.toBe(candidateFamilyKey(candidate(80, tacos)));
     expect(candidateFamilyKey(candidate(80, [...curry, "brownies"]))).not.toBe(candidateFamilyKey(candidate(80, curry)));
     expect(candidateFamilyKey(candidate(80, [...curry, "bbq-tomato-sauce"]))).not.toBe(candidateFamilyKey(candidate(80, curry)));
+  });
+});
+
+describe("ranking two menus", () => {
+  it("puts the higher score first and breaks a tie by the smaller key", () => {
+    const tea = candidate(80, [...curry, "iced-tea"]);
+    const lemonade = candidate(80, [...curry, "lemonade"]);
+    expect(outranks(candidate(81, tacos), tea)).toBe(true);
+    expect(outranks(tea, candidate(81, tacos))).toBe(false);
+    expect(outranks(tea, lemonade)).toBe(true);
+    expect(outranks(lemonade, tea)).toBe(false);
+  });
+
+  it("lets neither of two identical menus outrank the other, so the first one met stays", () => {
+    const first = candidate(80, ["chickpea-curry", "steamed-rice"]);
+    const second = candidate(80, ["steamed-rice", "chickpea-curry"]);
+    expect(outranks(first, second)).toBe(false);
+    expect(outranks(second, first)).toBe(false);
+  });
+
+  it("agrees with the order the three-plan selection sorts by", () => {
+    const menus = [candidate(70, tacos), candidate(90, pasta), candidate(80, [...curry, "lemonade"]), candidate(80, [...curry, "iced-tea"])];
+    const sorted = [...menus].sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));
+    for (let index = 0; index + 1 < sorted.length; index += 1) {
+      expect(outranks(sorted[index], sorted[index + 1])).toBe(true);
+    }
   });
 });
 

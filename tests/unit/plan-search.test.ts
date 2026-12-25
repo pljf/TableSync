@@ -75,6 +75,8 @@ const run = (problem: MenuSearchProblem) => {
   return { ...searchMenus(problem, stats), stats };
 };
 const titles = (candidates: Candidate[]) => candidates.map((candidate) => candidate.title);
+/** The plans the app would show, chosen from a list of candidates. */
+const picked = (candidates: Candidate[]) => selectTopCandidates([...candidates]).map((plan) => plan.title);
 
 /**
  * The slow, obviously right way: build every menu with plain nested choices and
@@ -155,11 +157,53 @@ describe("helpers shared by the search", () => {
 });
 
 describe("menu search", () => {
-  it("fills the slots in order: the first slot outermost, smaller choices first, then pool order", () => {
-    const result = run(problemOf([slotOf([m1, m2], 1, 2), slotOf([s1, s2], 1, 1)]));
-    expect(titles(result.candidates)).toEqual(["m1 s1", "m1 s2", "m2 s1", "m2 s2", "m1 m2 s1", "m1 m2 s2"]);
-    expect(result.stats.combinationsChecked).toBe(6);
+  it("tries every menu when none can be ruled out, and keeps only the ones that can still be picked", () => {
+    const problem = problemOf([slotOf([m1, m2], 1, 2), slotOf([s1, s2], 1, 1)]);
+    const result = run(problem);
+    // All six menus score the same, so nothing can be cut and the key decides.
+    expect(result.stats).toEqual({ combinationsChecked: 6, branchesCut: { budget: 0, coverage: 0, score: 0 } });
+    // Kept in the order they were met: slots in order, smaller choices first, then pool order.
+    expect(titles(result.candidates)).toEqual(["m1 s1", "m1 m2 s1", "m1 m2 s2"]);
+    expect(picked(result.candidates)).toEqual(["m1 m2 s1", "m1 m2 s2", "m1 s1"]);
+    expect(picked(result.candidates)).toEqual(picked(everyMenu(problem).candidates));
     expect(result.closestOverBudget).toBeUndefined();
+  });
+
+  it("skips menus that cannot score high enough to be picked", () => {
+    const mains = ["great", "good", "fine", "poor", "bad"].map((id) => dishOf(id, "MAIN"));
+    const sides = ["sa", "sb", "sc", "sd"].map((id) => dishOf(id, "SIDE"));
+    const problem = problemOf([slotOf(mains, 1, 1), slotOf(sides, 2, 2), slotOf([d1], 0, 1)], {
+      scores: { great: 90, good: 80, fine: 70, poor: 20, bad: 10 }
+    });
+    const result = run(problem);
+    const all = everyMenu(problem).candidates;
+    expect(all).toHaveLength(5 * 6 * 2);
+    expect(picked(result.candidates)).toEqual(picked(all));
+    // "poor" and "bad" cannot come within reach of the three best families, whatever is added to them.
+    expect(result.stats.branchesCut.score).toBeGreaterThanOrEqual(2);
+    expect(result.stats.combinationsChecked).toBeLessThanOrEqual(3 * 6 * 2);
+    expect(result.candidates.every((candidate) => !/poor|bad/.test(candidate.title))).toBe(true);
+  });
+
+  it("never cuts a branch that could still tie with a kept menu", () => {
+    const mains = ["a", "b", "c", "d"].map((id) => dishOf(id, "MAIN"));
+    const problem = problemOf([slotOf(mains, 1, 1), slotOf([s1, s2], 1, 1)], { scores: { a: 61, b: 60, c: 60, d: 60 } });
+    const result = run(problem);
+    // The two "a" menus score 66. Every other menu scores exactly 65, the same as the
+    // third-best menu kept, so the key decides and each of them has to be looked at.
+    expect(result.stats).toMatchObject({ combinationsChecked: 8, branchesCut: { score: 0 } });
+    expect(picked(result.candidates)).toEqual(picked(everyMenu(problem).candidates));
+  });
+
+  it("keeps at most six menus however many there are", () => {
+    const mains = Array.from({ length: 6 }, (_, index) => dishOf(`main${index}`, "MAIN"));
+    const sides = Array.from({ length: 6 }, (_, index) => dishOf(`side${index}`, "SIDE"));
+    const drinks = Array.from({ length: 4 }, (_, index) => dishOf(`drink${index}`, "DRINK"));
+    const problem = problemOf([slotOf(mains, 1, 2), slotOf(sides, 2, 2), slotOf(drinks, 1, 1)]);
+    const result = run(problem);
+    expect(everyMenu(problem).candidates.length).toBe((6 + 15) * 15 * 4);
+    expect(result.candidates.length).toBeLessThanOrEqual(6);
+    expect(picked(result.candidates)).toEqual(picked(everyMenu(problem).candidates));
   });
 
   it("tries an optional slot empty first", () => {
@@ -202,9 +246,11 @@ describe("menu search", () => {
 
   it("drops a branch as soon as the slots still to come cannot cover a guest", () => {
     const slots = [slotOf([m1, m2], 1, 1), slotOf([s1, s2], 1, 1), slotOf([d1], 0, 1)];
-    const result = run(problemOf(slots, { safeOnlyFor: { m1: ["ann"] } }));
+    const problem = problemOf(slots, { safeOnlyFor: { m1: ["ann"] } });
+    const result = run(problem);
     // Bo cannot eat m1 and no later slot holds another main, so m1's 4 menus are never built.
-    expect(titles(result.candidates)).toEqual(["m2 s1", "m2 s1 d1", "m2 s2", "m2 s2 d1"]);
+    expect(picked(result.candidates)).toEqual(picked(everyMenu(problem).candidates));
+    expect(result.candidates.every((candidate) => !candidate.title.includes("m1"))).toBe(true);
     expect(result.stats.combinationsChecked).toBe(4);
     expect(result.stats.branchesCut.coverage).toBe(1);
   });
@@ -220,8 +266,10 @@ describe("menu search", () => {
 
   it("drops choices that break a slot's own structure rule, without building their menus", () => {
     const needsM2 = slotOf([m1, m2], 1, 2, { accepts: (choice) => choice.includes(m2) });
-    const result = run(problemOf([needsM2, slotOf([s1, s2], 1, 1)]));
-    expect(titles(result.candidates)).toEqual(["m2 s1", "m2 s2", "m1 m2 s1", "m1 m2 s2"]);
+    const problem = problemOf([needsM2, slotOf([s1, s2], 1, 1)]);
+    const result = run(problem);
+    expect(picked(result.candidates)).toEqual(picked(everyMenu(problem).candidates));
+    expect(result.candidates.every((candidate) => candidate.title.includes("m2"))).toBe(true);
     expect(result.stats.combinationsChecked).toBe(4);
   });
 
@@ -315,7 +363,8 @@ describe("menu search", () => {
       const slots = Array.from({ length: random.int(2, 4) }, (_, slotIndex) => {
         const pool = Array.from({ length: random.int(1, 4) }, (_, index) => {
           const dish = dishOf(`${categories[slotIndex].toLowerCase()}${index}`, categories[slotIndex], 300 * random.int(1, 6));
-          scores[dish.id] = random.int(40, 44);
+          // Narrow ranges make many exact ties; wide ranges give the score bound something to cut.
+          scores[dish.id] = seed % 2 === 0 ? random.int(40, 44) : random.int(20, 80);
           if (random.chance(0.4)) safeOnlyFor[dish.id] = someGuests();
           likedBy[dish.id] = guests.filter(() => random.chance(0.3)).map((guest) => guest.id);
           return dish;
@@ -338,8 +387,16 @@ describe("menu search", () => {
 
       const expected = everyMenu(problem);
       const actual = run(problem);
-      expect(titles(actual.candidates), `seed ${seed}`).toEqual(titles(expected.candidates));
+      // The same three plans, built from a short list that is part of the full list and in the same order.
       expect(selectTopCandidates([...actual.candidates]), `seed ${seed}`).toEqual(selectTopCandidates([...expected.candidates]));
+      expect(actual.candidates.length, `seed ${seed}`).toBeLessThanOrEqual(6);
+      const positions = actual.candidates.map((kept) => expected.candidates.findIndex((candidate) => candidate.title === kept.title));
+      expect(positions.every((position) => position >= 0), `seed ${seed}`).toBe(true);
+      expect(positions, `seed ${seed}`).toEqual([...positions].sort((a, b) => a - b));
+      if (expected.candidates.length > 0) {
+        // Only menus that follow every hard rule are ever completed, and usually far fewer than all of them.
+        expect(actual.stats.combinationsChecked, `seed ${seed}`).toBeLessThanOrEqual(expected.candidates.length);
+      }
       if (expected.candidates.length === 0) {
         expect(actual.closestOverBudget, `seed ${seed}`).toEqual(expected.closestOverBudget);
         overBudget += expected.closestOverBudget ? 1 : 0;

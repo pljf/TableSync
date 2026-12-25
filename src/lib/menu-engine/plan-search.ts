@@ -1,5 +1,5 @@
 import type { Dish, Guest } from "@/lib/domain";
-import type { Candidate } from "@/lib/menu-engine/plan-ranking";
+import { DIVERSITY_SCORE_WINDOW, candidateFamilyKey, outranks, type Candidate } from "@/lib/menu-engine/plan-ranking";
 import type { MenuSearchStats } from "@/lib/menu-engine/search-stats";
 
 /** One part of a menu, filled from its own pool: "1 or 2 mains", "2 sides", "a drink". */
@@ -43,7 +43,12 @@ export type MenuSearchProblem = {
 };
 
 export type MenuSearchResult = {
-  /** Every menu that covers every guest and fits the budget, in the order the search meets them. */
+  /**
+   * Menus that cover every guest and fit the budget, in the order the search
+   * meets them. Only menus that the three-plan selection could still pick are
+   * kept, so selecting from this list gives exactly the plans that selecting
+   * from every possible menu would give.
+   */
   candidates: Candidate[];
   /** The cheapest covering menu when none fits the budget (ties: higher score, then met first). */
   closestOverBudget?: Candidate;
@@ -112,16 +117,89 @@ type Choice = {
   covered: GuestBits[];
 };
 
+/** The best the remaining slots can still add, for one way of deciding how many dishes each of them takes. */
+type RemainingProfile = {
+  size: number;
+  scoreSum: number;
+  bonus: number;
+  /** The most guests the remaining dishes could add to the "likes something" count. */
+  likedGain: number;
+};
+
 /**
- * Finds every menu that follows the structure rules, covers every guest and
- * fits the budget.
+ * The few menus the three-plan selection can still pick: the three best with
+ * different dishes, and the best menu of each of the three best families.
+ * Everything else can be forgotten, and the weakest of these tells the search
+ * what a new menu has to beat to matter at all.
+ */
+class Shortlist {
+  private top: Array<{ candidate: Candidate; arrival: number }> = [];
+  private leaders: Array<{ family: string; candidate: Candidate; arrival: number }> = [];
+  private arrivals = 0;
+  /** A menu scoring below this cannot be picked, whatever its dishes. */
+  scoreToBeat = Number.NEGATIVE_INFINITY;
+  /** Once three families are known: the best menu of the third-best family. A menu must outrank it to be kept. */
+  weakestLeader: Candidate | undefined;
+
+  offer(candidate: Candidate): void {
+    const arrival = this.arrivals;
+    this.arrivals += 1;
+
+    // The three best menus with different dishes. A repeat of a kept menu never replaces it.
+    if (!this.top.some((entry) => entry.candidate.key === candidate.key)) {
+      const position = this.top.findIndex((entry) => outranks(candidate, entry.candidate));
+      this.top.splice(position === -1 ? this.top.length : position, 0, { candidate, arrival });
+      this.top.length = Math.min(this.top.length, 3);
+    }
+
+    // The best menu of each of the three best families.
+    const family = candidateFamilyKey(candidate);
+    const current = this.leaders.findIndex((entry) => entry.family === family);
+    if (current === -1 || outranks(candidate, this.leaders[current].candidate)) {
+      if (current !== -1) {
+        this.leaders.splice(current, 1);
+      }
+      const position = this.leaders.findIndex((entry) => outranks(candidate, entry.candidate));
+      this.leaders.splice(position === -1 ? this.leaders.length : position, 0, { family, candidate, arrival });
+      this.leaders.length = Math.min(this.leaders.length, 3);
+    }
+    this.weakestLeader = this.leaders.length === 3 ? this.leaders[2].candidate : undefined;
+
+    // A menu matters only if it can be one of the three best, or lead one of the
+    // three best families while staying inside the diversity window of the best.
+    if (this.top.length === 3) {
+      const thirdFamily = this.weakestLeader?.score ?? Number.NEGATIVE_INFINITY;
+      this.scoreToBeat = Math.min(
+        this.top[2].candidate.score,
+        Math.max(thirdFamily, this.top[0].candidate.score - DIVERSITY_SCORE_WINDOW)
+      );
+    }
+  }
+
+  /** The kept menus in the order the search met them. */
+  inArrivalOrder(): Candidate[] {
+    const kept = new Map<Candidate, number>();
+    for (const entry of [...this.top, ...this.leaders]) {
+      kept.set(entry.candidate, entry.arrival);
+    }
+    return [...kept].sort((a, b) => a[1] - b[1]).map(([candidate]) => candidate);
+  }
+}
+
+/**
+ * Finds the menus worth choosing from, by branch and bound.
  *
  * Menus are built slot by slot in a fixed order. Before going deeper, a partly
- * built menu is dropped when no way of finishing it could be accepted:
+ * built menu is dropped when no way of finishing it could matter:
  *   - budget: even the cheapest remaining dishes would go over the budget;
- *   - coverage: the remaining slots cannot give some guest a safe dish they still need.
- * A dropped branch only holds menus that break a hard rule, so the result is
- * the same as trying every combination.
+ *   - coverage: the remaining slots cannot give some guest a safe dish they still need;
+ *   - score: its best possible score is below what the three-plan selection could still pick.
+ * A dropped branch only holds menus that could not be in the answer, so the
+ * result is the same as trying every combination.
+ *
+ * Menus that tie on score are ranked by their key, and nothing can be said
+ * about a key before the menu is complete. Ties are therefore still visited one
+ * by one, but they are only compared, not built.
  */
 export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats): MenuSearchResult {
   const { slots, guests, coverageGroups, scoreConstant, budgetCents } = problem;
@@ -193,30 +271,54 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     return choices;
   });
 
-  // What the slots from position i onward cost at the very least and at the very most, and whom they can still cover.
+  // What the slots from position i onward can add: at the very least and at the very
+  // most in cost, and at the very most in covered guests, liked guests and score.
   const cheapestRest: number[] = new Array(depth + 1).fill(0);
   const dearestRest: number[] = new Array(depth + 1).fill(0);
   const coverableLater: GuestBits[][] = Array.from({ length: depth + 1 }, () => coverageGroups.map(() => new Uint32Array(wordCount)));
+  const likeableLater: GuestBits[] = Array.from({ length: depth + 1 }, () => new Uint32Array(wordCount));
+  const profilesFrom: RemainingProfile[][] = Array.from({ length: depth + 1 }, () => []);
+  profilesFrom[depth].push({ size: 0, scoreSum: 0, bonus: 0, likedGain: 0 });
   for (let index = depth - 1; index >= 0; index -= 1) {
     let cheapest = Number.POSITIVE_INFINITY;
     let dearest = Number.NEGATIVE_INFINITY;
+    likeableLater[index].set(likeableLater[index + 1]);
     for (let group = 0; group < groupCount; group += 1) {
       coverableLater[index][group].set(coverableLater[index + 1][group]);
     }
+    const bestBySize = new Map<number, RemainingProfile>();
     for (const choice of choicesBySlot[index]) {
       cheapest = Math.min(cheapest, choice.costCents);
       dearest = Math.max(dearest, choice.costCents);
+      addInto(likeableLater[index], choice.liked);
       for (let group = 0; group < groupCount; group += 1) {
         addInto(coverableLater[index][group], choice.covered[group]);
       }
+      const size = choice.dishes.length;
+      const best = bestBySize.get(size) ?? { size, scoreSum: Number.NEGATIVE_INFINITY, bonus: 0, likedGain: 0 };
+      best.scoreSum = Math.max(best.scoreSum, choice.scoreSum);
+      best.bonus = Math.max(best.bonus, choice.bonus);
+      best.likedGain = Math.max(best.likedGain, countBits(choice.liked));
+      bestBySize.set(size, best);
     }
     cheapestRest[index] = cheapestRest[index + 1] + cheapest;
     dearestRest[index] = dearestRest[index + 1] + dearest;
+    for (const here of bestBySize.values()) {
+      for (const later of profilesFrom[index + 1]) {
+        profilesFrom[index].push({
+          size: here.size + later.size,
+          scoreSum: here.scoreSum + later.scoreSum,
+          bonus: here.bonus + later.bonus,
+          likedGain: here.likedGain + later.likedGain
+        });
+      }
+    }
   }
 
   // One set of buffers per depth, so going deeper never allocates.
   const likedAt: GuestBits[] = Array.from({ length: depth + 1 }, () => new Uint32Array(wordCount));
   const coveredAt: GuestBits[][] = Array.from({ length: depth + 1 }, () => coverageGroups.map(() => new Uint32Array(wordCount)));
+  const scratch = new Uint32Array(wordCount);
   const chosen: Choice[] = new Array(depth);
   const chosenIds = new Set<string>();
 
@@ -224,7 +326,6 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   const scoreOf = (size: number, scoreSum: number, bonus: number, likedCount: number) =>
     Math.round(scoreSum / size + scoreConstant + bonus + likedCount * 4);
 
-  /** True while every guest is covered already or can still be covered by the slots from `slotIndex` on. */
   const coversEveryone = (slotIndex: number): boolean => {
     for (let group = 0; group < groupCount; group += 1) {
       if (!togetherAreEveryone(coveredAt[slotIndex][group], coverableLater[slotIndex][group], everyone)) {
@@ -232,6 +333,26 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
       }
     }
     return true;
+  };
+
+  /**
+   * The highest score any way of finishing the menu could reach: the best
+   * dishes left for the average, and the most guests that could still be added
+   * to "likes something". It is never too low, so cutting on it is safe.
+   */
+  const bestScoreStillReachable = (slotIndex: number, size: number, scoreSum: number, bonus: number): number => {
+    const likedNow = countBits(likedAt[slotIndex]);
+    uniteInto(scratch, likedAt[slotIndex], likeableLater[slotIndex]);
+    const likedCeiling = countBits(scratch);
+    let best = Number.NEGATIVE_INFINITY;
+    for (const profile of profilesFrom[slotIndex]) {
+      const liked = Math.min(likedCeiling, likedNow + profile.likedGain);
+      const reachable = scoreOf(size + profile.size, scoreSum + profile.scoreSum, bonus + profile.bonus, liked);
+      if (reachable > best) {
+        best = reachable;
+      }
+    }
+    return best;
   };
 
   /** The key that identifies a set of dishes: their ids in sorted order. */
@@ -297,7 +418,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   };
 
   // Search 1: the menus that cover everyone and fit the budget.
-  const candidates: Candidate[] = [];
+  const shortlist = new Shortlist();
   explore(
     0,
     0,
@@ -305,9 +426,20 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     0,
     0,
     (size, scoreSum, bonus, costCents) => {
-      candidates.push(buildChosen(chosen, keyOf(chosen), costCents, scoreOf(size, scoreSum, bonus, countBits(likedAt[depth]))));
+      const score = scoreOf(size, scoreSum, bonus, countBits(likedAt[depth]));
+      if (score < shortlist.scoreToBeat) {
+        return;
+      }
+      // Most menus that get this far tie on score with one already kept. A tie is
+      // settled by the key alone, so compare keys before building the whole plan.
+      const key = keyOf(chosen);
+      const weakest = shortlist.weakestLeader;
+      if (weakest && score === weakest.score && key.localeCompare(weakest.key) >= 0) {
+        return;
+      }
+      shortlist.offer(buildChosen(chosen, key, costCents, score));
     },
-    (slotIndex, _size, _scoreSum, _bonus, costCents) => {
+    (slotIndex, size, scoreSum, bonus, costCents) => {
       if (costCents + cheapestRest[slotIndex] > budgetCents) {
         stats.branchesCut.budget += 1;
         return true;
@@ -316,9 +448,14 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
         stats.branchesCut.coverage += 1;
         return true;
       }
+      if (slotIndex < depth && bestScoreStillReachable(slotIndex, size, scoreSum, bonus) < shortlist.scoreToBeat) {
+        stats.branchesCut.score += 1;
+        return true;
+      }
       return false;
     }
   );
+  const candidates = shortlist.inArrivalOrder();
 
   // Search 2, only when nothing fits the budget: the cheapest covering menu, for the no-solution report.
   // Here a branch is dropped when it cannot end up over the budget (search 1 has already been through
