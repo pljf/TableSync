@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const useExternalServer = process.env.PLAYWRIGHT_EXTERNAL_SERVER === "1";
+// Staging traces could hold a real session cookie, so staging records nothing.
+const recordFailures = process.env.TABLESYNC_E2E_MODE !== "remote";
 const baseURL = process.env.TABLESYNC_E2E_BASE_URL ?? "http://localhost:3000";
 
 export default defineConfig({
@@ -9,7 +11,8 @@ export default defineConfig({
   workers: 1,
   use: {
     baseURL,
-    trace: "on-first-retry"
+    trace: recordFailures ? "retain-on-failure" : "on-first-retry",
+    screenshot: recordFailures ? "only-on-failure" : "off"
   },
   webServer: useExternalServer
     ? undefined
