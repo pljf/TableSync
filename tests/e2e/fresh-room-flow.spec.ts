@@ -4,6 +4,7 @@ import { openOptionalCreationFields } from "./creation-fields";
 import { captureResponsiveEvidence, expectNoAccessibilityViolations } from "./quality-helpers";
 import { signInAsHost } from "./host-auth";
 import { fillGuestPreferences, type GuestPreferences } from "./guest-preferences";
+import { setPurchased } from "./purchased";
 
 const e2eRunMarker = `TableSync E2E ${process.env.TABLESYNC_E2E_RUN_ID ?? "local"}`;
 const browserErrors = new WeakMap<Page, string[]>();
@@ -227,7 +228,7 @@ async function voteFinalizeAndShop(
   }
   const firstShoppingRow = page.locator("article.shopping-row").first();
   await expect(firstShoppingRow).toBeVisible();
-  await submitMutation(page, `/rooms/${roomId}/shopping`, () => firstShoppingRow.getByLabel("Purchased").check());
+  await submitMutation(page, `/rooms/${roomId}/shopping`, () => setPurchased(firstShoppingRow.getByLabel("Purchased"), true));
   const assignmentSelect = firstShoppingRow.getByRole("combobox", { name: /^assign /i });
   const savedAssignee = (await firstShoppingRow.locator(".assignee").innerText()).trim();
   const reassignmentName = savedAssignee === alternateGuestName

@@ -1,0 +1,129 @@
+name: Repeat browser tests
+
+# Repeats the browser tests that fail at random, to measure how often they fail.
+# GitHub offers the manual button only once this file is on main. On a branch,
+# a push that changes this file or the browser test settings starts a run.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: [.github/workflows/browser-repeat.yml, playwright.config.ts]
+
+permissions:
+  contents: read
+
+jobs:
+  repeat:
+    name: ${{ matrix.browser }} / ${{ matrix.group.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+        # Runs per test = batches x repeat. A batch must stay within the app's
+        # limit of 10 guest sign-ins, which is cleared between batches.
+        group:
+          - { name: simple-creation, batches: 40, repeat: 5, tests: "keeps the chosen occasion from the footer" }
+          - { name: dinner, batches: 40, repeat: 5, tests: "Dinner completes creation, preferences, strict planning" }
+          - { name: formats, batches: 40, repeat: 1, tests: "completes a fresh-room workflow" }
+          - { name: collaboration, batches: 20, repeat: 5, tests: "receives guest votes and shopping changes automatically" }
+          - { name: guest-access, batches: 50, repeat: 2, tests: "keeps rooms in a private browser session|can explore preferences, voting, finalization" }
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/tablesync
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: tablesync
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run db:deploy
+      - run: npm run db:seed
+      - run: npm run build
+      - name: Install the browser
+        run: |
+          # Playwright downloads its own browsers; the runner's Chrome feed is unused.
+          sudo rm -f -- /etc/apt/sources.list.d/google-chrome.list /etc/apt/sources.list.d/google-chrome.sources
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Repeat the tests
+        env:
+          BATCHES: ${{ matrix.group.batches }}
+          BROWSER: ${{ matrix.browser }}
+          REPEAT: ${{ matrix.group.repeat }}
+          TESTS: ${{ matrix.group.tests }}
+        run: |
+          mkdir -p repeat/results repeat/evidence
+          incomplete=0
+          for batch in $(seq 1 "$BATCHES"); do
+            echo "Batch $batch of $BATCHES"
+            psql "$DATABASE_URL" --quiet --set ON_ERROR_STOP=1 --command 'DELETE FROM "RateLimit"'
+            PLAYWRIGHT_JSON_OUTPUT_FILE="repeat/results/batch-$batch.json" \
+              npm run test:e2e -- --project="$BROWSER" --grep="$TESTS" --repeat-each="$REPEAT" --reporter=list,json || true
+            [ -s "repeat/results/batch-$batch.json" ] || incomplete=$((incomplete + 1))
+            # The next batch empties test-results, so move the evidence away.
+            for folder in test-results/*/; do
+              if [ -d "$folder" ]; then
+                mkdir -p "repeat/evidence/batch-$batch"
+                mv "$folder" "repeat/evidence/batch-$batch/"
+              fi
+            done
+          done
+          echo "Batches without a result: $incomplete"
+          [ "$incomplete" -eq 0 ]
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: repeat-results-${{ matrix.browser }}-${{ matrix.group.name }}
+          path: repeat/results
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload the evidence of failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: repeat-evidence-${{ matrix.browser }}-${{ matrix.group.name }}
+          path: repeat/evidence
+          if-no-files-found: ignore
+          retention-days: 14
+
+  count:
+    name: Count runs and failures
+    if: always()
+    needs: repeat
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: results
+          pattern: repeat-results-*
+      - name: Count
+        run: |
+          find results -name '*.json' -print0 | xargs -0 cat | jq -s -r '
+            [.[] | .. | objects | select(has("specs")) | .specs[] | {title, test: .tests[]}]
+            | group_by([.test.projectName, .title])
+            | "| Browser | Test | Runs | Failures |", "| --- | --- | --- | --- |",
+              (.[] | "| \(.[0].test.projectName) | \(.[0].title) | \(length) | \(map(select(.test.status != "expected")) | length) |"),
+              "", "Errors:", "",
+              ([.[][] | select(.test.status != "expected")
+                | "\(.test.projectName) / \(.title): \([.test.results[].errors[].message | gsub("\u001b\\[[0-9;]*m"; "") | split("\n")[0]] | join(" + "))"]
+                | group_by(.)[] | "- \(length) x \(.[0])")
+          ' | tee -a "$GITHUB_STEP_SUMMARY"
+          find results -name '*.json' -print0 | xargs -0 cat | jq -s -e '
+            length > 0 and ([.[] | .stats.unexpected + .stats.flaky + .stats.skipped] | add == 0)
+          ' > /dev/null

@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { openOptionalCreationFields } from "./creation-fields";
 import { signInAsHost } from "./host-auth";
 import { fillGuestPreferences } from "./guest-preferences";
+import { setPurchased } from "./purchased";
 import { captureResponsiveEvidence, expectNoAccessibilityViolations } from "./quality-helpers";
 
 async function saved(page: Page, change: () => Promise<unknown>) {
@@ -52,7 +53,7 @@ test("saves shopping immediately, retries failed and lost responses, and keeps p
       await route.abort("failed");
     } else await route.continue();
   });
-  await purchased.check();
+  await setPurchased(purchased, true);
   await expect(row.locator('form[data-state="pending"]')).toHaveCount(1);
   await expect(purchased).toBeDisabled();
   await expect(row.getByRole("status")).toContainText("Saving");

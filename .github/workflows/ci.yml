@@ -47,5 +47,14 @@ jobs:
           # Playwright downloads its own browsers; the runner's Chrome feed is unused.
           sudo rm -f -- /etc/apt/sources.list.d/google-chrome.list /etc/apt/sources.list.d/google-chrome.sources
           npx playwright install --with-deps chromium firefox webkit
-      - run: npm run test:e2e
-
+      - name: Run browser tests
+        id: browser_tests
+        run: npm run test:e2e
+      - name: Upload browser test evidence
+        if: ${{ failure() && steps.browser_tests.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results
+          if-no-files-found: warn
+          retention-days: 14
