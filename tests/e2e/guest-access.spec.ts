@@ -9,8 +9,17 @@ import { setPurchased } from "./purchased";
 const e2eRunMarker = `TableSync E2E ${process.env.TABLESYNC_E2E_RUN_ID ?? "local"}`;
 const origin = process.env.TABLESYNC_E2E_BASE_URL ?? "http://localhost:3000";
 
+/**
+ * Firefox can keep listing a cookie that sign-out just expired. It is empty and
+ * no longer sent, so only count cookies that have not expired.
+ */
+async function liveCookies(context: BrowserContext) {
+  const now = Date.now() / 1000;
+  return (await context.cookies()).filter((cookie) => cookie.expires === -1 || cookie.expires > now);
+}
+
 async function sessionCookie(context: BrowserContext) {
-  return (await context.cookies()).find((cookie) => cookie.name.endsWith("tablesync-auth.session_token"));
+  return (await liveCookies(context)).find((cookie) => cookie.name.endsWith("tablesync-auth.session_token"));
 }
 
 async function assertGuestSessionSecurity(page: Page, response: Response) {
@@ -247,7 +256,7 @@ test.describe("public guest access", () => {
     await expect(page.getByRole("textbox", { name: "Notes", exact: true })).toHaveValue(privateNote);
     await expect(page.getByLabel("I can bring groceries or food", { exact: true })).toBeChecked();
     await page.waitForLoadState("networkidle");
-    expect((await context.cookies()).some((cookie) => cookie.name === "tablesync_guest_session")).toBe(true);
+    expect((await liveCookies(context)).some((cookie) => cookie.name === "tablesync_guest_session")).toBe(true);
 
     await page.getByRole("link", { name: "View room overview", exact: true }).click();
     await expect(page.getByRole("link", { name: "Edit room", exact: true })).toBeVisible();
@@ -361,7 +370,7 @@ test.describe("public guest access", () => {
     await page.getByRole("button", { name: "End session", exact: true }).click();
     await expect(page).toHaveURL(new URL("/", origin).href, { timeout: 20_000 });
     expect(Boolean(await sessionCookie(context)), "Ending a guest session must clear the host cookie").toBe(false);
-    expect((await context.cookies()).some((cookie) => cookie.name === "tablesync_guest_session")).toBe(false);
+    expect((await liveCookies(context)).some((cookie) => cookie.name === "tablesync_guest_session")).toBe(false);
     await page.goto(`/rooms/${roomId}`);
     await expect(page.getByRole("heading", { name: "This page is unavailable", exact: true })).toBeVisible();
     await page.goto(`/share/${roomId}`);
