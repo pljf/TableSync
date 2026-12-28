@@ -4,10 +4,8 @@ name: Repeat browser tests
 # GitHub offers the manual button only once this file is on main. On a branch,
 # a push that changes this file or the browser test settings starts a run.
 on:
-  workflow_dispatch:
   push:
-    branches-ignore: [main]
-    paths: [.github/workflows/browser-repeat.yml, playwright.config.ts]
+    branches: [debug/lost-clicks]
 
 permissions:
   contents: read
@@ -20,15 +18,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [firefox, webkit]
-        # Runs per test = batches x repeat. A batch must stay within the app's
-        # limit of 10 guest sign-ins, which is cleared between batches.
-        group:
-          - { name: simple-creation, batches: 40, repeat: 5, tests: "keeps the chosen occasion from the footer" }
-          - { name: dinner, batches: 40, repeat: 5, tests: "Dinner completes creation, preferences, strict planning" }
-          - { name: formats, batches: 40, repeat: 1, tests: "completes a fresh-room workflow" }
-          - { name: collaboration, batches: 20, repeat: 5, tests: "receives guest votes and shopping changes automatically" }
-          - { name: guest-access, batches: 50, repeat: 2, tests: "keeps rooms in a private browser session|can explore preferences, voting, finalization" }
+        include:
+          - { browser: webkit, group: { name: dinner-0, batches: 20, repeat: 5, tests: "Dinner completes creation, preferences, strict planning" } }
+          - { browser: webkit, group: { name: dinner-1, batches: 20, repeat: 5, tests: "Dinner completes creation, preferences, strict planning" } }
+          - { browser: webkit, group: { name: formats-0, batches: 20, repeat: 1, tests: "completes a fresh-room workflow" } }
+          - { browser: webkit, group: { name: formats-1, batches: 20, repeat: 1, tests: "completes a fresh-room workflow" } }
+          - { browser: webkit, group: { name: collaboration-0, batches: 5, repeat: 5, tests: "receives guest votes and shopping changes automatically" } }
+          - { browser: webkit, group: { name: collaboration-1, batches: 5, repeat: 5, tests: "receives guest votes and shopping changes automatically" } }
+          - { browser: webkit, group: { name: collaboration-2, batches: 5, repeat: 5, tests: "receives guest votes and shopping changes automatically" } }
+          - { browser: webkit, group: { name: collaboration-3, batches: 5, repeat: 5, tests: "receives guest votes and shopping changes automatically" } }
+          - { browser: webkit, group: { name: guest-access-0, batches: 25, repeat: 2, tests: "keeps rooms in a private browser session|can explore preferences, voting, finalization" } }
+          - { browser: webkit, group: { name: guest-access-1, batches: 25, repeat: 2, tests: "keeps rooms in a private browser session|can explore preferences, voting, finalization" } }
+          - { browser: firefox, group: { name: guest-access-0, batches: 25, repeat: 2, tests: "keeps rooms in a private browser session|can explore preferences, voting, finalization" } }
+          - { browser: firefox, group: { name: guest-access-1, batches: 25, repeat: 2, tests: "keeps rooms in a private browser session|can explore preferences, voting, finalization" } }
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/tablesync
     services:
