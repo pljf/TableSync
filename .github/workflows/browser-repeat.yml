@@ -2,12 +2,12 @@ name: Repeat browser tests
 
 # Repeats the browser tests that fail at random, to measure how often they fail.
 # GitHub offers the manual button only once this file is on main. On a branch,
-# a push that changes this file starts a run.
+# a push that changes this file or the browser test settings starts a run.
 on:
   workflow_dispatch:
   push:
     branches-ignore: [main]
-    paths: [.github/workflows/browser-repeat.yml]
+    paths: [.github/workflows/browser-repeat.yml, playwright.config.ts]
 
 permissions:
   contents: read
