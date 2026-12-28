@@ -4,6 +4,7 @@ import { expect, test, type BrowserContext, type Page, type Response, type Route
 import { dishCatalog } from "../../src/lib/seed-data";
 import { openOptionalCreationFields } from "./creation-fields";
 import { fillGuestPreferences, type GuestPreferences } from "./guest-preferences";
+import { setPurchased } from "./purchased";
 
 const e2eRunMarker = `TableSync E2E ${process.env.TABLESYNC_E2E_RUN_ID ?? "local"}`;
 const origin = process.env.TABLESYNC_E2E_BASE_URL ?? "http://localhost:3000";
@@ -318,7 +319,7 @@ test.describe("public guest access", () => {
     await expect(firstShoppingRow).toBeVisible();
     await expect(firstShoppingRow.locator(".assignee")).toHaveText("Guest host diner");
     await expect(firstShoppingRow.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
-    await submitMutation(page, `/rooms/${roomId}/shopping`, () => firstShoppingRow.getByLabel("Purchased", { exact: true }).check());
+    await submitMutation(page, `/rooms/${roomId}/shopping`, () => setPurchased(firstShoppingRow.getByLabel("Purchased", { exact: true }), true));
     await page.reload();
     await expect(page.locator("article.shopping-row").first().getByLabel("Purchased", { exact: true })).toBeChecked();
     await expect(page.getByRole("button", { name: "Purchased 1", exact: true })).toBeVisible();
@@ -335,7 +336,7 @@ test.describe("public guest access", () => {
         await expect(page.getByRole("button", { name: `Purchased ${itemCount - 1}`, exact: true })).toBeVisible();
       }
       await submitMutation(page, `/rooms/${roomId}/shopping`,
-        () => row.getByLabel("Purchased", { exact: true }).check(),
+        () => setPurchased(row.getByLabel("Purchased", { exact: true }), true),
         async () => { await expect(completion, "A pending save must not announce completion").toHaveCount(0); }
       );
       await expect(page.getByRole("button", { name: `Purchased ${index + 1}`, exact: true })).toBeVisible();
@@ -348,7 +349,7 @@ test.describe("public guest access", () => {
     const lastShoppingRow = shoppingRows.last();
     await expect(completion, "The confirmed shopping state is complete").toBeVisible();
     await submitMutation(page, `/rooms/${roomId}/shopping`,
-      () => lastShoppingRow.getByLabel("Purchased", { exact: true }).uncheck(),
+      () => setPurchased(lastShoppingRow.getByLabel("Purchased", { exact: true }), false),
       async () => { await expect(completion).toBeVisible(); }
     );
     await expect(completion).toHaveCount(0);

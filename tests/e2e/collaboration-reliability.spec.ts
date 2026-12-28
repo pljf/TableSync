@@ -4,6 +4,7 @@ import { openOptionalCreationFields } from "./creation-fields";
 import { captureResponsiveEvidence, expectNoAccessibilityViolations } from "./quality-helpers";
 import { signInAsHost } from "./host-auth";
 import { fillGuestPreferences, type GuestPreferences } from "./guest-preferences";
+import { setPurchased } from "./purchased";
 
 const origin = process.env.TABLESYNC_E2E_BASE_URL ?? "http://localhost:3000";
 const marker = `TableSync E2E ${process.env.TABLESYNC_E2E_RUN_ID ?? "local"}`;
@@ -148,7 +149,7 @@ test.describe("collaboration reliability", () => {
       await assignment.selectOption("");
       await expect(hostRow.getByRole("alert")).toBeVisible();
       await page.unroute(`**/rooms/${meal.roomId}/shopping`);
-      await save(guest, () => guestRow.getByLabel("Purchased", { exact: true }).check());
+      await save(guest, () => setPurchased(guestRow.getByLabel("Purchased", { exact: true }), true));
       // Observe an actual background check after the remote save; it must defer
       // the refresh while the host has an unsaved assignment.
       await page.waitForResponse((response) => new URL(response.url()).pathname === `/api/rooms/${meal.roomId}/revision`, { timeout: 25_000 });
