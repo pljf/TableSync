@@ -3,6 +3,11 @@ import { defineConfig, devices } from "@playwright/test";
 const useExternalServer = process.env.PLAYWRIGHT_EXTERNAL_SERVER === "1";
 // Staging traces could hold a real session cookie, so staging records nothing.
 const recordFailures = process.env.TABLESYNC_E2E_MODE !== "remote";
+// Firefox and WebKit can lose a click when the page is still scrolling smoothly
+// or an element is still sliding in: the mouse goes down on the control and comes
+// up beside it. The app turns both off for people who ask for reduced motion.
+// Chromium keeps full motion, and the motion tests choose their own setting.
+const reducedMotion = { contextOptions: { reducedMotion: "reduce" as const } };
 const baseURL = process.env.TABLESYNC_E2E_BASE_URL ?? "http://localhost:3000";
 
 export default defineConfig({
@@ -30,11 +35,11 @@ export default defineConfig({
     },
     {
       name: "firefox",
-      use: { ...devices["Desktop Firefox"] }
+      use: { ...devices["Desktop Firefox"], ...reducedMotion }
     },
     {
       name: "webkit",
-      use: { ...devices["Desktop Safari"] }
+      use: { ...devices["Desktop Safari"], ...reducedMotion }
     }
   ]
 });
