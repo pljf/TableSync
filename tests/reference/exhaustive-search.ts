@@ -47,6 +47,8 @@ export const searchMenusExhaustively: MenuSearch = (problem, stats) => {
       lowestPoints: guests.length === 0 ? 0 : Math.min(...pointsByGuest),
       totalPoints: pointsByGuest.reduce((sum, points) => sum + points, 0),
       tableAppeal,
+      // Counted by chooseOffers, once it is known what was offered before.
+      repeatedDishes: 0,
       costCents
     };
   };

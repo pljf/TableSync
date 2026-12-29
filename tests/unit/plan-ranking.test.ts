@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { compareRanks, isBetterRank, scoreOfRank, type MenuRank } from "@/lib/menu-engine/plan-ranking";
 
-const rankOf = (lowestPoints: number, totalPoints: number, tableAppeal = 0, costCents = 1000): MenuRank => ({
+const rankOf = (lowestPoints: number, totalPoints: number, tableAppeal = 0, costCents = 1000, repeatedDishes = 0): MenuRank => ({
   lowestPoints,
   totalPoints,
   tableAppeal,
+  repeatedDishes,
   costCents
 });
 
@@ -16,6 +17,12 @@ describe("comparing two menus", () => {
     expect(compareRanks(rankOf(10, 20, 3, 900), rankOf(10, 20, 3, 1000))).toBeLessThan(0);
     expect(compareRanks(rankOf(10, 20, 3, 1000), rankOf(10, 20, 3, 1000))).toBe(0);
     expect(compareRanks(rankOf(9, 99), rankOf(10, 20))).toBeGreaterThan(0);
+  });
+
+  it("prefers dishes that were not offered yet over a lower price, but never over what the guests like", () => {
+    expect(compareRanks(rankOf(10, 20, 3, 1000, 0), rankOf(10, 20, 3, 900, 1))).toBeLessThan(0);
+    expect(compareRanks(rankOf(10, 20, 3, 1000, 2), rankOf(10, 20, 2, 1000, 0))).toBeLessThan(0);
+    expect(compareRanks(rankOf(10, 20, 3, 900, 1), rankOf(10, 20, 3, 1000, 1))).toBeLessThan(0);
   });
 
   it("calls a menu better only when it is strictly better", () => {
@@ -33,8 +40,8 @@ describe("the score stored with a plan", () => {
     expect(scoreOfRank(rankOf(0, 0), 3, 4)).toBe(0);
   });
 
-  it("does not depend on table appeal or price", () => {
-    expect(scoreOfRank(rankOf(16, 57, 5, 100), 3, 4)).toBe(scoreOfRank(rankOf(16, 57, -5, 9000), 3, 4));
+  it("does not depend on table appeal, repeated dishes or price", () => {
+    expect(scoreOfRank(rankOf(16, 57, 5, 100, 0), 3, 4)).toBe(scoreOfRank(rankOf(16, 57, -5, 9000, 4), 3, 4));
   });
 
   it("is the best possible score when there are no guests to disappoint", () => {

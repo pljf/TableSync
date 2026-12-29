@@ -2,7 +2,7 @@ import type { GeneratedPlan } from "@/lib/domain";
 import { satisfactionScale } from "@/lib/menu-engine/guest-satisfaction";
 
 /**
- * What makes one menu better than another, most important first. All four are
+ * What makes one menu better than another, most important first. All of them are
  * whole numbers, so two menus compare the same way on every machine.
  */
 export type MenuRank = {
@@ -16,6 +16,12 @@ export type MenuRank = {
    * the guest cannot eat, -1 for a spice change. Higher is better.
    */
   tableAppeal: number;
+  /**
+   * How many of its dishes are in a menu that was offered before this one. It is
+   * 0 for the first menu. Lower is better, so the options bring different drinks
+   * and sides whenever the group likes them equally.
+   */
+  repeatedDishes: number;
   /** The estimated cost. Lower is better. */
   costCents: number;
 };
@@ -26,12 +32,13 @@ export type RankedCandidate = GeneratedPlan & {
   rank: MenuRank;
 };
 
-/** Negative when `a` is the better menu, positive when `b` is, 0 when they are equal on all four counts. */
+/** Negative when `a` is the better menu, positive when `b` is, 0 when they are equal on every count. */
 export function compareRanks(a: MenuRank, b: MenuRank): number {
   return (
     b.lowestPoints - a.lowestPoints ||
     b.totalPoints - a.totalPoints ||
     b.tableAppeal - a.tableAppeal ||
+    a.repeatedDishes - b.repeatedDishes ||
     a.costCents - b.costCents
   );
 }
@@ -45,7 +52,8 @@ export function isBetterRank(a: MenuRank, b: MenuRank): boolean {
  * first, so it is built to sort the way the ranking does: the least satisfied
  * guest's satisfaction in tenths of a percent, times 1,000, plus the average
  * guest's satisfaction in tenths of a percent. 658730 reads as "least satisfied
- * guest 65.8%, average guest 73.0%". Table appeal and cost are not in it.
+ * guest 65.8%, average guest 73.0%". Table appeal, repeated dishes and cost are
+ * not in it.
  */
 export function scoreOfRank(rank: MenuRank, guestCount: number, courseCount: number): number {
   const bestPerGuest = courseCount * satisfactionScale.best;

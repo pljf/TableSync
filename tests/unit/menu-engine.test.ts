@@ -377,6 +377,14 @@ describe("How different the offered menus are", () => {
     expect(new Set(mains).size).toBe(mains.length);
   });
 
+  it.each(["DINNER", "POTLUCK", "BBQ", "PICNIC", "BRUNCH", "OTHER"] as const)("brings another drink with each of the three %s menus", (eventType) => {
+    const plans = expectSuccessfulPlans(generateMenuPlans({
+      room: { ...demoRoom, eventType, totalBudgetCents: 25000 }, guests: demoGuests, dishes: dishCatalog
+    }));
+    const drinks = plans.map((plan) => plan.dishes.find(({ dish }) => dish.category === "DRINK")?.dish.id);
+    expect(new Set(drinks).size).toBe(3);
+  });
+
   it("falls back to the same mains with other sides when a guest can eat only one main", () => {
     const onlyMain = "tofu-vegetable-stir-fry";
     const dishes = dishCatalog.filter((item) => item.category !== "MAIN" || item.id === onlyMain);

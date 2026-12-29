@@ -129,6 +129,7 @@ describe("how the search ranks a menu", () => {
       totalPoints: 10 + 14,
       // Every dish and guest from "fine" as zero: m1 +2 -4, m2 -2 +0, d1 -4 +2.
       tableAppeal: -6,
+      repeatedDishes: 0,
       costCents: 2000 + 2400 + 600 + 800 + 900
     });
   });
@@ -202,22 +203,22 @@ describe("which menus are offered", () => {
   };
 
   it("offers three menus without a main dish in common when there are enough mains", () => {
-    expect(offersOf(problemWithMains([m1, m2, m3, m4, m5, m6]))).toEqual(["m1 m2 s1 s2 k1", "m3 m4 s1 s2 k1", "m5 m6 s1 s2 k1"]);
+    expect(offersOf(problemWithMains([m1, m2, m3, m4, m5, m6]))).toEqual(["m1 m2 s1 s2 k1", "m3 m4 s1 s2 k2", "m5 m6 s1 s2 k3"]);
   });
 
   it("then takes at least one main dish that was not offered yet", () => {
     // After m1 m2 and m3 m4 only m5 is left. The cheapest menu with it also has m1.
-    expect(offersOf(problemWithMains([m1, m2, m3, m4, m5]))).toEqual(["m1 m2 s1 s2 k1", "m1 m5 s1 s2 k1", "m3 m4 s1 s2 k1"]);
+    expect(offersOf(problemWithMains([m1, m2, m3, m4, m5]))).toEqual(["m1 m2 s1 s2 k1", "m3 m4 s1 s2 k2", "m1 m5 s1 s2 k3"]);
   });
 
   it("then takes the same mains in another combination", () => {
     // With three mains, the second menu brings the last new one. The third can only combine them differently.
-    expect(offersOf(problemWithMains([m1, m2, m3]))).toEqual(["m1 m2 s1 s2 k1", "m1 m3 s1 s2 k1", "m2 m3 s1 s2 k1"]);
+    expect(offersOf(problemWithMains([m1, m2, m3]))).toEqual(["m1 m2 s1 s2 k1", "m1 m3 s1 s2 k2", "m2 m3 s1 s2 k3"]);
   });
 
   it("then changes a side or a dessert, and only then the drink", () => {
     const oneMain = (sides: Dish[]) => problemOf([slotOf([m1], 1, 1), slotOf(sides, 2, 2), slotOf([k1, k2, k3], 1, 1)]);
-    expect(offersOf(oneMain([s1, s2, s3]))).toEqual(["m1 s1 s2 k1", "m1 s1 s3 k1", "m1 s2 s3 k1"]);
+    expect(offersOf(oneMain([s1, s2, s3]))).toEqual(["m1 s1 s2 k1", "m1 s1 s3 k2", "m1 s2 s3 k3"]);
     expect(offersOf(oneMain([s1, s2]))).toEqual(["m1 s1 s2 k1", "m1 s1 s2 k2", "m1 s1 s2 k3"]);
   });
 
@@ -225,12 +226,12 @@ describe("which menus are offered", () => {
     const slots = [slotOf([m1, m2], 1, 1), slotOf([s1, s2], 2, 2), slotOf([k1, k2], 1, 1)];
     // m2 costs Bo two points: still offered as another meal. After it only the drink can change.
     const within = problemOf(slots, { points: { m2: [4, 2] } });
-    expect(offersOf(within)).toEqual(["m1 s1 s2 k1", "m1 s1 s2 k2", "m2 s1 s2 k1"]);
+    expect(offersOf(within)).toEqual(["m1 s1 s2 k1", "m1 s1 s2 k2", "m2 s1 s2 k2"]);
     expect(run(within).offers.map((menu) => menu.rank.lowestPoints)).toEqual([12, 12, 10]);
 
     // With a third drink the other meal still gets its place.
     const moreDrinks = [slots[0], slots[1], slotOf([k1, k2, k3], 1, 1)];
-    expect(offersOf(problemOf(moreDrinks, { points: { m2: [4, 2] } }))).toContain("m2 s1 s2 k1");
+    expect(offersOf(problemOf(moreDrinks, { points: { m2: [4, 2] } }))).toContain("m2 s1 s2 k2");
     // Three points is too much for Bo: the group rather gets the best meal with another drink.
     expect(offersOf(problemOf(moreDrinks, { points: { m2: [4, 1] } }))).toEqual(["m1 s1 s2 k1", "m1 s1 s2 k2", "m1 s1 s2 k3"]);
   });
@@ -239,14 +240,26 @@ describe("which menus are offered", () => {
     // Bo gives the mains 6, 4 and 2 points: m3 is within two points of m2, but not of the best menu.
     const slots = [slotOf([m1, m2, m3], 1, 1), slotOf([s1, s2], 2, 2), slotOf([k1, k2], 1, 1)];
     const problem = problemOf(slots, { guests: guestsNamed("bo"), points: { m1: [6], m2: [4], m3: [2] } });
-    expect(offersOf(problem)).toEqual(["m1 s1 s2 k1", "m1 s1 s2 k2", "m2 s1 s2 k1"]);
+    expect(offersOf(problem)).toEqual(["m1 s1 s2 k1", "m1 s1 s2 k2", "m2 s1 s2 k2"]);
   });
 
   it("takes the best-ranked menu among those that are equally different, and lists the menus best first", () => {
     // Everyone likes m5 and m6, and rates m4 above the other three.
     const problem = problemWithMains([m1, m2, m3, m4, m5, m6], { points: { m4: [5, 5], m5: [6, 6], m6: [6, 6] } });
-    expect(offersOf(problem)).toEqual(["m5 m6 s1 s2 k1", "m4 m1 s1 s2 k1", "m2 m3 s1 s2 k1"]);
+    expect(offersOf(problem)).toEqual(["m5 m6 s1 s2 k1", "m4 m1 s1 s2 k2", "m2 m3 s1 s2 k3"]);
     expect(run(problem).offers.map((menu) => menu.rank.lowestPoints)).toEqual([14, 13, 12]);
+  });
+
+  it("brings a side and a drink that were not offered yet when the group likes them equally, even if they cost more", () => {
+    const dearSides = [dishOf("s7", "SIDE", 2000), dishOf("s8", "SIDE", 2100)];
+    const problem = problemOf([slotOf([m1, m2, m3], 1, 1), slotOf([s1, s2, ...dearSides], 2, 2), slotOf([k1, k2, k3], 1, 1)]);
+    expect(offersOf(problem)).toEqual(["m1 s1 s2 k1", "m2 s7 s8 k2", "m3 s1 s2 k3"]);
+    expect(run(problem).offers.map((menu) => menu.rank.repeatedDishes)).toEqual([0, 0, 2]);
+  });
+
+  it("repeats a drink when the group likes it better than the others", () => {
+    const problem = problemWithMains([m1, m2, m3, m4, m5, m6], { points: { k2: [6, 4] } });
+    expect(offersOf(problem)).toEqual(["m1 m2 s1 s2 k2", "m3 m4 s1 s2 k2", "m5 m6 s1 s2 k2"]);
   });
 
   it("keeps to the budget for every menu it offers", () => {
@@ -300,7 +313,7 @@ describe("menu search", () => {
     expect(slow.stats.combinationsChecked).toBe(4500);
     expect(fast.stats.combinationsChecked).toBeLessThan(50);
     expect(titles(fast.offers)).toEqual(titles(slow.offers));
-    expect(titles(fast.offers)).toEqual(["main0 side0 side1 drink0", "main1 side0 side1 drink0", "main2 side0 side1 drink0"]);
+    expect(titles(fast.offers)).toEqual(["main0 side0 side1 drink0", "main1 side2 side3 drink1", "main2 side4 side5 drink2"]);
   });
 
   it("does not even try a dish when another one costs no more and is at least as good for everyone", () => {
@@ -309,9 +322,9 @@ describe("menu search", () => {
     const drinks = Array.from({ length: 30 }, (_, n) => dishOf(`drink${n}`, "DRINK", 300 + n));
     const problem = problemOf([slotOf(mains, 1, 1), slotOf([s1, s2], 2, 2), slotOf(drinks, 1, 1)]);
     const fast = run(problem);
-    expect(titles(fast.offers)).toEqual(["main0 s1 s2 drink0", "main1 s1 s2 drink0", "main2 s1 s2 drink0"]);
-    // One menu for each of the three that are offered.
-    expect(fast.stats.combinationsChecked).toBe(3);
+    expect(titles(fast.offers)).toEqual(["main0 s1 s2 drink0", "main1 s1 s2 drink1", "main2 s1 s2 drink2"]);
+    expect(everything(problem).stats.combinationsChecked).toBe(900);
+    expect(fast.stats.combinationsChecked).toBeLessThan(10);
   });
 
   it("still tries a dearer or less liked dish when a single guest needs it", () => {

@@ -131,15 +131,17 @@ type Choice = {
   appeal: number;
   /** For each coverage group, the guests these dishes cover. */
   covered: GuestBits[];
+  /** How many of these dishes are in a menu already offered. Counted again before every next menu. */
+  repeated: number;
 };
 
 /**
  * True when `a` can take the place of `b` in any menu without making it worse:
  * every guest likes it at least as much, it covers at least the same guests, it
- * suits the table at least as well, and it costs no more.
+ * suits the table at least as well, it repeats no more dishes, and it costs no more.
  */
 function canReplace(a: Choice, b: Choice): boolean {
-  if (a.costCents > b.costCents || a.appeal < b.appeal || a.bestTotal < b.bestTotal) {
+  if (a.costCents > b.costCents || a.repeated > b.repeated || a.appeal < b.appeal || a.bestTotal < b.bestTotal) {
     return false;
   }
   for (let guest = 0; guest < a.best.length; guest += 1) {
@@ -164,8 +166,8 @@ function canReplace(a: Choice, b: Choice): boolean {
  *
  * Two choices can be worth exactly the same. Then the first one stays, because
  * the menu met first wins a complete tie. For the same reason a later choice
- * only pushes out an earlier one when it is cheaper or suits the table better,
- * which always shows in the rank of the whole menu.
+ * only pushes out an earlier one when it suits the table better, repeats fewer
+ * dishes or is cheaper, which always shows in the rank of the whole menu.
  */
 function withoutReplaceable(choices: Choice[]): Choice[] {
   let kept: Choice[] = [];
@@ -173,10 +175,11 @@ function withoutReplaceable(choices: Choice[]): Choice[] {
     if (kept.some((earlier) => canReplace(earlier, choice))) {
       continue;
     }
-    kept = kept.filter(
-      (earlier) =>
-        (choice.costCents === earlier.costCents && choice.appeal === earlier.appeal) || !canReplace(choice, earlier)
-    );
+    kept = kept.filter((earlier) => {
+      const shows =
+        choice.appeal > earlier.appeal || choice.repeated < earlier.repeated || choice.costCents < earlier.costCents;
+      return !(shows && canReplace(choice, earlier));
+    });
     kept.push(choice);
   }
   return kept;
@@ -187,9 +190,10 @@ function withoutReplaceable(choices: Choice[]): Choice[] {
  * meal, then the best one that differs from both (see differenceSteps). Each of
  * them is found by branch and bound.
  *
- * A menu is ranked by four whole numbers, most important first: the course
- * points of the least satisfied guest, the points of all guests together, how
- * well the whole table suits the group, and the cost (see MenuRank).
+ * A menu is ranked by whole numbers, most important first: the course points of
+ * the least satisfied guest, the points of all guests together, how well the
+ * whole table suits the group, how many dishes were offered before, and the cost
+ * (see MenuRank).
  *
  * Before a search starts, every choice that another choice for the same slot can
  * replace is left out. Then menus are built slot by slot. Before going deeper, a
@@ -277,7 +281,8 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
           best: new Uint8Array(guestCount),
           bestTotal: 0,
           appeal: 0,
-          covered: coverageGroups.map(() => new Uint32Array(wordCount))
+          covered: coverageGroups.map(() => new Uint32Array(wordCount)),
+          repeated: 0
         };
         dishes.forEach((dish, index) => {
           const facts = factsOf(dish);
@@ -364,7 +369,8 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     }
   }
 
-  // One set of buffers per depth, so going deeper never allocates.
+  // One set of buffers per depth, so going deeper never allocates. Position i holds what the slots
+  // before i add up to.
   const coveredAt: GuestBits[][] = Array.from({ length: depth + 1 }, () => coverageGroups.map(() => new Uint32Array(wordCount)));
   /** Each guest's course points from the slots filled so far. */
   const pointsAt: Int16Array[] = Array.from({ length: depth + 1 }, () => new Int16Array(guestCount));
@@ -372,6 +378,12 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   const sharedAt: Uint8Array[][] = Array.from({ length: depth + 1 }, () =>
     sharedCourses.map(() => new Uint8Array(guestCount))
   );
+  const totalsAt = Array.from({ length: depth + 1 }, () => ({
+    totalPoints: 0,
+    tableAppeal: 0,
+    repeatedDishes: 0,
+    costCents: 0
+  }));
   const chosen: Choice[] = new Array(depth);
   const chosenIds = new Set<string>();
 
@@ -384,20 +396,24 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     return true;
   };
 
+  /** The fewest repeated dishes the slots from position i onward can add. */
+  const repeatedRest: number[] = new Array(depth + 1).fill(0);
+
   /**
-   * The best each of the four rank numbers could still become from here: every
-   * guest gets their favourite dish in every remaining slot (for the least
-   * satisfied guest), and every remaining slot gets its best, its most appealing
-   * and its cheapest choice (for the other three). None of them is ever too
+   * The best each rank number could still become from here: every guest gets
+   * their favourite dish in every remaining slot (for the least satisfied
+   * guest), and every remaining slot gets its best, its most appealing, its
+   * newest and its cheapest choice (for the others). None of them is ever too
    * strict, so cutting on them is safe. With no slots left they are the menu's
    * own numbers. One object is used again and again, so looking never allocates.
    */
-  const ceiling: MenuRank = { lowestPoints: 0, totalPoints: 0, tableAppeal: 0, costCents: 0 };
-  const findCeiling = (slotIndex: number, totalPoints: number, tableAppeal: number, costCents: number): void => {
+  const ceiling: MenuRank = { lowestPoints: 0, totalPoints: 0, tableAppeal: 0, repeatedDishes: 0, costCents: 0 };
+  const findCeiling = (slotIndex: number): void => {
+    const sofar = totalsAt[slotIndex];
     const points = pointsAt[slotIndex];
     const rest = pointsRest[slotIndex];
     let lowest = Number.POSITIVE_INFINITY;
-    let total = totalPoints + totalRest[slotIndex];
+    let total = sofar.totalPoints + totalRest[slotIndex];
     for (let guest = 0; guest < guestCount; guest += 1) {
       let reachable = points[guest] + rest[guest];
       for (let shared = 0; shared < sharedCount; shared += 1) {
@@ -413,8 +429,9 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     }
     ceiling.lowestPoints = guestCount === 0 ? 0 : lowest;
     ceiling.totalPoints = total;
-    ceiling.tableAppeal = tableAppeal + appealRest[slotIndex];
-    ceiling.costCents = costCents + cheapestRest[slotIndex];
+    ceiling.tableAppeal = sofar.tableAppeal + appealRest[slotIndex];
+    ceiling.repeatedDishes = sofar.repeatedDishes + repeatedRest[slotIndex];
+    ceiling.costCents = sofar.costCents + cheapestRest[slotIndex];
   };
 
   /** The key that identifies a set of dishes: their ids in sorted order. */
@@ -440,29 +457,25 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
       }
     );
 
-  type VisitMenu = (totalPoints: number, tableAppeal: number, costCents: number) => void;
-  type CutBranch = (slotIndex: number, totalPoints: number, tableAppeal: number, costCents: number) => boolean;
-
   /**
    * Fills the slots from `slotIndex` on, in order, with the choices to try, and
    * skips every branch `cutBranch` rejects. When it asks about slot i, `chosen`
-   * holds what the slots before i received.
+   * and the buffers at position i hold what the slots before i received.
    */
   const explore = (
     choicesToTry: Choice[][],
     slotIndex: number,
-    totalPoints: number,
-    tableAppeal: number,
-    costCents: number,
-    visitMenu: VisitMenu,
-    cutBranch: CutBranch
+    visitMenu: () => void,
+    cutBranch: (slotIndex: number) => boolean
   ): void => {
     if (slotIndex === depth) {
       stats.combinationsChecked += 1;
-      visitMenu(totalPoints, tableAppeal, costCents);
+      visitMenu();
       return;
     }
     const next = slotIndex + 1;
+    const sofar = totalsAt[slotIndex];
+    const nextTotals = totalsAt[next];
     const shared = sharedOfSlot[slotIndex];
     const points = pointsAt[slotIndex];
     const nextPoints = pointsAt[next];
@@ -473,7 +486,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
       for (let group = 0; group < groupCount; group += 1) {
         uniteInto(coveredAt[next][group], coveredAt[slotIndex][group], choice.covered[group]);
       }
-      let nextTotal = totalPoints;
+      let nextTotal = sofar.totalPoints;
       for (let other = 0; other < sharedCount; other += 1) {
         sharedAt[next][other].set(sharedAt[slotIndex][other]);
       }
@@ -492,16 +505,18 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
           nextTotal += now - had;
         }
       }
-      const nextAppeal = tableAppeal + choice.appeal;
-      const nextCost = costCents + choice.costCents;
+      nextTotals.totalPoints = nextTotal;
+      nextTotals.tableAppeal = sofar.tableAppeal + choice.appeal;
+      nextTotals.repeatedDishes = sofar.repeatedDishes + choice.repeated;
+      nextTotals.costCents = sofar.costCents + choice.costCents;
       chosen[slotIndex] = choice;
-      if (cutBranch(next, nextTotal, nextAppeal, nextCost)) {
+      if (cutBranch(next)) {
         continue;
       }
       if (problem.skipDishesAlreadyChosen) {
         choice.dishes.forEach((dish) => chosenIds.add(dish.id));
       }
-      explore(choicesToTry, next, nextTotal, nextAppeal, nextCost, visitMenu, cutBranch);
+      explore(choicesToTry, next, visitMenu, cutBranch);
       if (problem.skipDishesAlreadyChosen) {
         choice.dishes.forEach((dish) => chosenIds.delete(dish.id));
       }
@@ -518,7 +533,21 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   );
   const usefulOf = (choices: Choice[], slotIndex: number): Choice[] =>
     sharesDishes[slotIndex] ? choices : withoutReplaceable(choices);
-  const usefulChoices = choicesBySlot.map(usefulOf);
+  let usefulChoices = choicesBySlot.map(usefulOf);
+
+  /** Counts the dishes every choice has in common with the menus already offered, before looking for the next one. */
+  const countRepeated = (offered: RankedCandidate[]): void => {
+    const offeredIds = new Set(offered.flatMap((menu) => menu.dishes.map(({ dish }) => dish.id)));
+    for (let index = depth - 1; index >= 0; index -= 1) {
+      let fewest = Number.POSITIVE_INFINITY;
+      for (const choice of choicesBySlot[index]) {
+        choice.repeated = choice.dishes.filter((dish) => offeredIds.has(dish.id)).length;
+        fewest = Math.min(fewest, choice.repeated);
+      }
+      repeatedRest[index] = repeatedRest[index + 1] + fewest;
+    }
+    usefulChoices = choicesBySlot.map(usefulOf);
+  };
 
   /**
    * The best menu that covers everyone and fits the budget. With a step, only
@@ -562,17 +591,14 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     explore(
       choicesToTry,
       0,
-      0,
-      0,
-      0,
-      (totalPoints, tableAppeal, costCents) => {
-        findCeiling(depth, totalPoints, tableAppeal, costCents);
+      () => {
+        findCeiling(depth);
         if (canBeTheBest()) {
           best = { rank: { ...ceiling }, choices: [...chosen] };
         }
       },
-      (slotIndex, totalPoints, tableAppeal, costCents) => {
-        if (costCents + cheapestRest[slotIndex] > budgetCents) {
+      (slotIndex) => {
+        if (totalsAt[slotIndex].costCents + cheapestRest[slotIndex] > budgetCents) {
           stats.branchesCut.budget += 1;
           return true;
         }
@@ -581,7 +607,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
           return true;
         }
         if (slotIndex < depth) {
-          findCeiling(slotIndex, totalPoints, tableAppeal, costCents);
+          findCeiling(slotIndex);
           if (!canBeTheBest()) {
             stats.branchesCut.score += 1;
             return true;
@@ -599,6 +625,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
 
   /** The best menu at the first step that has one: as different as possible from the menus already offered. */
   const findNext = (offered: RankedCandidate[]): RankedCandidate | undefined => {
+    countRepeated(offered);
     for (const step of differenceSteps) {
       const menu = findBest(offered, step);
       if (menu) {
@@ -625,20 +652,18 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     explore(
       usefulChoices,
       0,
-      0,
-      0,
-      0,
-      (totalPoints, tableAppeal, costCents) => {
-        findCeiling(depth, totalPoints, tableAppeal, costCents);
+      () => {
+        findCeiling(depth);
         if (
           !cheapestOver ||
-          costCents < cheapestOver.rank.costCents ||
-          (costCents === cheapestOver.rank.costCents && isBetterRank(ceiling, cheapestOver.rank))
+          ceiling.costCents < cheapestOver.rank.costCents ||
+          (ceiling.costCents === cheapestOver.rank.costCents && isBetterRank(ceiling, cheapestOver.rank))
         ) {
           cheapestOver = { rank: { ...ceiling }, choices: [...chosen] };
         }
       },
-      (slotIndex, _totalPoints, _tableAppeal, costCents) => {
+      (slotIndex) => {
+        const { costCents } = totalsAt[slotIndex];
         if (
           costCents + dearestRest[slotIndex] <= budgetCents ||
           (cheapestOver !== undefined && costCents + cheapestRest[slotIndex] > cheapestOver.rank.costCents)
