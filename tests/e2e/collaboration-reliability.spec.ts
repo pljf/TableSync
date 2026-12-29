@@ -118,7 +118,7 @@ test.describe("collaboration reliability", () => {
       await expect(hostPlan.locator(".metric-grid")).toContainText("0 likes");
       // Canceling an ordinary confirmation must release draft protection too.
       await confirmation.uncheck();
-      await expect(hostPlan.locator(".metric-grid")).toContainText("1 likes", { timeout: 25_000 });
+      await expect(hostPlan.locator(".metric-grid")).toContainText("1 like", { timeout: 25_000 });
       await reopen.locator("summary").click();
       const reason = guest.locator(`article.plan-card[data-plan-id="${planId}"]`).getByLabel("Veto reason", { exact: true });
       await reason.fill("Unsaved note to discuss with the host");
