@@ -582,7 +582,7 @@ export async function joinRoom(input: JoinRoomInput): Promise<Guest & { sessionT
       select: { id: true, status: true, inviteExpiresAt: true }
     });
     if (!room || (room.inviteExpiresAt && room.inviteExpiresAt <= new Date())) {
-      throw new Error("Invite link is invalid.");
+      throw new Error("This invite link no longer works. Ask your host for a new one.");
     }
     const existing = await tx.guest.findUnique({
       where: { submissionKey: input.submissionKey },

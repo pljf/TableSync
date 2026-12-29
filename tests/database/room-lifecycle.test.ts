@@ -252,8 +252,8 @@ describe("room deletion and event-aware expiry", () => {
     const before = await prisma.dinnerRoom.findUniqueOrThrow({
       where: { id: room.id }, include: { guests: { include: { preference: true, sessions: true } }, activities: true }
     });
-    await expect(joinRoom({ ...joinInput, submissionKey: crypto.randomUUID() })).rejects.toThrow("Invite link is invalid.");
-    await expect(joinRoom(joinInput)).rejects.toThrow("Invite link is invalid.");
+    await expect(joinRoom({ ...joinInput, submissionKey: crypto.randomUUID() })).rejects.toThrow("This invite link no longer works. Ask your host for a new one.");
+    await expect(joinRoom(joinInput)).rejects.toThrow("This invite link no longer works. Ask your host for a new one.");
     await expect(updateGuestPreferences(guestActor(guest), {
       name: "Changed participant", canBring: false, preference
     })).rejects.toThrow(unavailable);

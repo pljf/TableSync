@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  host: vi.fn(), guest: vi.fn(), createRoom: vi.fn(), updateRoomDetails: vi.fn(), generatePlansForRoom: vi.fn(),
+  host: vi.fn(), guest: vi.fn(), createRoom: vi.fn(), joinRoom: vi.fn(), updateRoomDetails: vi.fn(), generatePlansForRoom: vi.fn(),
   updateGuestPreferences: vi.fn(), finalizePlan: vi.fn(), audit: vi.fn(), revalidatePath: vi.fn(), setGuestSessionCookie: vi.fn(), deleteRoom: vi.fn(), undoFinalization: vi.fn()
 }));
 
@@ -16,13 +16,13 @@ vi.mock("@/lib/security-audit", () => ({ recordSecurityAudit: mocks.audit }));
 vi.mock("@/lib/store", () => ({
   createRoomWithHostPreferences: mocks.createRoom, updateRoomDetails: mocks.updateRoomDetails, generatePlansForRoom: mocks.generatePlansForRoom,
   deleteRoom: mocks.deleteRoom,
-  castVote: vi.fn(), claimShoppingItem: vi.fn(), finalizePlan: mocks.finalizePlan, joinRoom: vi.fn(), reopenPreferences: vi.fn(),
+  castVote: vi.fn(), claimShoppingItem: vi.fn(), finalizePlan: mocks.finalizePlan, joinRoom: mocks.joinRoom, reopenPreferences: vi.fn(),
   toggleShoppingItem: vi.fn(), undoFinalization: mocks.undoFinalization, updateGuestPreferences: mocks.updateGuestPreferences
 }));
 
 import { redirect } from "next/navigation";
 import {
-  createRoomAction, deleteRoomAction, generatePlansAction, undoFinalizationAction, updateRoomDetailsAction
+  createRoomAction, deleteRoomAction, generatePlansAction, joinRoomAction, undoFinalizationAction, updateRoomDetailsAction
 } from "@/app/actions";
 
 function roomForm() {
@@ -90,6 +90,14 @@ describe("room action recovery", () => {
   it("does not issue a participant cookie when room creation fails", async () => {
     mocks.createRoom.mockRejectedValueOnce(new Error("Database unavailable"));
     expect(await createRoomAction({ status: "idle" }, roomForm())).toMatchObject({ status: "error" });
+    expect(mocks.setGuestSessionCookie).not.toHaveBeenCalled();
+  });
+
+  it("tells a late guest that the invite link stopped working", async () => {
+    const message = "This invite link no longer works. Ask your host for a new one.";
+    mocks.joinRoom.mockRejectedValueOnce(new Error(message));
+    const result = await joinRoomAction(crypto.randomUUID(), crypto.randomUUID(), { status: "idle" }, roomForm());
+    expect(result).toMatchObject({ status: "error", message });
     expect(mocks.setGuestSessionCookie).not.toHaveBeenCalled();
   });
 
