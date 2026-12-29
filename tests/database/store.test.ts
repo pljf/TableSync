@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { GuestActor, HostActor } from "@/lib/authorization";
-import type { GeneratedPlan } from "@/lib/domain";
+import type { GeneratedPlan, MenuPlan } from "@/lib/domain";
 import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
 import { prisma } from "@/lib/prisma";
 import { demoHost, dishCatalog } from "@/lib/seed-data";
@@ -9,6 +9,7 @@ import {
   claimShoppingItem,
   createRoom,
   finalizePlan,
+  findNewMenusForRoom,
   generatePlansForRoom,
   getGuestPreferenceContext,
   getPublicRoom,
@@ -313,6 +314,112 @@ describe("Prisma-backed store", () => {
     expect(collecting?.plans).toHaveLength(0);
     expect(collecting?.shopping).toHaveLength(0);
   }, 30_000);
+
+  it("finds three new menus after the votes, keeps the old ones with their votes, and learns from a veto", async () => {
+    const room = await createRoom(host, { title: "Second round", eventType: "DINNER", expectedGuests: 3 });
+    createdRoomIds.push(room.id);
+    const guest = await joinRoom({
+      token: room.inviteToken!, submissionKey: crypto.randomUUID(), name: "Voter", canBring: false,
+      preference: { dietType: "OMNIVORE", allergies: ["peanut"], dislikes: [], likes: [], spiceLevel: "MILD" }
+    });
+    const generation = await generatePlansForRoom(room.id, host);
+    if (generation.kind !== "success") throw new Error("Expected menus.");
+    const firstRound = generation.plans;
+    expect(firstRound).toHaveLength(3);
+
+    // The guest vetoes the first menu and accepts the other two, so only the first menu's own dishes are in question.
+    await castVote(firstRound[0].id, guestActor(guest), "VETO", "Not for me");
+    await castVote(firstRound[1].id, guestActor(guest), "NEUTRAL");
+    await castVote(firstRound[2].id, guestActor(guest), "LIKE");
+    const dishIds = (plan: MenuPlan) => plan.dishes.map(({ dish }) => dish.id);
+    const accepted = new Set([...dishIds(firstRound[1]), ...dishIds(firstRound[2])]);
+    const inQuestion = dishIds(firstRound[0]).filter((id) => !accepted.has(id));
+    expect(inQuestion.length).toBeGreaterThan(0);
+
+    await expect(findNewMenusForRoom(room.id, attackerHost, firstRound[0].id)).rejects.toThrow();
+    const secondRound = await findNewMenusForRoom(room.id, host, firstRound[0].id);
+    expect(secondRound).toHaveLength(3);
+    expect(secondRound.every((plan) => plan.status === "PROPOSED" && plan.votes.length === 0)).toBe(true);
+    // The main dish in question is not brought back.
+    const mainInQuestion = firstRound[0].dishes.map(({ dish }) => dish).filter((dish) => dish.category === "MAIN" && inQuestion.includes(dish.id));
+    expect(mainInQuestion.length).toBeGreaterThan(0);
+    expect(secondRound.flatMap(dishIds)).not.toContain(mainInQuestion[0].id);
+
+    const bundle = await getRoomBundle(room.id, { host });
+    expect(bundle?.room.status).toBe("VOTING");
+    expect(bundle?.plans).toHaveLength(6);
+    const old = bundle!.plans.filter((plan) => firstRound.some((item) => item.id === plan.id));
+    expect(old.map((plan) => plan.status)).toEqual(["REJECTED", "REJECTED", "REJECTED"]);
+    expect(old.find((plan) => plan.id === firstRound[0].id)?.votes).toMatchObject([{ value: "VETO", reason: "Not for me" }]);
+    expect(old.flatMap((plan) => plan.votes)).toHaveLength(3);
+    const contents = bundle!.plans.map((plan) => dishIds(plan).sort().join("|"));
+    expect(new Set(contents).size).toBe(6);
+    expect(bundle?.activities.map((activity) => activity.message)).toContain("Found 3 new menu plans after the votes.");
+
+    // The new menus take votes and can be finalized; the old ones stay as they are.
+    await castVote(secondRound[0].id, guestActor(guest), "LIKE");
+    await finalizePlan(secondRound[0].id, host);
+    await expect(findNewMenusForRoom(room.id, host, secondRound[0].id)).rejects.toThrow("Cannot find new menus while the room is finalized.");
+  });
+
+  it("brings one new round when the button is pressed twice", async () => {
+    const room = await createRoom(host, { title: "Pressed twice", eventType: "POTLUCK", expectedGuests: 3 });
+    createdRoomIds.push(room.id);
+    await joinRoom({
+      token: room.inviteToken!, submissionKey: crypto.randomUUID(), name: "Voter", canBring: false,
+      preference: { dietType: "OMNIVORE", allergies: [], dislikes: [], likes: [], spiceLevel: "MILD" }
+    });
+    const generation = await generatePlansForRoom(room.id, host);
+    if (generation.kind !== "success") throw new Error("Expected menus.");
+    const seen = generation.plans[1].id;
+    const presses = await Promise.allSettled([findNewMenusForRoom(room.id, host, seen), findNewMenusForRoom(room.id, host, seen)]);
+    expect(presses.map((press) => press.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const refused = presses.find((press) => press.status === "rejected") as PromiseRejectedResult;
+    expect(refused.reason.message).toBe("This room already has newer menus. Refresh the page to see them.");
+    expect(await prisma.menuPlan.count({ where: { roomId: room.id } })).toBe(6);
+    expect(await prisma.menuPlan.count({ where: { roomId: room.id, status: "PROPOSED" } })).toBe(3);
+  });
+
+  it("changes nothing when the group has seen every menu that fits, or has seen enough of them", async () => {
+    const room = await createRoom(host, { title: "Seen it all", eventType: "BRUNCH", expectedGuests: 2 });
+    createdRoomIds.push(room.id);
+    await joinRoom({
+      token: room.inviteToken!, submissionKey: crypto.randomUUID(), name: "Voter", canBring: false,
+      preference: { dietType: "OMNIVORE", allergies: [], dislikes: [], likes: [], spiceLevel: "MILD" }
+    });
+    const generation = await generatePlansForRoom(room.id, host);
+    if (generation.kind !== "success") throw new Error("Expected menus.");
+    let current = generation.plans;
+    for (let round = 2; round <= 5; round += 1) {
+      current = await findNewMenusForRoom(room.id, host, current[0].id);
+      expect(current).toHaveLength(3);
+    }
+    await expect(findNewMenusForRoom(room.id, host, current[0].id)).rejects.toThrow("This group has seen 15 menus already.");
+    expect(await prisma.menuPlan.count({ where: { roomId: room.id, status: "PROPOSED" } })).toBe(3);
+    expect(await prisma.menuPlan.count({ where: { roomId: room.id } })).toBe(15);
+
+    // With a budget as low as the cheapest of these menus, only a few fit and the group soon knows them all.
+    const cheapest = Math.min(...(await prisma.menuPlan.findMany({ where: { roomId: room.id } })).map((plan) => plan.estimatedCostCents));
+    const tight = await createRoom(host, { title: "Few menus", eventType: "BRUNCH", expectedGuests: 2, totalBudgetCents: cheapest });
+    createdRoomIds.push(tight.id);
+    await joinRoom({
+      token: tight.inviteToken!, submissionKey: crypto.randomUUID(), name: "Voter", canBring: false,
+      preference: { dietType: "OMNIVORE", allergies: [], dislikes: [], likes: [], spiceLevel: "MILD" }
+    });
+    const few = await generatePlansForRoom(tight.id, host);
+    if (few.kind !== "success") throw new Error("Expected a menu.");
+    let last = few.plans;
+    let refusal = "";
+    while (refusal === "") {
+      const next = await findNewMenusForRoom(tight.id, host, last[0].id).catch((error: Error) => error.message);
+      if (typeof next === "string") refusal = next;
+      else last = next;
+    }
+    expect(refusal).toMatch(/^This group has seen every menu that fits\./);
+    const open = await prisma.menuPlan.findMany({ where: { roomId: tight.id, status: "PROPOSED" }, select: { id: true } });
+    expect(new Set(open.map((plan) => plan.id))).toEqual(new Set(last.map((plan) => plan.id)));
+    expect((await prisma.dinnerRoom.findUniqueOrThrow({ where: { id: tight.id } })).status).toBe("VOTING");
+  });
 
   it("leaves menus of an earlier round alone, but still lets the host choose one", async () => {
     const room = await createRoom(host, { title: "Earlier menus", eventType: "DINNER", expectedGuests: 3 });

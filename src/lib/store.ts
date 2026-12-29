@@ -3,6 +3,7 @@ import type {
   DinnerRoom,
   Dish,
   EventType,
+  GeneratedPlan,
   Guest,
   GeneratedShoppingItem,
   Ingredient,
@@ -35,6 +36,7 @@ import {
   hashGuestSessionToken
 } from "@/lib/guest-session";
 import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
+import { objectionsFromVotes } from "@/lib/menu-engine/vote-objections";
 import { eventFormats } from "@/lib/event-formats";
 import { prisma } from "@/lib/prisma";
 import { generateShoppingList } from "@/lib/shopping-engine/generate-shopping-list";
@@ -723,6 +725,35 @@ export async function updateGuestPreferences(
   });
 }
 
+/** Stores generated menus as the ones the group votes on now. */
+async function saveProposedPlans(tx: Prisma.TransactionClient, roomId: string, plans: GeneratedPlan[]): Promise<void> {
+  const plansWithIds = plans.map((plan) => ({ id: crypto.randomUUID(), plan }));
+  // Rooms list menus by score and then by age, and menus often share a score.
+  // Creating each one a moment after the menu ranked above it keeps the best first.
+  const createdAt = Date.now();
+  await tx.menuPlan.createMany({
+    data: plansWithIds.map(({ id, plan }, position) => ({
+      id,
+      roomId,
+      title: plan.title,
+      summary: plan.summary,
+      score: plan.score,
+      estimatedCostCents: plan.estimatedCostCents,
+      warnings: plan.warnings as unknown as Prisma.InputJsonValue,
+      createdAt: new Date(createdAt + position)
+    }))
+  });
+  await tx.menuPlanDish.createMany({
+    data: plansWithIds.flatMap(({ id, plan }) =>
+      plan.dishes.map((item) => ({
+        planId: id,
+        dishId: item.dish.id,
+        servings: item.servings
+      }))
+    )
+  });
+}
+
 export async function generatePlansForRoom(
   roomId: string,
   actor: HostActor
@@ -777,11 +808,6 @@ export async function generatePlansForRoom(
     }
 
     const generated = generation.plans;
-    const plansWithIds = generated.map((plan) => ({
-      id: crypto.randomUUID(),
-      plan
-    }));
-
     await tx.menuPlan.deleteMany({
       where: {
         roomId,
@@ -790,31 +816,7 @@ export async function generatePlansForRoom(
         }
       }
     });
-
-    // Rooms list menus by score and then by age, and menus often share a score.
-    // Creating each one a moment after the menu ranked above it keeps the best first.
-    const createdAt = Date.now();
-    await tx.menuPlan.createMany({
-      data: plansWithIds.map(({ id, plan }, position) => ({
-        id,
-        roomId,
-        title: plan.title,
-        summary: plan.summary,
-        score: plan.score,
-        estimatedCostCents: plan.estimatedCostCents,
-        warnings: plan.warnings as unknown as Prisma.InputJsonValue,
-        createdAt: new Date(createdAt + position)
-      }))
-    });
-    await tx.menuPlanDish.createMany({
-      data: plansWithIds.flatMap(({ id, plan }) =>
-        plan.dishes.map((item) => ({
-          planId: id,
-          dishId: item.dish.id,
-          servings: item.servings
-        }))
-      )
-    });
+    await saveProposedPlans(tx, roomId, generated);
 
     await tx.dinnerRoom.update({
       where: {
@@ -839,6 +841,73 @@ export async function generatePlansForRoom(
       kind: "success",
       plans: updated.plans.filter((plan) => plan.status === "PROPOSED").map(mapPlan)
     };
+  });
+}
+
+/** With this many menus a room gets no new round (five rounds of three), so that a room and its page stay small. */
+const ENOUGH_MENUS = 15;
+
+/**
+ * Finds up to three menus the group has not seen, while voting is open. The
+ * votes so far count: a dish that a guest may object to is treated as one they
+ * dislike. The menus of this round stay in the room, with their votes, but they
+ * are no longer voted on.
+ *
+ * `seenPlanId` is a menu the host was looking at. It makes sure that pressing
+ * the button twice, or in two tabs, brings one new round and not two.
+ */
+export async function findNewMenusForRoom(roomId: string, actor: HostActor, seenPlanId: string): Promise<MenuPlan[]> {
+  const dishes = await getDishCatalog();
+  return prisma.$transaction(async (tx) => {
+    await lockRoom(tx, roomId);
+    const currentRoom = await tx.dinnerRoom.findUnique({
+      where: { id: roomId },
+      include: roomBundleInclude
+    });
+    if (!currentRoom) {
+      throw new Error("Room not found.");
+    }
+    assertHostOwnsResource(actor, currentRoom.hostId);
+    assertWorkflowActionAllowed(currentRoom.status, "FIND_NEW_MENUS");
+    const bundle = mapRoomBundle(currentRoom);
+    if (!bundle.plans.some((plan) => plan.id === seenPlanId && plan.status === "PROPOSED")) {
+      throw new Error("This room already has newer menus. Refresh the page to see them.");
+    }
+    if (bundle.plans.length >= ENOUGH_MENUS) {
+      throw new Error(
+        `This group has seen ${bundle.plans.length} menus already. Choose one of them, or reopen preferences to start again.`
+      );
+    }
+
+    const generation = generateMenuPlans({
+      room: bundle.room,
+      guests: bundle.guests,
+      dishes,
+      earlier: { menus: bundle.plans, objections: objectionsFromVotes(bundle.plans) }
+    });
+    // The current menus fit the group, so without a new one the group has seen everything that fits.
+    if (generation.kind === "no-solution" || generation.plans.length === 0) {
+      throw new Error(
+        "This group has seen every menu that fits. Choose one of them, or reopen preferences to change what the menus are based on."
+      );
+    }
+
+    await tx.menuPlan.updateMany({
+      where: { roomId, status: "PROPOSED" },
+      data: { status: "REJECTED" }
+    });
+    await saveProposedPlans(tx, roomId, generation.plans);
+    const found = generation.plans.length;
+    await tx.activityEvent.create({
+      data: {
+        roomId,
+        actorName: "TableSync",
+        type: "PLANS_GENERATED",
+        message: `Found ${found} new menu ${found === 1 ? "plan" : "plans"} after the votes.`
+      }
+    });
+    const updated = await tx.dinnerRoom.findUniqueOrThrow({ where: { id: roomId }, include: roomBundleInclude });
+    return updated.plans.filter((plan) => plan.status === "PROPOSED").map(mapPlan);
   });
 }
 
