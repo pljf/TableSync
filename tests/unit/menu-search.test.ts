@@ -303,6 +303,30 @@ describe("menu search", () => {
     expect(titles(fast.offers)).toEqual(["main0 side0 side1 drink0", "main1 side0 side1 drink0", "main2 side0 side1 drink0"]);
   });
 
+  it("does not even try a dish when another one costs no more and is at least as good for everyone", () => {
+    // Every main but the first is dearer and no better. Without leaving them out, the search would build a menu with each of them.
+    const mains = Array.from({ length: 30 }, (_, n) => dishOf(`main${n}`, "MAIN", 2000 + n));
+    const drinks = Array.from({ length: 30 }, (_, n) => dishOf(`drink${n}`, "DRINK", 300 + n));
+    const problem = problemOf([slotOf(mains, 1, 1), slotOf([s1, s2], 2, 2), slotOf(drinks, 1, 1)]);
+    const fast = run(problem);
+    expect(titles(fast.offers)).toEqual(["main0 s1 s2 drink0", "main1 s1 s2 drink0", "main2 s1 s2 drink0"]);
+    // One menu for each of the three that are offered.
+    expect(fast.stats.combinationsChecked).toBe(3);
+  });
+
+  it("still tries a dearer or less liked dish when a single guest needs it", () => {
+    // Bo cannot eat the cheap main that Ann likes, and Cy likes only the dear dessert.
+    const guests = guestsNamed("ann", "bo", "cy");
+    const cheapCake = dishOf("cheap-cake", "DESSERT", 200);
+    const dearCake = dishOf("dear-cake", "DESSERT", 5000);
+    const problem = problemOf([slotOf([m1, m2], 1, 2), slotOf([s1, s2], 2, 2), slotOf([cheapCake, dearCake], 0, 1)], {
+      guests,
+      points: { m1: [6, 0, 6], m2: [2, 4, 4], "cheap-cake": [6, 6, 2], "dear-cake": [6, 6, 6] }
+    });
+    expect(titles(run(problem).offers)).toEqual(titles(everything(problem).offers));
+    expect(run(problem).offers[0].title).toBe("m1 m2 s1 s2 dear-cake");
+  });
+
   it("offers at most three menus however many there are", () => {
     const mains = Array.from({ length: 8 }, (_, n) => dishOf(`main${n}`, "MAIN", 2000 + n));
     const sides = Array.from({ length: 6 }, (_, n) => dishOf(`side${n}`, "SIDE", 500 + n));
@@ -450,7 +474,7 @@ describe("menu search", () => {
     // The random problems must really exercise all three outcomes.
     expect(withPlans).toBeGreaterThan(100);
     expect(overBudget).toBeGreaterThan(10);
-    // The app looks for its menus one after the other, and still builds fewer than trying everything once.
-    expect(checkedFast).toBeLessThan(checkedSlow);
+    // The app looks for its menus one after the other, and still builds far fewer than trying everything once.
+    expect(checkedFast * 5).toBeLessThan(checkedSlow);
   });
 });

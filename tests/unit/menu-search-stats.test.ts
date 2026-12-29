@@ -102,15 +102,13 @@ describe("menu search work counter", () => {
     expect(generateMenuPlansWithStats(input).result).toEqual(generateMenuPlans(input));
   });
 
-  it.each(eventTypes)("checks fewer %s menus than trying everything does, all three searches together", (eventType) => {
-    let checked = 0;
-    let everything = 0;
+  it.each(eventTypes)("never checks more %s menus than trying everything does, all three searches together", (eventType) => {
     for (const item of generateCases(eventType, 25, 3)) {
       const input = { room: item.room, guests: item.guests, dishes: dishCatalog };
-      checked += generateMenuPlansWithStats(input).stats.combinationsChecked;
-      everything += generateMenuPlansByTryingEverythingWithStats(input).stats.combinationsChecked;
+      expect(generateMenuPlansWithStats(input).stats.combinationsChecked, item.id).toBeLessThanOrEqual(
+        generateMenuPlansByTryingEverythingWithStats(input).stats.combinationsChecked
+      );
     }
-    expect(checked).toBeLessThan(everything);
   });
 
   it("stops building menus that can no longer fit the budget", () => {

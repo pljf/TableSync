@@ -134,6 +134,55 @@ type Choice = {
 };
 
 /**
+ * True when `a` can take the place of `b` in any menu without making it worse:
+ * every guest likes it at least as much, it covers at least the same guests, it
+ * suits the table at least as well, and it costs no more.
+ */
+function canReplace(a: Choice, b: Choice): boolean {
+  if (a.costCents > b.costCents || a.appeal < b.appeal || a.bestTotal < b.bestTotal) {
+    return false;
+  }
+  for (let guest = 0; guest < a.best.length; guest += 1) {
+    if (a.best[guest] < b.best[guest]) {
+      return false;
+    }
+  }
+  for (let group = 0; group < a.covered.length; group += 1) {
+    for (let index = 0; index < a.covered[group].length; index += 1) {
+      if ((b.covered[group][index] & ~a.covered[group][index]) !== 0) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Leaves out every choice that another choice for the same slot can replace. A
+ * menu with it can be turned into one that is at least as good, so the best menu
+ * is found without it.
+ *
+ * Two choices can be worth exactly the same. Then the first one stays, because
+ * the menu met first wins a complete tie. For the same reason a later choice
+ * only pushes out an earlier one when it is cheaper or suits the table better,
+ * which always shows in the rank of the whole menu.
+ */
+function withoutReplaceable(choices: Choice[]): Choice[] {
+  let kept: Choice[] = [];
+  for (const choice of choices) {
+    if (kept.some((earlier) => canReplace(earlier, choice))) {
+      continue;
+    }
+    kept = kept.filter(
+      (earlier) =>
+        (choice.costCents === earlier.costCents && choice.appeal === earlier.appeal) || !canReplace(choice, earlier)
+    );
+    kept.push(choice);
+  }
+  return kept;
+}
+
+/**
  * Finds the menus to offer: the best one, then the best one that is a different
  * meal, then the best one that differs from both (see differenceSteps). Each of
  * them is found by branch and bound.
@@ -142,8 +191,10 @@ type Choice = {
  * points of the least satisfied guest, the points of all guests together, how
  * well the whole table suits the group, and the cost (see MenuRank).
  *
- * Menus are built slot by slot. Before going deeper, a partly built menu is
- * dropped when no way of finishing it could be the menu looked for:
+ * Before a search starts, every choice that another choice for the same slot can
+ * replace is left out. Then menus are built slot by slot. Before going deeper, a
+ * partly built menu is dropped when no way of finishing it could be the menu
+ * looked for:
  *   - budget: even the cheapest remaining dishes would go over the budget;
  *   - coverage: the remaining slots cannot give some guest a safe dish they still need;
  *   - rank: even if every guest got their favourite dish in every remaining
@@ -393,11 +444,12 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   type CutBranch = (slotIndex: number, totalPoints: number, tableAppeal: number, costCents: number) => boolean;
 
   /**
-   * Fills the slots from `slotIndex` on, in order, skipping every branch
-   * `cutBranch` rejects. When it asks about slot i, `chosen` holds what the
-   * slots before i received.
+   * Fills the slots from `slotIndex` on, in order, with the choices to try, and
+   * skips every branch `cutBranch` rejects. When it asks about slot i, `chosen`
+   * holds what the slots before i received.
    */
   const explore = (
+    choicesToTry: Choice[][],
     slotIndex: number,
     totalPoints: number,
     tableAppeal: number,
@@ -414,7 +466,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     const shared = sharedOfSlot[slotIndex];
     const points = pointsAt[slotIndex];
     const nextPoints = pointsAt[next];
-    for (const choice of choicesBySlot[slotIndex]) {
+    for (const choice of choicesToTry[slotIndex]) {
       if (problem.skipDishesAlreadyChosen && choice.dishes.some((dish) => chosenIds.has(dish.id))) {
         continue;
       }
@@ -449,7 +501,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
       if (problem.skipDishesAlreadyChosen) {
         choice.dishes.forEach((dish) => chosenIds.add(dish.id));
       }
-      explore(next, nextTotal, nextAppeal, nextCost, visitMenu, cutBranch);
+      explore(choicesToTry, next, nextTotal, nextAppeal, nextCost, visitMenu, cutBranch);
       if (problem.skipDishesAlreadyChosen) {
         choice.dishes.forEach((dish) => chosenIds.delete(dish.id));
       }
@@ -457,6 +509,16 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   };
 
   type Found = { rank: MenuRank; choices: Choice[] };
+
+  // A slot that shares a dish with another slot keeps all its choices, because a replacement could
+  // serve that dish twice.
+  const poolIds = slots.map((slot) => new Set(slot.pool.map((dish) => dish.id)));
+  const sharesDishes = slots.map((slot, index) =>
+    poolIds.some((ids, other) => other !== index && slot.pool.some((dish) => ids.has(dish.id)))
+  );
+  const usefulOf = (choices: Choice[], slotIndex: number): Choice[] =>
+    sharesDishes[slotIndex] ? choices : withoutReplaceable(choices);
+  const usefulChoices = choicesBySlot.map(usefulOf);
 
   /**
    * The best menu that covers everyone and fits the budget. With a step, only
@@ -466,17 +528,30 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     const offeredDishIds = offered.map(
       ({ dishes }) => new Set(dishes.filter(({ dish }) => step?.looksAt(dish)).map(({ dish }) => dish.id))
     );
-    // The difference is known as soon as every slot that can hold a dish this step looks at is filled.
-    const slotsToCompare = step ? Math.max(1, slots.map((slot) => slot.pool.some(step.looksAt)).lastIndexOf(true) + 1) : 0;
-    const isTooSimilar = (filledSlots: number): boolean => {
-      if (!step || filledSlots !== slotsToCompare) {
-        return false;
+    const isTooSimilar = (choices: Choice[]): boolean =>
+      step !== undefined &&
+      !step.isDifferentEnough(
+        choices.flatMap((choice) => choice.dishes.filter(step.looksAt).map((dish) => dish.id)),
+        offeredDishIds
+      );
+
+    // The slots that can hold a dish this step looks at. When it is a single slot, the choices that are
+    // too similar are left out before the search. When it is more than one, the difference is known as
+    // soon as the last of them is filled, and all their choices are tried.
+    const comparedSlots = slots.flatMap((slot, index) => (step && slot.pool.some(step.looksAt) ? [index] : []));
+    const filledWhenKnown = comparedSlots.length === 1 ? undefined : (comparedSlots.at(-1) ?? 0) + 1;
+    const choicesToTry = choicesBySlot.map((choices, index) => {
+      if (!comparedSlots.includes(index)) {
+        return usefulChoices[index];
       }
-      const dishIds = chosen
-        .slice(0, filledSlots)
-        .flatMap((choice) => choice.dishes.filter(step.looksAt).map((dish) => dish.id));
-      return !step.isDifferentEnough(dishIds, offeredDishIds);
-    };
+      if (comparedSlots.length > 1) {
+        return choices;
+      }
+      const different = choices.filter((choice) => !isTooSimilar([choice]));
+      stats.branchesCut.similar += choices.length - different.length;
+      return usefulOf(different, index);
+    });
+
     const fewestPoints =
       step?.keepsToWindow && offered.length > 0
         ? offered[0].rank.lowestPoints - DIVERSITY_WINDOW_POINTS
@@ -485,6 +560,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     let best: Found | undefined;
     const canBeTheBest = () => ceiling.lowestPoints >= fewestPoints && (!best || isBetterRank(ceiling, best.rank));
     explore(
+      choicesToTry,
       0,
       0,
       0,
@@ -511,7 +587,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
             return true;
           }
         }
-        if (isTooSimilar(slotIndex)) {
+        if (slotIndex === filledWhenKnown && isTooSimilar(chosen.slice(0, slotIndex))) {
           stats.branchesCut.similar += 1;
           return true;
         }
@@ -547,6 +623,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   let cheapestOver: Found | undefined;
   if (offers.length === 0 && Number.isFinite(budgetCents)) {
     explore(
+      usefulChoices,
       0,
       0,
       0,
