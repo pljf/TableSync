@@ -1,6 +1,6 @@
 import { HandHeart } from "lucide-react";
 import type { Guest, MenuPlan } from "@/lib/domain";
-import { formatMoney } from "@/lib/format";
+import { formatAmount, formatMoney } from "@/lib/format";
 import { compareMenuDishes, contributionCostCents, contributionSummary, formatServings } from "@/lib/menu-presentation";
 import { Badge } from "@/components/ui/badge";
 import { PotluckContributionControls } from "@/components/menu/potluck-contribution-controls";
@@ -48,7 +48,7 @@ export function PotluckContributions({ plan, guests, guestId, isHost, hasShoppin
                   <summary>Ingredients for {formatServings(servings)}</summary>
                   {dish.description ? <p className="muted">{dish.description}</p> : null}
                   <ul className="dish-list">
-                    {dish.ingredients.map(({ ingredient, quantity, unit }) => <li key={`${ingredient.id}-${unit}`}><span>{ingredient.name}</span><small>{Number((quantity * servings / dish.baseServings).toFixed(2))} {unit}</small></li>)}
+                    {dish.ingredients.map(({ ingredient, quantity, unit }) => <li key={`${ingredient.id}-${unit}`}><span>{ingredient.name}</span><small>{formatAmount(Number((quantity * servings / dish.baseServings).toFixed(2)), unit)}</small></li>)}
                   </ul>
                   <p className="muted">Use these planned ingredients and portions, and follow the menu’s spice adjustments, to preserve the group’s food preference coverage.</p>
                 </details>

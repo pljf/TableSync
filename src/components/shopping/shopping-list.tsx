@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, Circle } from "lucide-react";
 import type { ShoppingItem } from "@/lib/domain";
 import { summarizeShoppingBudgets, type ShoppingBudgetGuest } from "@/lib/shopping-engine/budget-summary";
-import { formatMoney, humanize } from "@/lib/format";
+import { formatAmount, formatMoney, humanize } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { ShoppingItemControls } from "@/components/shopping/shopping-item-controls";
 
@@ -132,7 +132,7 @@ export function ShoppingList({
                       <div>
                         <strong>{item.ingredient.name}</strong>
                         <span>
-                          {item.quantity} {item.unit} · {item.estimatedCostCents === undefined ? "No price estimate" : formatMoney(item.estimatedCostCents)}
+                          {formatAmount(item.quantity, item.unit)} · {item.estimatedCostCents === undefined ? "No price estimate" : formatMoney(item.estimatedCostCents)}
                         </span>
                       </div>
                     </div>
