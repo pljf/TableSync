@@ -5,6 +5,7 @@ import {
   menuFamilyKey,
   isBetterRank,
   scoreOfRank,
+  selectMenusToOffer,
   type MenuRank,
   type RankedCandidate
 } from "@/lib/menu-engine/plan-ranking";
@@ -47,13 +48,8 @@ export type MenuSearchProblem = {
 };
 
 export type MenuSearchResult = {
-  /**
-   * Menus that cover every guest and fit the budget, in the order the search
-   * meets them. Only menus that the three-plan selection could still pick are
-   * kept, so selecting from this list gives exactly the plans that selecting
-   * from every possible menu would give.
-   */
-  candidates: RankedCandidate[];
+  /** The menus to offer the group, at most three. Each covers every guest and fits the budget. */
+  offers: RankedCandidate[];
   /** The cheapest covering menu when none fits the budget (ties: the better rank, then met first). */
   closestOverBudget?: RankedCandidate;
 };
@@ -573,13 +569,14 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
       return false;
     }
   );
-  const candidates = shortlist.inArrivalOrder();
+  // Choosing from the shortlist gives the same menus as choosing from every possible menu.
+  const offers = selectMenusToOffer(shortlist.inArrivalOrder());
 
   // Search 2, only when nothing fits the budget: the cheapest covering menu, for the no-solution report.
   // Here a branch is dropped when it cannot end up over the budget (search 1 has already been through
   // those menus) or cannot be cheaper than the cheapest menu found so far.
   let cheapestOver: { rank: MenuRank; choices: Choice[] } | undefined;
-  if (candidates.length === 0 && Number.isFinite(budgetCents)) {
+  if (offers.length === 0 && Number.isFinite(budgetCents)) {
     explore(
       0,
       0,
@@ -614,7 +611,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   }
 
   return {
-    candidates,
+    offers,
     ...(cheapestOver ? { closestOverBudget: buildChosen(cheapestOver.choices, cheapestOver.rank) } : {})
   };
 }

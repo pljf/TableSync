@@ -9,7 +9,13 @@
 import type { Dish } from "@/lib/domain";
 import { satisfactionScale } from "@/lib/menu-engine/guest-satisfaction";
 import { combinations, inSearchOrder, scaledCost, type MenuSearch } from "@/lib/menu-engine/menu-search";
-import { isBetterRank, scoreOfRank, type MenuRank, type RankedCandidate } from "@/lib/menu-engine/plan-ranking";
+import {
+  isBetterRank,
+  scoreOfRank,
+  selectMenusToOffer,
+  type MenuRank,
+  type RankedCandidate
+} from "@/lib/menu-engine/plan-ranking";
 
 export const searchMenusExhaustively: MenuSearch = (problem, stats) => {
   const { slots, guests, coverageGroups, budgetCents } = problem;
@@ -72,7 +78,8 @@ export const searchMenusExhaustively: MenuSearch = (problem, stats) => {
       rank
     });
 
-  const candidates: RankedCandidate[] = [];
+  /** Every menu that covers everyone and fits the budget. */
+  const allowed: RankedCandidate[] = [];
   let cheapestOver: { selection: Dish[][]; servings: number[][]; rank: MenuRank } | undefined;
 
   const check = (selection: Dish[][]): void => {
@@ -92,7 +99,7 @@ export const searchMenusExhaustively: MenuSearch = (problem, stats) => {
     });
     const rank = rankOf(selection, costCents);
     if (costCents <= budgetCents) {
-      candidates.push(build(selection, servings, rank));
+      allowed.push(build(selection, servings, rank));
       return;
     }
     if (
@@ -122,8 +129,8 @@ export const searchMenusExhaustively: MenuSearch = (problem, stats) => {
   fill(0, []);
 
   return {
-    candidates,
-    ...(candidates.length === 0 && cheapestOver
+    offers: selectMenusToOffer(allowed),
+    ...(allowed.length === 0 && cheapestOver
       ? { closestOverBudget: build(cheapestOver.selection, cheapestOver.servings, cheapestOver.rank) }
       : {})
   };

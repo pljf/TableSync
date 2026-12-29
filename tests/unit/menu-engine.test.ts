@@ -11,7 +11,7 @@ import {
 import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
 import { courseSatisfaction, dishPointsForGuest } from "@/lib/menu-engine/guest-satisfaction";
 import { DIVERSITY_WINDOW_POINTS } from "@/lib/menu-engine/plan-ranking";
-import { demoGuests, demoRoom, dishCatalog } from "@/lib/seed-data";
+import { demoGuests, demoRoom, dishCatalog, eventTypes } from "@/lib/seed-data";
 
 function dish(id: string) {
   const match = dishCatalog.find((item) => item.id === id);
@@ -203,6 +203,15 @@ describe("menu engine constraints", () => {
       for (const planDish of plan.dishes) {
         expect(evaluateDishConstraints(planDish.dish, demoGuests).allowed).toBe(true);
       }
+    }
+  });
+
+  it.each(eventTypes)("returns plain %s plans, without the numbers only the search needs", (eventType) => {
+    const plans = expectSuccessfulPlans(generateMenuPlans({
+      room: { ...demoRoom, eventType, totalBudgetCents: 25000 }, guests: demoGuests, dishes: dishCatalog
+    }));
+    for (const plan of plans) {
+      expect(Object.keys(plan).sort()).toEqual(["dishes", "estimatedCostCents", "score", "summary", "title", "warnings"]);
     }
   });
 

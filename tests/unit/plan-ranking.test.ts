@@ -6,7 +6,7 @@ import {
   isBetterRank,
   menuFamilyKey,
   scoreOfRank,
-  selectPlansToShow,
+  selectMenusToOffer,
   type MenuRank,
   type RankedCandidate
 } from "@/lib/menu-engine/plan-ranking";
@@ -56,7 +56,7 @@ const curry = plate("curry", "MAIN");
 const stew = plate("stew", "MAIN");
 const water = plate("water", "DRINK");
 const juice = plate("juice", "DRINK");
-const shown = (candidates: RankedCandidate[]) => selectPlansToShow(candidates).map((plan) => plan.title);
+const offered = (candidates: RankedCandidate[]) => selectMenusToOffer(candidates).map((menu) => menu.title);
 
 describe("comparing two menus", () => {
   it("looks at the least satisfied guest first, then all guests, then the table, then the price", () => {
@@ -135,10 +135,10 @@ describe("families of ranked menus", () => {
   });
 });
 
-describe("choosing which ranked plans to show", () => {
-  it("shows the best menu of each of the three best families", () => {
+describe("choosing which ranked menus to offer", () => {
+  it("offers the best menu of each of the three best families", () => {
     expect(
-      shown([
+      offered([
         rankedMenu(rankOf(10, 30), tacos, juice),
         rankedMenu(rankOf(10, 40), tacos, water),
         rankedMenu(rankOf(10, 35), pasta, water),
@@ -152,13 +152,13 @@ describe("choosing which ranked plans to show", () => {
     expect(DIVERSITY_WINDOW_POINTS).toBe(2);
     const best = rankedMenu(rankOf(10, 40), tacos, water);
     const sameFamily = rankedMenu(rankOf(10, 30), tacos, juice);
-    expect(shown([best, sameFamily, rankedMenu(rankOf(8, 99), pasta, water)])).toEqual(["tacos water", "pasta water", "tacos juice"]);
-    expect(shown([best, sameFamily, rankedMenu(rankOf(7, 99), pasta, water)])).toEqual(["tacos water", "tacos juice", "pasta water"]);
+    expect(offered([best, sameFamily, rankedMenu(rankOf(8, 99), pasta, water)])).toEqual(["tacos water", "pasta water", "tacos juice"]);
+    expect(offered([best, sameFamily, rankedMenu(rankOf(7, 99), pasta, water)])).toEqual(["tacos water", "tacos juice", "pasta water"]);
   });
 
   it("fills up with the next best menus when fewer than three families qualify", () => {
     expect(
-      shown([
+      offered([
         rankedMenu(rankOf(10, 40), tacos, water),
         rankedMenu(rankOf(10, 39), tacos, juice),
         rankedMenu(rankOf(10, 38), tacos, plate("tea", "DRINK")),
@@ -169,24 +169,22 @@ describe("choosing which ranked plans to show", () => {
 
   it("keeps menus that are equal on every count in the order they were given", () => {
     const same = rankOf(10, 40, 2, 1000);
-    expect(shown([rankedMenu(same, pasta, water), rankedMenu(same, tacos, water), rankedMenu(same, curry, water)])).toEqual([
+    expect(offered([rankedMenu(same, pasta, water), rankedMenu(same, tacos, water), rankedMenu(same, curry, water)])).toEqual([
       "pasta water",
       "tacos water",
       "curry water"
     ]);
   });
 
-  it("shows the same dishes only once, leaves the given list alone, and returns plain plans", () => {
+  it("offers the same dishes only once and leaves the given list alone", () => {
     const given = [
       rankedMenu(rankOf(9, 30), pasta, water),
       rankedMenu(rankOf(10, 40), tacos, water),
       rankedMenu(rankOf(10, 40), tacos, water)
     ];
     const before = given.map((candidate) => candidate.title);
-    const plans = selectPlansToShow(given);
-    expect(plans.map((plan) => plan.title)).toEqual(["tacos water", "pasta water"]);
+    expect(offered(given)).toEqual(["tacos water", "pasta water"]);
     expect(given.map((candidate) => candidate.title)).toEqual(before);
-    expect(Object.keys(plans[0]).sort()).toEqual(["dishes", "estimatedCostCents", "score", "summary", "title", "warnings"]);
-    expect(selectPlansToShow([])).toEqual([]);
+    expect(offered([])).toEqual([]);
   });
 });

@@ -79,7 +79,7 @@ export function scoreOfRank(rank: MenuRank, guestCount: number, courseCount: num
 }
 
 /**
- * Picks up to three plans to show from menus ranked by the least satisfied
+ * Picks up to three menus to offer from menus ranked by the least satisfied
  * guest first. First the best menu of each of the best families, as long as the
  * least satisfied guest loses no more than the diversity window compared with
  * the best menu, so the options are really different meals. Then, if fewer than
@@ -88,7 +88,7 @@ export function scoreOfRank(rank: MenuRank, guestCount: number, courseCount: num
  * Menus that are equal on every count keep the order they were given in, which
  * is the order the search met them.
  */
-export function selectPlansToShow(candidates: RankedCandidate[]): GeneratedPlan[] {
+export function selectMenusToOffer(candidates: RankedCandidate[]): RankedCandidate[] {
   const ranked = [...candidates].sort((a, b) => compareRanks(a.rank, b.rank));
   const selected = new Map<string, RankedCandidate>();
   const selectedFamilies = new Set<string>();
@@ -117,12 +117,5 @@ export function selectPlansToShow(candidates: RankedCandidate[]): GeneratedPlan[
     }
   }
 
-  return [...selected.values()].map((candidate) => ({
-    title: candidate.title,
-    summary: candidate.summary,
-    score: candidate.score,
-    estimatedCostCents: candidate.estimatedCostCents,
-    warnings: candidate.warnings,
-    dishes: candidate.dishes
-  }));
+  return [...selected.values()];
 }
