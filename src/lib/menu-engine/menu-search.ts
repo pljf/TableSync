@@ -138,7 +138,7 @@ type Choice = {
   appeal: number;
   /** For each coverage group, the guests these dishes cover. */
   covered: GuestBits[];
-  /** How many of these dishes are in a menu already offered. Counted again before every next menu. */
+  /** How often these dishes were offered: once for every earlier menu with the dish. Counted again before every next menu. */
   repeated: number;
 };
 
@@ -544,13 +544,16 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     sharesDishes[slotIndex] ? choices : withoutReplaceable(choices);
   let usefulChoices = choicesBySlot.map(usefulOf);
 
-  /** Counts the dishes every choice has in common with the menus already offered, before looking for the next one. */
+  /** Counts how often the dishes of every choice were already offered, before looking for the next menu. */
   const countRepeated = (offered: OfferedMenu[]): void => {
-    const offeredIds = new Set(offered.flatMap((menu) => menu.dishes.map(({ dish }) => dish.id)));
+    const timesOffered = new Map<string, number>();
+    for (const { dish } of offered.flatMap((menu) => menu.dishes)) {
+      timesOffered.set(dish.id, (timesOffered.get(dish.id) ?? 0) + 1);
+    }
     for (let index = depth - 1; index >= 0; index -= 1) {
       let fewest = Number.POSITIVE_INFINITY;
       for (const choice of choicesBySlot[index]) {
-        choice.repeated = choice.dishes.filter((dish) => offeredIds.has(dish.id)).length;
+        choice.repeated = choice.dishes.reduce((sum, dish) => sum + (timesOffered.get(dish.id) ?? 0), 0);
         fewest = Math.min(fewest, choice.repeated);
       }
       repeatedRest[index] = repeatedRest[index + 1] + fewest;

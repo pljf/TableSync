@@ -3,7 +3,7 @@
  *
  * The app looks for the next menu step by step and never sees most menus. This
  * version goes through the whole list, works out for every menu how alike it is
- * to the ones already offered and how many dishes it repeats, and takes the least
+ * to the ones already offered and how often it repeats a dish, and takes the least
  * alike one, or the best-ranked of them when several are equally unlike. It is
  * written on its own and uses nothing from the app's version of the rule, so the
  * two can check each other.
@@ -55,13 +55,13 @@ export function chooseOffers(allowed: RankedCandidate[], seenBefore: Menu[] = []
     const known = [...seenBefore, ...offers];
     const knownKeys = new Set(known.map((other) => idsOf(other, () => true).join("|")));
     const knownLooks = known.map(looksOf);
-    const served = new Set(known.flatMap((other) => other.dishes.map(({ dish }) => dish.id)));
+    const served = known.flatMap((other) => other.dishes.map(({ dish }) => dish.id));
     let next: { menu: RankedCandidate; likeness: number } | undefined;
     for (const candidate of allowed) {
       if (knownKeys.has(candidate.key)) {
         continue;
       }
-      const repeatedDishes = candidate.dishes.filter(({ dish }) => served.has(dish.id)).length;
+      const repeatedDishes = candidate.dishes.flatMap(({ dish }) => served.filter((id) => id === dish.id)).length;
       const menu = { ...candidate, rank: { ...candidate.rank, repeatedDishes } };
       let alike = known.length === 0 ? 0 : likeness(looks.get(menu.key)!, knownLooks);
       if (known.length > 0 && menu.rank.lowestPoints < mostPoints - MOST_POINTS_LOST) {

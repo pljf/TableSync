@@ -266,7 +266,7 @@ describe("which menus are offered", () => {
     const budgetCents = 2000 + 2800 + 600 + 800 + 300;
     const problem = problemWithMains([m1, m2, m3, m4], { budgetCents });
     // m3 m4 would be a completely different meal, but it is over the budget.
-    expect(offersOf(problem)).toEqual(["m1 m2 s1 s2 k1", "m1 m3 s1 s2 k1", "m1 m2 s1 s2 k2"].sort());
+    expect(offersOf(problem)).toEqual(["m1 m2 s1 s2 k1", "m1 m3 s1 s2 k1", "m1 m2 s1 s2 k2"]);
     expect(run(problem).offers.every((menu) => menu.estimatedCostCents <= budgetCents)).toBe(true);
   });
 
@@ -327,6 +327,19 @@ describe("asking for other menus than the ones already seen", () => {
     const problem = oneMain(mains);
     const seen = [{ dishes: [m1, s1, s2, k1].map((dish) => ({ dish, servings: 4 })) }];
     expect(nextRound(problem, seen).offers.find((menu) => menu.title.startsWith("m2"))?.title).toMatch(/s3 .*k2$|s3 k2$/);
+  });
+
+  it("still brings different sides and drinks in one round after every one of them was offered before", () => {
+    const sides = [s1, s2, s3, dishOf("s4", "SIDE", 950)];
+    const problem = problemOf([slotOf(mains, 1, 1), slotOf(sides, 2, 2), slotOf([k1, k2], 1, 1)]);
+    const seen = [
+      [m1, s1, s2, k1],
+      [m2, s3, sides[3], k2]
+    ].map((dishes) => ({ dishes: dishes.map((dish) => ({ dish, servings: 4 })) }));
+    // Every side and every drink was offered once. The first menu takes the cheapest, the second the others.
+    const [first, second] = titles(nextRound(problem, seen).offers);
+    expect(first).toBe("m3 s1 s2 k1");
+    expect(second).toBe("m4 s3 s4 k2");
   });
 
   it("says so when the group has seen every menu that fits, and does not call that over budget", () => {

@@ -71,7 +71,7 @@ A complete tie goes to the menu the search meets first, in an order fixed by the
 4. a menu with the same main dishes but another side or dessert;
 5. any other menu, even if only the drink or a sauce is different.
 
-The first step that has an allowed menu decides, and the best-ranked menu of that step is offered. In steps 1 to 4 the least satisfied guest may lose at most 2 points against the best menu. For the second and third menu one more number is compared before the cost: how many of the dishes were already offered, fewer being better. So when a group likes two drinks equally, the options bring different ones. At a Hotpot the broth and the proteins count as the main dishes.
+The first step that has an allowed menu decides, and the best-ranked menu of that step is offered. In steps 1 to 4 the least satisfied guest may lose at most 2 points against the best menu. For the second and third menu one more number is compared before the cost: how often its dishes were already offered, less being better. So when a group likes two drinks equally, the options bring different ones. At a Hotpot the broth and the proteins count as the main dishes.
 
 When no menu is allowed, the app reports why: the budget, a guest who cannot be covered, or a kind of dish that the format needs and the group cannot have.
 

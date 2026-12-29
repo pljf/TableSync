@@ -17,9 +17,10 @@ export type MenuRank = {
    */
   tableAppeal: number;
   /**
-   * How many of its dishes are in a menu that was offered before this one. It is
-   * 0 for the first menu. Lower is better, so the options bring different drinks
-   * and sides whenever the group likes them equally.
+   * How often its dishes were offered before this menu: a dish counts once for
+   * every earlier menu that has it. It is 0 for the first menu. Lower is better,
+   * so the options bring different drinks and sides whenever the group likes them
+   * equally.
    */
   repeatedDishes: number;
   /** The estimated cost. Lower is better. */
