@@ -12,6 +12,25 @@ export function formatMoney(cents?: number): string {
   }).format(cents / 100);
 }
 
+/** "1 veto", "2 vetoes". */
+export function formatCount(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** Units that change when there is more than one. Short units like lb and tbsp never do. */
+const pluralUnits: Record<string, string> = {
+  bag: "bags", block: "blocks", bottle: "bottles", box: "boxes", bunch: "bunches", can: "cans", carton: "cartons",
+  case: "cases", cup: "cups", head: "heads", jar: "jars", loaf: "loaves", pack: "packs", pint: "pints", tub: "tubs"
+};
+
+/** An amount the way people say it: "5 cans", "1 loaf", "2 lb", and just "3" for food counted one by one. */
+export function formatAmount(quantity: number, unit: string): string {
+  if (unit === "each") {
+    return String(quantity);
+  }
+  return `${quantity} ${quantity > 1 ? (pluralUnits[unit] ?? unit) : unit}`;
+}
+
 export function formatDate(value?: string): string {
   if (!value) {
     return "Date TBD";

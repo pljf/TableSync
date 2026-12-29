@@ -116,6 +116,8 @@ describe("menu voting participation", () => {
     expect(html).toContain("0 of 3 joined guests have voted");
     expect(html).toContain("Waiting for 2 guests");
     expect(html).toContain("<li>Sam</li><li>Jo</li>");
+    expect(html).toContain("ranked by how well they suit the least satisfied guest");
+    expect(html).not.toContain("preparation time");
     expect(html).toContain("Guest votes are shown separately and do not change this order.");
     expect(html).toContain('<details class="menu-shared-dishes"><summary>How menu suggestions work</summary>');
     expect(html).not.toMatch(/<details[^>]*\bopen(?:=|\s|>)/);

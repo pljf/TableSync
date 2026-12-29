@@ -1,7 +1,9 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { GuestActor, HostActor } from "@/lib/authorization";
+import type { GeneratedPlan } from "@/lib/domain";
+import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
 import { prisma } from "@/lib/prisma";
-import { demoHost } from "@/lib/seed-data";
+import { demoHost, dishCatalog } from "@/lib/seed-data";
 import {
   castVote,
   claimShoppingItem,
@@ -150,6 +152,31 @@ describe("Prisma-backed store", () => {
     );
     expect(persistedRoom?.activities.filter((event) => event.type === "GUEST_JOINED")).toHaveLength(1);
     expect(persistedRoom?.activities.filter((event) => event.type === "PREFERENCE_UPDATED")).toHaveLength(1);
+  });
+
+  it("lists the menus in the order the engine ranked them, even when their scores tie", async () => {
+    const room = await createRoom(host, { title: "Ranked menus", eventType: "DINNER", expectedGuests: 4 });
+    createdRoomIds.push(room.id);
+    await joinRoom({
+      token: room.inviteToken!,
+      submissionKey: crypto.randomUUID(),
+      name: "Easygoing Guest",
+      canBring: true,
+      preference: { dietType: "OMNIVORE", allergies: [], dislikes: [], likes: [], spiceLevel: "MEDIUM" }
+    });
+    const planning = await getRoomBundle(room.id, { host });
+    const ranked = generateMenuPlans({ room: planning!.room, guests: planning!.guests, dishes: dishCatalog });
+    if (ranked.kind !== "success") throw new Error("Expected menus for a guest without restrictions.");
+    expect(new Set(ranked.plans.map((plan) => plan.score)).size).toBe(1);
+    const dishIds = (plan: Pick<GeneratedPlan, "dishes">) => plan.dishes.map(({ dish }) => dish.id).sort();
+
+    // A random order can be right once, but not every time.
+    for (let round = 0; round < 5; round += 1) {
+      await generatePlansForRoom(room.id, host);
+      const voting = await getRoomBundle(room.id, { host });
+      expect(voting?.plans.map(dishIds)).toEqual(ranked.plans.map(dishIds));
+      await reopenPreferences(room.id, host);
+    }
   });
 
   it("enforces host and guest identity across planning, voting, finalization, and shopping", async () => {

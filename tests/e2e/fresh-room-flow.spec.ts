@@ -177,13 +177,13 @@ async function voteFinalizeAndShop(
   const second = page.locator(`article.plan-card[data-plan-id="${secondPlanId}"]`);
   await second.getByLabel("Veto reason").fill("I prefer the first complete option.");
   await submitMutation(page, `/rooms/${roomId}/plans`, () => first.getByRole("button", { name: /^like$/i }).click());
-  await expect(first.getByText("1 likes", { exact: true })).toBeVisible({ timeout: 45_000 });
+  await expect(first.getByText("1 like", { exact: true })).toBeVisible({ timeout: 45_000 });
   await expect(first.getByText("Your current vote:", { exact: false })).toContainText("Like");
   await expect(first.getByRole("button", { name: /^like$/i })).toHaveAttribute("aria-pressed", "true");
 
   await expect(second.getByLabel("Veto reason")).toHaveValue("I prefer the first complete option.");
   await submitMutation(page, `/rooms/${roomId}/plans`, () => second.getByRole("button", { name: /^veto$/i }).click());
-  await expect(second.getByText("1 vetoes", { exact: true })).toBeVisible({ timeout: 45_000 });
+  await expect(second.getByText("1 veto", { exact: true })).toBeVisible({ timeout: 45_000 });
   await expect(second.getByRole("region", { name: "Veto explanations" })).toContainText("I prefer the first complete option.");
   await submitMutation(page, `/rooms/${roomId}/plans`, () => second.getByRole("button", { name: /^like$/i }).click());
   await expect(second.getByLabel("Veto reason")).toHaveValue("");

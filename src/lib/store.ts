@@ -582,7 +582,7 @@ export async function joinRoom(input: JoinRoomInput): Promise<Guest & { sessionT
       select: { id: true, status: true, inviteExpiresAt: true }
     });
     if (!room || (room.inviteExpiresAt && room.inviteExpiresAt <= new Date())) {
-      throw new Error("Invite link is invalid.");
+      throw new Error("This invite link no longer works. Ask your host for a new one.");
     }
     const existing = await tx.guest.findUnique({
       where: { submissionKey: input.submissionKey },
@@ -791,15 +791,19 @@ export async function generatePlansForRoom(
       }
     });
 
+    // Rooms list menus by score and then by age, and menus often share a score.
+    // Creating each one a moment after the menu ranked above it keeps the best first.
+    const createdAt = Date.now();
     await tx.menuPlan.createMany({
-      data: plansWithIds.map(({ id, plan }) => ({
+      data: plansWithIds.map(({ id, plan }, position) => ({
         id,
         roomId,
         title: plan.title,
         summary: plan.summary,
         score: plan.score,
         estimatedCostCents: plan.estimatedCostCents,
-        warnings: plan.warnings as unknown as Prisma.InputJsonValue
+        warnings: plan.warnings as unknown as Prisma.InputJsonValue,
+        createdAt: new Date(createdAt + position)
       }))
     });
     await tx.menuPlanDish.createMany({

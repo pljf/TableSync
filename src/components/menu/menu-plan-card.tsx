@@ -2,7 +2,7 @@ import { Ban, CheckCircle2, CircleMinus, Heart, Utensils } from "lucide-react";
 import Image from "next/image";
 import type { EventType, Guest, MenuPlan } from "@/lib/domain";
 import { finalizePlanAction } from "@/app/actions";
-import { formatMoney } from "@/lib/format";
+import { formatCount, formatMoney } from "@/lib/format";
 import { compareMenuDishes, formatServings, menuDishRole } from "@/lib/menu-presentation";
 import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -73,11 +73,11 @@ export function MenuPlanCard({
       <div className="metric-grid compact">
         <span>
           <Utensils size={16} />
-          {plan.dishes.length} dishes
+          {formatCount(plan.dishes.length, "dish", "dishes")}
         </span>
         <span>
           <Heart size={16} />
-          {voteCount(plan, "LIKE")} likes
+          {formatCount(voteCount(plan, "LIKE"), "like", "likes")}
         </span>
         <span>
           <CircleMinus size={16} />
@@ -85,7 +85,7 @@ export function MenuPlanCard({
         </span>
         <span>
           <Ban size={16} />
-          {voteCount(plan, "VETO")} vetoes
+          {formatCount(voteCount(plan, "VETO"), "veto", "vetoes")}
         </span>
       </div>
       <strong className="price-line">{formatMoney(plan.estimatedCostCents)} total estimate</strong>

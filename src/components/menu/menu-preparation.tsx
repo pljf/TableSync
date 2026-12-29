@@ -1,4 +1,5 @@
 import type { EventType, Guest, MenuPlan } from "@/lib/domain";
+import { formatAmount } from "@/lib/format";
 import { compareMenuDishes, formatServings, menuDishRole } from "@/lib/menu-presentation";
 import { preparationIngredients } from "@/lib/menu-preparation";
 import { cookingGuideFor, cookingOrder, cookingSafetyNotes } from "@/lib/cooking-plan/planning";
@@ -74,7 +75,7 @@ export function MenuPreparation({ plan, eventType, guests }: {
                   <h4>Planned ingredients</h4>
                   <ul aria-label={`Ingredients for ${dish.name}`} className="dish-list">
                     {ingredients.map(({ ingredient, quantity, unit }) => (
-                      <li key={`${ingredient.id}-${unit}`}><span>{ingredient.name}</span><small>{quantity} {unit}</small></li>
+                      <li key={`${ingredient.id}-${unit}`}><span>{ingredient.name}</span><small>{formatAmount(quantity, unit)}</small></li>
                     ))}
                   </ul>
                   <p className="muted">Amounts follow the menu’s planned portions. Bottles, jars and boxes describe shopping amounts; use seasonings to taste and follow package cooking quantities.</p>

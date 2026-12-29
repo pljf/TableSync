@@ -25,7 +25,7 @@ export function MenuComparison({ plans, plannedGuestCount, eventType, guests }: 
       </div>
       <details className="menu-shared-dishes">
         <summary>How menu suggestions work</summary>
-        <p>Suggestions use the catalog’s ingredients and tags to check the group’s food restrictions, event format, and total budget. Food preferences, preparation time, and estimated cost guide the order. Guest votes are shown separately and do not change this order.</p>
+        <p>Suggestions use the catalog’s ingredients and tags to check the group’s food restrictions, event format, and total budget. Menus are ranked by how well they suit the least satisfied guest. If that is equal, the whole group’s preferences decide, and then the lower estimated cost. Guest votes are shown separately and do not change this order.</p>
       </details>
       {comparison.commonDishes.length > 0 ? (
         <details className="menu-shared-dishes">
