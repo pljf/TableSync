@@ -314,6 +314,38 @@ describe("Prisma-backed store", () => {
     expect(collecting?.shopping).toHaveLength(0);
   }, 30_000);
 
+  it("leaves menus of an earlier round alone, but still lets the host choose one", async () => {
+    const room = await createRoom(host, { title: "Earlier menus", eventType: "DINNER", expectedGuests: 3 });
+    createdRoomIds.push(room.id);
+    const guest = await joinRoom({
+      token: room.inviteToken!, submissionKey: crypto.randomUUID(), name: "Voter", canBring: false,
+      preference: { dietType: "OMNIVORE", allergies: [], dislikes: [], likes: [], spiceLevel: "MILD" }
+    });
+    const generation = await generatePlansForRoom(room.id, host);
+    if (generation.kind !== "success") throw new Error("Expected menus.");
+    const [first, second, earlier] = generation.plans;
+    await castVote(earlier.id, guestActor(guest), "VETO", "Too heavy");
+    await prisma.menuPlan.update({ where: { id: earlier.id }, data: { status: "REJECTED" } });
+    const statuses = async () => {
+      const plans = await prisma.menuPlan.findMany({ where: { roomId: room.id }, select: { id: true, status: true } });
+      return Object.fromEntries(plans.map((plan) => [plan.id, plan.status]));
+    };
+
+    await expect(castVote(earlier.id, guestActor(guest), "LIKE")).rejects.toThrow("This menu is from an earlier round.");
+    await castVote(first.id, guestActor(guest), "LIKE");
+
+    await finalizePlan(first.id, host);
+    expect(await statuses()).toEqual({ [first.id]: "FINALIZED", [second.id]: "PROPOSED", [earlier.id]: "REJECTED" });
+    await undoFinalization(room.id, host);
+    expect(await statuses()).toEqual({ [first.id]: "PROPOSED", [second.id]: "PROPOSED", [earlier.id]: "REJECTED" });
+
+    await finalizePlan(earlier.id, host);
+    expect(await statuses()).toEqual({ [first.id]: "PROPOSED", [second.id]: "PROPOSED", [earlier.id]: "FINALIZED" });
+    // The veto and its reason are still there.
+    const bundle = await getRoomBundle(room.id, { host });
+    expect(bundle?.plans.find((plan) => plan.id === earlier.id)?.votes).toMatchObject([{ value: "VETO", reason: "Too heavy" }]);
+  });
+
   it("clears optional guest fields and removes a previous veto reason when a vote changes", async () => {
     const room = await createRoom(host, {
       title: "Clearing saved fields",

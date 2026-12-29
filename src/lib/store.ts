@@ -858,6 +858,7 @@ export async function castVote(planId: string, actor: GuestActor, value: VoteVal
         id: true,
         roomId: true,
         title: true,
+        status: true,
         room: {
           select: {
             status: true
@@ -882,6 +883,9 @@ export async function castVote(planId: string, actor: GuestActor, value: VoteVal
     assertGuestOwnsResource(actor, guest.id);
     assertGuestBelongsToRoom(actor, plan.roomId);
     assertWorkflowActionAllowed(plan.room.status, "CAST_VOTE");
+    if (plan.status === "REJECTED") {
+      throw new Error("This menu is from an earlier round. Refresh the page to vote on the new menus.");
+    }
 
     const existingVote = await tx.vote.findUnique({
       where: {
@@ -1009,14 +1013,7 @@ export async function finalizePlan(planId: string, actor: HostActor): Promise<st
       dish.contributionReady = item.contributionReady;
     }
     const shopping = generateShoppingList({ room: bundle.room, guests: bundle.guests, plan: selectedPlan });
-    await tx.menuPlan.updateMany({
-      where: {
-        roomId: bundle.room.id
-      },
-      data: {
-        status: "PROPOSED"
-      }
-    });
+    // The other menus of this round stay proposed, and menus of earlier rounds stay not selected.
     await tx.menuPlan.update({
       where: {
         id: planId
