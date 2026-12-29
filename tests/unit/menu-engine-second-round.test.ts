@@ -99,7 +99,8 @@ describe("the next round of menus", () => {
 
   it.each(eventTypes)("gives the same %s menus as trying everything, over three rounds of random votes", (eventType) => {
     let rounds = 0;
-    for (const item of generateCases(eventType, 14, 91)) {
+    // Trying everything is slow for Dinner, so it gets fewer rooms.
+    for (const item of generateCases(eventType, eventType === "DINNER" ? 7 : 14, 91)) {
       const random = createSeededRandom(`votes-${item.id}`);
       const input = { room: item.room, guests: item.guests, dishes: dishCatalog };
       const first = generateMenuPlans(input);

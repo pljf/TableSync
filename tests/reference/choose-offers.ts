@@ -49,27 +49,33 @@ function likeness(menu: Looks, offered: Looks[]): number {
  */
 export function chooseOffers(allowed: RankedCandidate[], seenBefore: Menu[] = []): RankedCandidate[] {
   const looks = new Map(allowed.map((menu) => [menu.key, looksOf(menu)]));
-  const mostPoints = Math.max(...allowed.map((menu) => menu.rank.lowestPoints));
+  const mostPoints = allowed.reduce((most, menu) => Math.max(most, menu.rank.lowestPoints), 0);
   const offers: RankedCandidate[] = [];
   while (offers.length < 3) {
     const known = [...seenBefore, ...offers];
     const knownKeys = new Set(known.map((other) => idsOf(other, () => true).join("|")));
     const knownLooks = known.map(looksOf);
-    const served = known.flatMap((other) => other.dishes.map(({ dish }) => dish.id));
+    const timesServed = new Map<string, number>();
+    for (const { dish } of known.flatMap((other) => other.dishes)) {
+      timesServed.set(dish.id, (timesServed.get(dish.id) ?? 0) + 1);
+    }
     let next: { menu: RankedCandidate; likeness: number } | undefined;
     for (const candidate of allowed) {
       if (knownKeys.has(candidate.key)) {
         continue;
       }
-      const repeatedDishes = candidate.dishes.flatMap(({ dish }) => served.filter((id) => id === dish.id)).length;
-      const menu = { ...candidate, rank: { ...candidate.rank, repeatedDishes } };
-      let alike = known.length === 0 ? 0 : likeness(looks.get(menu.key)!, knownLooks);
-      if (known.length > 0 && menu.rank.lowestPoints < mostPoints - MOST_POINTS_LOST) {
+      let repeatedDishes = 0;
+      for (const { dish } of candidate.dishes) {
+        repeatedDishes += timesServed.get(dish.id) ?? 0;
+      }
+      const rank = { ...candidate.rank, repeatedDishes };
+      let alike = known.length === 0 ? 0 : likeness(looks.get(candidate.key)!, knownLooks);
+      if (known.length > 0 && rank.lowestPoints < mostPoints - MOST_POINTS_LOST) {
         // Too much worse for one guest: only taken when nothing else is left.
         alike = 4;
       }
-      if (!next || alike < next.likeness || (alike === next.likeness && compareRanks(menu.rank, next.menu.rank) < 0)) {
-        next = { menu, likeness: alike };
+      if (!next || alike < next.likeness || (alike === next.likeness && compareRanks(rank, next.menu.rank) < 0)) {
+        next = { menu: { ...candidate, rank }, likeness: alike };
       }
     }
     if (!next) {
