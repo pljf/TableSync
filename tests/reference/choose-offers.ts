@@ -13,7 +13,9 @@ import { compareRanks, type RankedCandidate } from "@/lib/menu-engine/plan-ranki
 
 const MOST_POINTS_LOST = 2;
 
-const idsOf = (menu: RankedCandidate, counts: (dish: Dish) => boolean): string[] =>
+type Menu = Pick<RankedCandidate, "dishes">;
+
+const idsOf = (menu: Menu, counts: (dish: Dish) => boolean): string[] =>
   menu.dishes
     .map(({ dish }) => dish)
     .filter(counts)
@@ -23,7 +25,7 @@ const idsOf = (menu: RankedCandidate, counts: (dish: Dish) => boolean): string[]
 /** What decides how alike two menus are: the mains, and everything but the drink and the sauces. */
 type Looks = { mains: string[]; meal: string[] };
 
-const looksOf = (menu: RankedCandidate): Looks => ({
+const looksOf = (menu: Menu): Looks => ({
   mains: idsOf(menu, (dish) => dish.category === "MAIN"),
   meal: idsOf(menu, (dish) => !["DRINK", "SAUCE"].includes(dish.category) && dish.hotpotRole !== "SAUCE")
 });
@@ -41,21 +43,28 @@ function likeness(menu: Looks, offered: Looks[]): number {
   return offered.some((other) => other.meal.join() === menu.meal.join()) ? 4 : 3;
 }
 
-/** `allowed` holds every menu that covers everyone and fits the budget, in the order they were met. */
-export function chooseOffers(allowed: RankedCandidate[]): RankedCandidate[] {
+/**
+ * `allowed` holds every menu that covers everyone and fits the budget, in the
+ * order they were met. `seenBefore` holds the menus the group already knows.
+ */
+export function chooseOffers(allowed: RankedCandidate[], seenBefore: Menu[] = []): RankedCandidate[] {
   const looks = new Map(allowed.map((menu) => [menu.key, looksOf(menu)]));
+  const mostPoints = Math.max(...allowed.map((menu) => menu.rank.lowestPoints));
   const offers: RankedCandidate[] = [];
   while (offers.length < 3) {
-    const served = new Set(offers.flatMap((other) => other.dishes.map(({ dish }) => dish.id)));
+    const known = [...seenBefore, ...offers];
+    const knownKeys = new Set(known.map((other) => idsOf(other, () => true).join("|")));
+    const knownLooks = known.map(looksOf);
+    const served = new Set(known.flatMap((other) => other.dishes.map(({ dish }) => dish.id)));
     let next: { menu: RankedCandidate; likeness: number } | undefined;
     for (const candidate of allowed) {
-      if (offers.some((other) => other.key === candidate.key)) {
+      if (knownKeys.has(candidate.key)) {
         continue;
       }
       const repeatedDishes = candidate.dishes.filter(({ dish }) => served.has(dish.id)).length;
       const menu = { ...candidate, rank: { ...candidate.rank, repeatedDishes } };
-      let alike = offers.length === 0 ? 0 : likeness(looks.get(menu.key)!, offers.map((other) => looks.get(other.key)!));
-      if (offers.length > 0 && menu.rank.lowestPoints < offers[0].rank.lowestPoints - MOST_POINTS_LOST) {
+      let alike = known.length === 0 ? 0 : likeness(looks.get(menu.key)!, knownLooks);
+      if (known.length > 0 && menu.rank.lowestPoints < mostPoints - MOST_POINTS_LOST) {
         // Too much worse for one guest: only taken when nothing else is left.
         alike = 4;
       }

@@ -44,8 +44,11 @@ export type PlanSatisfaction = {
   average: number;
 };
 
-/** Whether one guest can eat one dish, and the points from 0 to 6 they give it. */
-export function rateDishForGuest(dish: Dish, guest: Guest): { safe: boolean; points: number } {
+/**
+ * Whether one guest can eat one dish, and the points from 0 to 6 they give it.
+ * `mayObject` says that their votes point at this dish; it then counts as disliked.
+ */
+export function rateDishForGuest(dish: Dish, guest: Guest, mayObject = false): { safe: boolean; points: number } {
   const safety = evaluateDishForGuest(dish, guest);
   if (!safety.safe) {
     // Liking an ingredient does not help if the guest cannot eat the dish.
@@ -53,7 +56,7 @@ export function rateDishForGuest(dish: Dish, guest: Guest): { safe: boolean; poi
   }
 
   const liked = dishMatchesTerms(dish, guest.preference.likes).length > 0;
-  const disliked = dishMatchesTerms(dish, guest.preference.dislikes).length > 0;
+  const disliked = mayObject || dishMatchesTerms(dish, guest.preference.dislikes).length > 0;
   return {
     safe: true,
     points:

@@ -285,6 +285,70 @@ describe("which menus are offered", () => {
   });
 });
 
+describe("asking for other menus than the ones already seen", () => {
+  const mains = [m1, m2, m3, dishOf("m4", "MAIN", 3000), dishOf("m5", "MAIN", 3200), dishOf("m6", "MAIN", 3400), dishOf("m7", "MAIN", 3600)];
+  const oneMain = (pool: Dish[], facts: Facts = {}) =>
+    problemOf([slotOf(pool, 1, 1), slotOf([s1, s2, s3], 2, 2), slotOf([k1, k2], 1, 1)], facts);
+  const nextRound = (problem: MenuSearchProblem, seenBefore: MenuSearchProblem["seenBefore"]) => {
+    const result = run({ ...problem, seenBefore });
+    const { stats: _, ...slow } = everything({ ...problem, seenBefore });
+    expect({ offers: result.offers, allSeen: result.allSeen, closestOverBudget: result.closestOverBudget }).toEqual({
+      allSeen: undefined,
+      closestOverBudget: undefined,
+      ...slow
+    });
+    return result;
+  };
+
+  it("brings menus that are as different as possible from every menu seen so far", () => {
+    const problem = oneMain(mains);
+    const first = run(problem).offers;
+    expect(titles(first).map((title) => title.slice(0, 2))).toEqual(["m1", "m2", "m3"]);
+    const second = nextRound(problem, first).offers;
+    expect(titles(second).map((title) => title.slice(0, 2))).toEqual(["m4", "m5", "m6"]);
+    // One main is left. After it, the mains come back with sides that were not served with them yet.
+    const third = nextRound(problem, [...first, ...second]).offers;
+    expect(titles(third)[0].slice(0, 2)).toBe("m7");
+    const keys = [...first, ...second, ...third].map((menu) => menu.key);
+    expect(new Set(keys).size).toBe(9);
+  });
+
+  it("measures the two points against the best menu of all, also when the group has seen it", () => {
+    // m1 is worth 6 to both guests, m2 is worth 4 and m3 is worth 3.
+    const points = { m1: [6, 6], m2: [4, 4], m3: [3, 3] };
+    const problem = oneMain([m1, m2, m3], { points });
+    const best = run(problem).offers.filter((menu) => menu.title.startsWith("m1")).slice(0, 1);
+    const second = nextRound(problem, best).offers;
+    // m2 is close enough to m1. m3 is not, so m1 with other sides is offered before it.
+    expect(titles(second).map((title) => title.slice(0, 2)).sort()).toEqual(["m1", "m1", "m2"]);
+  });
+
+  it("prefers drinks and sides from none of the earlier rounds when the group likes them equally", () => {
+    const problem = oneMain(mains);
+    const seen = [{ dishes: [m1, s1, s2, k1].map((dish) => ({ dish, servings: 4 })) }];
+    expect(nextRound(problem, seen).offers.find((menu) => menu.title.startsWith("m2"))?.title).toMatch(/s3 .*k2$|s3 k2$/);
+  });
+
+  it("says so when the group has seen every menu that fits, and does not call that over budget", () => {
+    const problem = problemOf([slotOf([m1, m2], 1, 1), slotOf([s1, s2], 2, 2)], { budgetCents: 2000 + 600 + 800 });
+    const first = run(problem);
+    expect(titles(first.offers)).toEqual(["m1 s1 s2"]);
+    expect(first.allSeen).toBeUndefined();
+    const second = nextRound(problem, first.offers);
+    expect(second.offers).toEqual([]);
+    expect(second.allSeen).toBe(true);
+    expect(second.closestOverBudget).toBeUndefined();
+  });
+
+  it("still reports the cheapest menu when nothing fits the budget", () => {
+    const problem = problemOf([slotOf([m1, m2], 1, 1), slotOf([s1, s2], 2, 2)], { budgetCents: 100 });
+    const seen = [{ dishes: [m2, s1, s2].map((dish) => ({ dish, servings: 4 })) }];
+    const result = nextRound(problem, seen);
+    expect(result.allSeen).toBeUndefined();
+    expect(result.closestOverBudget?.title).toBe("m1 s1 s2");
+  });
+});
+
 describe("menu search", () => {
   it("skips menus that cannot rank high enough to be offered", () => {
     const mains = [1, 2, 3, 4, 5, 6].map((n) => dishOf(`main${n}`, "MAIN", 2000));
@@ -445,6 +509,7 @@ describe("menu search", () => {
   it("agrees with the slow, obviously right way on 400 random small problems", () => {
     let withPlans = 0;
     let overBudget = 0;
+    let secondRounds = 0;
     let checkedFast = 0;
     let checkedSlow = 0;
     for (let seed = 0; seed < 400; seed += 1) {
@@ -479,6 +544,16 @@ describe("menu search", () => {
       const label = `seed ${seed}`;
       expect(fast.offers, label).toEqual(slow.offers);
       expect(fast.closestOverBudget, label).toEqual(slow.closestOverBudget);
+      // And once more, for a group that has seen these menus and asks for others.
+      if (slow.offers.length > 0) {
+        const again = { ...problem, seenBefore: slow.offers };
+        const { stats: fastStats, ...fastAgain } = run(again);
+        const { stats: slowStats, ...slowAgain } = everything(again);
+        expect(fastAgain, `${label}, second round`).toEqual(slowAgain);
+        secondRounds += slowAgain.offers.length > 0 ? 1 : 0;
+        checkedFast += fastStats.combinationsChecked;
+        checkedSlow += slowStats.combinationsChecked;
+      }
       withPlans += slow.offers.length > 0 ? 1 : 0;
       overBudget += slow.closestOverBudget ? 1 : 0;
       checkedFast += fast.stats.combinationsChecked;
@@ -487,6 +562,7 @@ describe("menu search", () => {
     // The random problems must really exercise all three outcomes.
     expect(withPlans).toBeGreaterThan(100);
     expect(overBudget).toBeGreaterThan(10);
+    expect(secondRounds).toBeGreaterThan(100);
     // The app looks for its menus one after the other, and still builds far fewer than trying everything once.
     expect(checkedFast * 5).toBeLessThan(checkedSlow);
   });

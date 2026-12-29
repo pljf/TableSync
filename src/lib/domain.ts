@@ -212,10 +212,19 @@ export type RoomBundle = {
   activities: ActivityEvent[];
 };
 
+/** The menus a group has already seen, and what the votes on them say about single dishes. */
+export type EarlierMenus = {
+  menus: Array<{ dishes: MenuPlanDish[] }>;
+  /** For each guest, the ids of the dishes they may object to. */
+  objections: ReadonlyMap<string, ReadonlySet<string>>;
+};
+
 export type GenerateMenuInput = {
   room: DinnerRoom;
   guests: Guest[];
   dishes: Dish[];
+  /** Given when the group asks for other menus than the ones it has seen. */
+  earlier?: EarlierMenus;
 };
 
 export type InviteRoomView = Pick<DinnerRoom, "id" | "title" | "eventType" | "status" | "createdAt" | "dateTime">;

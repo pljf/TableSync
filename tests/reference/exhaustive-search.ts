@@ -125,8 +125,10 @@ export const searchMenusExhaustively: MenuSearch = (problem, stats) => {
   };
   fill(0, []);
 
+  const offers = chooseOffers(allowed, problem.seenBefore);
   return {
-    offers: chooseOffers(allowed),
+    offers,
+    ...(allowed.length > 0 && offers.length === 0 ? { allSeen: true } : {}),
     ...(allowed.length === 0 && cheapestOver
       ? { closestOverBudget: build(cheapestOver.selection, cheapestOver.servings, cheapestOver.rank) }
       : {})

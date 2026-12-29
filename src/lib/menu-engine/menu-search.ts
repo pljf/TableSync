@@ -1,4 +1,4 @@
-import type { Dish, Guest } from "@/lib/domain";
+import type { Dish, Guest, MenuPlanDish } from "@/lib/domain";
 import { satisfactionScale } from "@/lib/menu-engine/guest-satisfaction";
 import { DIVERSITY_WINDOW_POINTS, differenceSteps, type DifferenceStep } from "@/lib/menu-engine/menu-difference";
 import {
@@ -25,6 +25,9 @@ export type MenuSlot = {
   accepts?: (choice: Dish[]) => boolean;
 };
 
+/** A menu that was offered, as far as the next one is compared with it. */
+type OfferedMenu = { dishes: MenuPlanDish[] };
+
 export type MenuSearchProblem = {
   /** The slots in the order they are filled. */
   slots: MenuSlot[];
@@ -39,6 +42,8 @@ export type MenuSearchProblem = {
   budgetCents: number;
   /** True when a dish can sit in two pools and must not be served twice in one menu. */
   skipDishesAlreadyChosen?: boolean;
+  /** Menus the group has already seen. They are not offered again, and new ones have to differ from them as well. */
+  seenBefore?: OfferedMenu[];
   /** Turns a complete choice into the plan the app shows. selection[i] is what slot i received. */
   buildCandidate: (
     selection: Dish[][],
@@ -52,6 +57,8 @@ export const MENUS_OFFERED = 3;
 export type MenuSearchResult = {
   /** The menus to offer the group, best first. Each covers every guest and fits the budget. */
   offers: RankedCandidate[];
+  /** True when there are menus that fit, but the group has seen every one of them. */
+  allSeen?: boolean;
   /** The cheapest covering menu when none fits the budget (ties: the better rank, then met first). */
   closestOverBudget?: RankedCandidate;
 };
@@ -188,7 +195,9 @@ function withoutReplaceable(choices: Choice[]): Choice[] {
 /**
  * Finds the menus to offer: the best one, then the best one that is a different
  * meal, then the best one that differs from both (see differenceSteps). Each of
- * them is found by branch and bound.
+ * them is found by branch and bound. When the group has already seen menus, all
+ * three are looked for like the second and the third: as different as possible
+ * from everything seen so far.
  *
  * A menu is ranked by whole numbers, most important first: the course points of
  * the least satisfied guest, the points of all guests together, how well the
@@ -536,7 +545,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   let usefulChoices = choicesBySlot.map(usefulOf);
 
   /** Counts the dishes every choice has in common with the menus already offered, before looking for the next one. */
-  const countRepeated = (offered: RankedCandidate[]): void => {
+  const countRepeated = (offered: OfferedMenu[]): void => {
     const offeredIds = new Set(offered.flatMap((menu) => menu.dishes.map(({ dish }) => dish.id)));
     for (let index = depth - 1; index >= 0; index -= 1) {
       let fewest = Number.POSITIVE_INFINITY;
@@ -551,9 +560,14 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
 
   /**
    * The best menu that covers everyone and fits the budget. With a step, only
-   * menus that are as different from the ones already offered as it asks for.
+   * menus that are as different from the ones already offered as it asks for,
+   * and that give the least satisfied guest at least `fewestPoints`.
    */
-  const findBest = (offered: RankedCandidate[] = [], step?: DifferenceStep): RankedCandidate | undefined => {
+  const findBest = (
+    offered: OfferedMenu[] = [],
+    step?: DifferenceStep,
+    fewestPoints = Number.NEGATIVE_INFINITY
+  ): RankedCandidate | undefined => {
     const offeredDishIds = offered.map(
       ({ dishes }) => new Set(dishes.filter(({ dish }) => step?.looksAt(dish)).map(({ dish }) => dish.id))
     );
@@ -580,11 +594,6 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
       stats.branchesCut.similar += choices.length - different.length;
       return usefulOf(different, index);
     });
-
-    const fewestPoints =
-      step?.keepsToWindow && offered.length > 0
-        ? offered[0].rank.lowestPoints - DIVERSITY_WINDOW_POINTS
-        : Number.NEGATIVE_INFINITY;
 
     let best: Found | undefined;
     const canBeTheBest = () => ceiling.lowestPoints >= fewestPoints && (!best || isBetterRank(ceiling, best.rank));
@@ -624,10 +633,14 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   };
 
   /** The best menu at the first step that has one: as different as possible from the menus already offered. */
-  const findNext = (offered: RankedCandidate[]): RankedCandidate | undefined => {
+  const findNext = (offered: OfferedMenu[], lowestPointsOfBest: number): RankedCandidate | undefined => {
     countRepeated(offered);
     for (const step of differenceSteps) {
-      const menu = findBest(offered, step);
+      const menu = findBest(
+        offered,
+        step,
+        step.keepsToWindow ? lowestPointsOfBest - DIVERSITY_WINDOW_POINTS : undefined
+      );
       if (menu) {
         return menu;
       }
@@ -636,11 +649,16 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   };
 
   // Search 1: the best menu, then the next ones, each compared with all that came before it.
-  const offers: RankedCandidate[] = [];
-  let menu = findBest();
-  while (menu) {
-    offers.push(menu);
-    menu = offers.length < MENUS_OFFERED ? findNext(offers) : undefined;
+  // When the group has already seen menus, the best one only says how good a menu can be.
+  const seenBefore = problem.seenBefore ?? [];
+  const best = findBest();
+  const offers: RankedCandidate[] = best && seenBefore.length === 0 ? [best] : [];
+  while (best && offers.length < MENUS_OFFERED) {
+    const next = findNext([...seenBefore, ...offers], best.rank.lowestPoints);
+    if (!next) {
+      break;
+    }
+    offers.push(next);
   }
   offers.sort((a, b) => compareRanks(a.rank, b.rank));
 
@@ -648,7 +666,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   // Here a branch is dropped when it cannot end up over the budget (search 1 has already been through
   // those menus) or cannot be cheaper than the cheapest menu found so far.
   let cheapestOver: Found | undefined;
-  if (offers.length === 0 && Number.isFinite(budgetCents)) {
+  if (!best && Number.isFinite(budgetCents)) {
     explore(
       usefulChoices,
       0,
@@ -682,6 +700,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
 
   return {
     offers,
+    ...(best && offers.length === 0 ? { allSeen: true } : {}),
     ...(cheapestOver ? { closestOverBudget: buildChosen(cheapestOver.choices, cheapestOver.rank) } : {})
   };
 }
