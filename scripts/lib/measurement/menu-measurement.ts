@@ -60,7 +60,7 @@ export type FormatSummary = {
     plansPerSolvedRoom: number | null;
     combinationsChecked: { mean: number | null; median: number | null; max: number | null; total: number };
     /** Mean number of partly built menus dropped early per room, by reason. */
-    branchesCutPerRoom: { budget: number | null; coverage: number | null; score: number | null };
+    branchesCutPerRoom: { budget: number | null; coverage: number | null; score: number | null; similar: number | null };
     /** Counted course by course (each guest's best dish per course): what plans are ranked by. */
     lowestCourseSatisfaction: { mean: number | null; worstRoom: number | null };
     averageCourseSatisfaction: { mean: number | null };
@@ -260,7 +260,8 @@ export function summarizeFormat(eventType: EventType, measurements: CaseMeasurem
       branchesCutPerRoom: {
         budget: rounded(mean(measurements.map((item) => item.branchesCut.budget)), 1),
         coverage: rounded(mean(measurements.map((item) => item.branchesCut.coverage)), 1),
-        score: rounded(mean(measurements.map((item) => item.branchesCut.score)), 1)
+        score: rounded(mean(measurements.map((item) => item.branchesCut.score)), 1),
+        similar: rounded(mean(measurements.map((item) => item.branchesCut.similar)), 1)
       },
       lowestCourseSatisfaction: {
         mean: rounded(mean(lowestByCourse), 2),

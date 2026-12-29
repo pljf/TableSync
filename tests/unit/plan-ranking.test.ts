@@ -1,15 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Dish } from "@/lib/domain";
-import {
-  DIVERSITY_WINDOW_POINTS,
-  compareRanks,
-  isBetterRank,
-  menuFamilyKey,
-  scoreOfRank,
-  selectMenusToOffer,
-  type MenuRank,
-  type RankedCandidate
-} from "@/lib/menu-engine/plan-ranking";
+import { compareRanks, isBetterRank, scoreOfRank, type MenuRank } from "@/lib/menu-engine/plan-ranking";
 
 const rankOf = (lowestPoints: number, totalPoints: number, tableAppeal = 0, costCents = 1000): MenuRank => ({
   lowestPoints,
@@ -17,46 +7,6 @@ const rankOf = (lowestPoints: number, totalPoints: number, tableAppeal = 0, cost
   tableAppeal,
   costCents
 });
-
-function plate(id: string, category: Dish["category"], hotpotRole?: Dish["hotpotRole"]): Dish {
-  return {
-    id,
-    name: id,
-    category,
-    cuisine: "Test",
-    baseServings: 4,
-    estimatedCostCents: 1000,
-    prepTimeMinutes: 10,
-    spiceLevel: "NONE",
-    spiceAdjustable: false,
-    supportedEventTypes: ["DINNER"],
-    tags: [],
-    ingredients: [],
-    ...(hotpotRole ? { hotpotRole } : {})
-  };
-}
-
-/** A ranked menu whose title lists its dishes. The main decides the family unless more dishes are given. */
-function rankedMenu(rank: MenuRank, ...dishes: Dish[]): RankedCandidate {
-  return {
-    key: dishes.map((dish) => dish.id).sort().join("|"),
-    title: dishes.map((dish) => dish.id).join(" "),
-    summary: "",
-    score: 0,
-    rank,
-    estimatedCostCents: rank.costCents,
-    warnings: [],
-    dishes: dishes.map((dish) => ({ dish, servings: 4 }))
-  };
-}
-
-const tacos = plate("tacos", "MAIN");
-const pasta = plate("pasta", "MAIN");
-const curry = plate("curry", "MAIN");
-const stew = plate("stew", "MAIN");
-const water = plate("water", "DRINK");
-const juice = plate("juice", "DRINK");
-const offered = (candidates: RankedCandidate[]) => selectMenusToOffer(candidates).map((menu) => menu.title);
 
 describe("comparing two menus", () => {
   it("looks at the least satisfied guest first, then all guests, then the table, then the price", () => {
@@ -114,77 +64,5 @@ describe("the score stored with a plan", () => {
         }
       }
     }
-  });
-});
-
-describe("families of ranked menus", () => {
-  it("treats menus that differ only in a drink, a hotpot sauce or a BBQ sauce as the same family", () => {
-    const base = [tacos, plate("salad", "SIDE")];
-    const family = (...extra: Dish[]) => menuFamilyKey(rankedMenu(rankOf(1, 1), ...base, ...extra));
-    expect(family(water)).toBe(family(juice));
-    expect(family(plate("tamari", "SAUCE", "SAUCE"))).toBe(family(plate("sesame", "SAUCE", "SAUCE")));
-    expect(family(plate("lemon-herb", "SAUCE"))).toBe(family(plate("tomato", "SAUCE")));
-    expect(family(water)).toBe("salad|tacos");
-  });
-
-  it("treats a different main, side or dessert as a different family", () => {
-    const family = (...dishes: Dish[]) => menuFamilyKey(rankedMenu(rankOf(1, 1), ...dishes));
-    expect(family(tacos, water)).not.toBe(family(pasta, water));
-    expect(family(tacos, plate("salad", "SIDE"))).not.toBe(family(tacos, plate("bread", "SIDE")));
-    expect(family(tacos, plate("cake", "DESSERT"))).not.toBe(family(tacos));
-  });
-});
-
-describe("choosing which ranked menus to offer", () => {
-  it("offers the best menu of each of the three best families", () => {
-    expect(
-      offered([
-        rankedMenu(rankOf(10, 30), tacos, juice),
-        rankedMenu(rankOf(10, 40), tacos, water),
-        rankedMenu(rankOf(10, 35), pasta, water),
-        rankedMenu(rankOf(10, 20), curry, water),
-        rankedMenu(rankOf(10, 10), stew, water)
-      ])
-    ).toEqual(["tacos water", "pasta water", "curry water"]);
-  });
-
-  it("offers another family only while the least satisfied guest loses at most the window", () => {
-    expect(DIVERSITY_WINDOW_POINTS).toBe(2);
-    const best = rankedMenu(rankOf(10, 40), tacos, water);
-    const sameFamily = rankedMenu(rankOf(10, 30), tacos, juice);
-    expect(offered([best, sameFamily, rankedMenu(rankOf(8, 99), pasta, water)])).toEqual(["tacos water", "pasta water", "tacos juice"]);
-    expect(offered([best, sameFamily, rankedMenu(rankOf(7, 99), pasta, water)])).toEqual(["tacos water", "tacos juice", "pasta water"]);
-  });
-
-  it("fills up with the next best menus when fewer than three families qualify", () => {
-    expect(
-      offered([
-        rankedMenu(rankOf(10, 40), tacos, water),
-        rankedMenu(rankOf(10, 39), tacos, juice),
-        rankedMenu(rankOf(10, 38), tacos, plate("tea", "DRINK")),
-        rankedMenu(rankOf(10, 37), tacos, plate("milk", "DRINK"))
-      ])
-    ).toEqual(["tacos water", "tacos juice", "tacos tea"]);
-  });
-
-  it("keeps menus that are equal on every count in the order they were given", () => {
-    const same = rankOf(10, 40, 2, 1000);
-    expect(offered([rankedMenu(same, pasta, water), rankedMenu(same, tacos, water), rankedMenu(same, curry, water)])).toEqual([
-      "pasta water",
-      "tacos water",
-      "curry water"
-    ]);
-  });
-
-  it("offers the same dishes only once and leaves the given list alone", () => {
-    const given = [
-      rankedMenu(rankOf(9, 30), pasta, water),
-      rankedMenu(rankOf(10, 40), tacos, water),
-      rankedMenu(rankOf(10, 40), tacos, water)
-    ];
-    const before = given.map((candidate) => candidate.title);
-    expect(offered(given)).toEqual(["tacos water", "pasta water"]);
-    expect(given.map((candidate) => candidate.title)).toEqual(before);
-    expect(offered([])).toEqual([]);
   });
 });

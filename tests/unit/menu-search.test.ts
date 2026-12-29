@@ -187,6 +187,91 @@ describe("how the search ranks a menu", () => {
   });
 });
 
+describe("which menus are offered", () => {
+  const m4 = dishOf("m4", "MAIN", 3000);
+  const m5 = dishOf("m5", "MAIN", 3200);
+  const m6 = dishOf("m6", "MAIN", 3400);
+  const k3 = dishOf("k3", "DRINK", 500);
+  /** Two mains, two sides and a drink. */
+  const problemWithMains = (mains: Dish[], facts: Facts = {}) =>
+    problemOf([slotOf(mains, 2, 2), slotOf([s1, s2], 2, 2), slotOf([k1, k2, k3], 1, 1)], facts);
+  const offersOf = (problem: MenuSearchProblem) => {
+    const offers = titles(run(problem).offers);
+    expect(offers).toEqual(titles(everything(problem).offers));
+    return offers;
+  };
+
+  it("offers three menus without a main dish in common when there are enough mains", () => {
+    expect(offersOf(problemWithMains([m1, m2, m3, m4, m5, m6]))).toEqual(["m1 m2 s1 s2 k1", "m3 m4 s1 s2 k1", "m5 m6 s1 s2 k1"]);
+  });
+
+  it("then takes at least one main dish that was not offered yet", () => {
+    // After m1 m2 and m3 m4 only m5 is left. The cheapest menu with it also has m1.
+    expect(offersOf(problemWithMains([m1, m2, m3, m4, m5]))).toEqual(["m1 m2 s1 s2 k1", "m1 m5 s1 s2 k1", "m3 m4 s1 s2 k1"]);
+  });
+
+  it("then takes the same mains in another combination", () => {
+    // With three mains, the second menu brings the last new one. The third can only combine them differently.
+    expect(offersOf(problemWithMains([m1, m2, m3]))).toEqual(["m1 m2 s1 s2 k1", "m1 m3 s1 s2 k1", "m2 m3 s1 s2 k1"]);
+  });
+
+  it("then changes a side or a dessert, and only then the drink", () => {
+    const oneMain = (sides: Dish[]) => problemOf([slotOf([m1], 1, 1), slotOf(sides, 2, 2), slotOf([k1, k2, k3], 1, 1)]);
+    expect(offersOf(oneMain([s1, s2, s3]))).toEqual(["m1 s1 s2 k1", "m1 s1 s3 k1", "m1 s2 s3 k1"]);
+    expect(offersOf(oneMain([s1, s2]))).toEqual(["m1 s1 s2 k1", "m1 s1 s2 k2", "m1 s1 s2 k3"]);
+  });
+
+  it("offers a different meal only while the least satisfied guest loses at most two points", () => {
+    const slots = [slotOf([m1, m2], 1, 1), slotOf([s1, s2], 2, 2), slotOf([k1, k2], 1, 1)];
+    // m2 costs Bo two points: still offered as another meal. After it only the drink can change.
+    const within = problemOf(slots, { points: { m2: [4, 2] } });
+    expect(offersOf(within)).toEqual(["m1 s1 s2 k1", "m1 s1 s2 k2", "m2 s1 s2 k1"]);
+    expect(run(within).offers.map((menu) => menu.rank.lowestPoints)).toEqual([12, 12, 10]);
+
+    // With a third drink the other meal still gets its place.
+    const moreDrinks = [slots[0], slots[1], slotOf([k1, k2, k3], 1, 1)];
+    expect(offersOf(problemOf(moreDrinks, { points: { m2: [4, 2] } }))).toContain("m2 s1 s2 k1");
+    // Three points is too much for Bo: the group rather gets the best meal with another drink.
+    expect(offersOf(problemOf(moreDrinks, { points: { m2: [4, 1] } }))).toEqual(["m1 s1 s2 k1", "m1 s1 s2 k2", "m1 s1 s2 k3"]);
+  });
+
+  it("measures the two points against the best menu, not against the menu offered before", () => {
+    // Bo gives the mains 6, 4 and 2 points: m3 is within two points of m2, but not of the best menu.
+    const slots = [slotOf([m1, m2, m3], 1, 1), slotOf([s1, s2], 2, 2), slotOf([k1, k2], 1, 1)];
+    const problem = problemOf(slots, { guests: guestsNamed("bo"), points: { m1: [6], m2: [4], m3: [2] } });
+    expect(offersOf(problem)).toEqual(["m1 s1 s2 k1", "m1 s1 s2 k2", "m2 s1 s2 k1"]);
+  });
+
+  it("takes the best-ranked menu among those that are equally different, and lists the menus best first", () => {
+    // Everyone likes m5 and m6, and rates m4 above the other three.
+    const problem = problemWithMains([m1, m2, m3, m4, m5, m6], { points: { m4: [5, 5], m5: [6, 6], m6: [6, 6] } });
+    expect(offersOf(problem)).toEqual(["m5 m6 s1 s2 k1", "m4 m1 s1 s2 k1", "m2 m3 s1 s2 k1"]);
+    expect(run(problem).offers.map((menu) => menu.rank.lowestPoints)).toEqual([14, 13, 12]);
+  });
+
+  it("keeps to the budget for every menu it offers", () => {
+    const budgetCents = 2000 + 2800 + 600 + 800 + 300;
+    const problem = problemWithMains([m1, m2, m3, m4], { budgetCents });
+    // m3 m4 would be a completely different meal, but it is over the budget.
+    expect(offersOf(problem)).toEqual(["m1 m2 s1 s2 k1", "m1 m3 s1 s2 k1", "m1 m2 s1 s2 k2"].sort());
+    expect(run(problem).offers.every((menu) => menu.estimatedCostCents <= budgetCents)).toBe(true);
+  });
+
+  it("offers fewer menus when there are not three", () => {
+    expect(offersOf(problemOf([slotOf([m1], 1, 1), slotOf([s1, s2], 2, 2), slotOf([k1, k2], 1, 1)]))).toHaveLength(2);
+    expect(offersOf(problemOf([slotOf([m1], 1, 1), slotOf([s1, s2], 2, 2)]))).toEqual(["m1 s1 s2"]);
+  });
+
+  it("never offers the same dishes twice, also when no slot holds a main dish", () => {
+    const onlySides = problemOf([slotOf([s1, s2], 1, 1), slotOf([s1, s2], 1, 1)], { skipDishesAlreadyChosen: true });
+    expect(run({ ...onlySides, coverageGroups: [] }).offers.map((menu) => menu.key)).toEqual(["s1|s2"]);
+  });
+
+  it("counts the branches it drops for being too much like a menu already offered", () => {
+    expect(run(problemWithMains([m1, m2, m3, m4])).stats.branchesCut.similar).toBeGreaterThan(0);
+  });
+});
+
 describe("menu search", () => {
   it("skips menus that cannot rank high enough to be offered", () => {
     const mains = [1, 2, 3, 4, 5, 6].map((n) => dishOf(`main${n}`, "MAIN", 2000));
@@ -204,7 +289,7 @@ describe("menu search", () => {
     expect(titles(fast.offers)).toEqual(titles(slow.offers));
   });
 
-  it("does not visit equal menus one by one: copies of the same dishes are cut as soon as three families are known", () => {
+  it("does not visit equal menus one by one: copies of the same dishes are cut as soon as one of them is known", () => {
     // Ten identical mains, ten identical sides, ten identical drinks: 10 x 45 x 10 = 4,500 menus that all tie.
     const mains = Array.from({ length: 10 }, (_, n) => dishOf(`main${n}`, "MAIN", 2000));
     const sides = Array.from({ length: 10 }, (_, n) => dishOf(`side${n}`, "SIDE", 500));
@@ -215,7 +300,7 @@ describe("menu search", () => {
     expect(slow.stats.combinationsChecked).toBe(4500);
     expect(fast.stats.combinationsChecked).toBeLessThan(50);
     expect(titles(fast.offers)).toEqual(titles(slow.offers));
-    expect(titles(fast.offers)).toEqual(["main0 side0 side1 drink0", "main0 side0 side2 drink0", "main0 side0 side3 drink0"]);
+    expect(titles(fast.offers)).toEqual(["main0 side0 side1 drink0", "main1 side0 side1 drink0", "main2 side0 side1 drink0"]);
   });
 
   it("offers at most three menus however many there are", () => {
@@ -223,16 +308,6 @@ describe("menu search", () => {
     const sides = Array.from({ length: 6 }, (_, n) => dishOf(`side${n}`, "SIDE", 500 + n));
     const problem = problemOf([slotOf(mains, 1, 2), slotOf(sides, 2, 2), slotOf([k1, k2], 1, 1)]);
     expect(run(problem).offers).toHaveLength(3);
-  });
-
-  it("offers a different kind of menu only while the least satisfied guest loses at most two points", () => {
-    const within = problemOf([slotOf([m1, m2], 1, 1), slotOf([s1, s2], 2, 2), slotOf([k1, k2], 1, 1)], { points: { m2: [4, 2] } });
-    // m2 costs Bo two points: still offered as an alternative before the drink-only variant of the best menu.
-    expect(titles(run(within).offers)).toEqual(["m1 s1 s2 k1", "m2 s1 s2 k1", "m1 s1 s2 k2"]);
-
-    const outside = problemOf([slotOf([m1, m2], 1, 1), slotOf([s1, s2], 2, 2), slotOf([k1, k2], 1, 1)], { points: { m2: [4, 1] } });
-    // Three points is too much: the best menu's drink variant comes first, the other kind of menu only fills the list.
-    expect(titles(run(outside).offers)).toEqual(["m1 s1 s2 k1", "m1 s1 s2 k2", "m2 s1 s2 k1"]);
   });
 
   it("takes servings from each slot and adds up the scaled prices", () => {
@@ -257,7 +332,7 @@ describe("menu search", () => {
     });
     const result = run(problem);
     // m1 alone leaves Bo without a main, and no later slot holds a main: 3 x 2 menus are never built.
-    expect(result.stats.branchesCut.coverage).toBe(1);
+    expect(result.stats.branchesCut.coverage).toBeGreaterThan(0);
     expect(everything(problem).stats.combinationsChecked).toBe(2 * 3 * 2);
     expect(result.stats.combinationsChecked).toBeLessThanOrEqual(3 * 2);
     expect(titles(result.offers)).toEqual(titles(everything(problem).offers));
@@ -278,7 +353,7 @@ describe("menu search", () => {
     const problem = problemOf([slotOf([m1, m2], 1, 1), slotOf([s1, s2], 2, 2)], { budgetCents: 2000 + 600 + 800 });
     const result = run(problem);
     expect(titles(result.offers)).toEqual(["m1 s1 s2"]);
-    expect(result.stats.branchesCut.budget).toBe(1);
+    expect(result.stats.branchesCut.budget).toBeGreaterThan(0);
     expect(result.closestOverBudget).toBeUndefined();
   });
 
@@ -333,7 +408,8 @@ describe("menu search", () => {
   it("agrees with the slow, obviously right way on 400 random small problems", () => {
     let withPlans = 0;
     let overBudget = 0;
-    let fewer = 0;
+    let checkedFast = 0;
+    let checkedSlow = 0;
     for (let seed = 0; seed < 400; seed += 1) {
       const random = createSeededRandom(`menu-search-${seed}`);
       const guests = guestsNamed(...Array.from({ length: random.int(0, 5) }, (_, n) => `g${n}`));
@@ -366,14 +442,15 @@ describe("menu search", () => {
       const label = `seed ${seed}`;
       expect(fast.offers, label).toEqual(slow.offers);
       expect(fast.closestOverBudget, label).toEqual(slow.closestOverBudget);
-      expect(fast.stats.combinationsChecked, label).toBeLessThanOrEqual(slow.stats.combinationsChecked);
       withPlans += slow.offers.length > 0 ? 1 : 0;
       overBudget += slow.closestOverBudget ? 1 : 0;
-      fewer += fast.stats.combinationsChecked < slow.stats.combinationsChecked ? 1 : 0;
+      checkedFast += fast.stats.combinationsChecked;
+      checkedSlow += slow.stats.combinationsChecked;
     }
     // The random problems must really exercise all three outcomes.
     expect(withPlans).toBeGreaterThan(100);
     expect(overBudget).toBeGreaterThan(10);
-    expect(fewer).toBeGreaterThan(200);
+    // The app looks for its menus one after the other, and still builds fewer than trying everything once.
+    expect(checkedFast).toBeLessThan(checkedSlow);
   });
 });

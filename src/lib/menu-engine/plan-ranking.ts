@@ -26,26 +26,6 @@ export type RankedCandidate = GeneratedPlan & {
   rank: MenuRank;
 };
 
-/**
- * A different kind of menu is only offered as an alternative while it costs the
- * least satisfied guest at most this many points: one step on the ladder in one
- * course, such as a liked dish becoming a merely fine one.
- */
-export const DIVERSITY_WINDOW_POINTS = 2;
-
-/**
- * Menus that differ only in their drink or their sauces are the same meal with a
- * different accompaniment, so they belong to one family.
- */
-export function menuFamilyKey(plan: Pick<GeneratedPlan, "dishes">): string {
-  return plan.dishes
-    .map(({ dish }) => dish)
-    .filter((dish) => dish.category !== "DRINK" && dish.category !== "SAUCE" && dish.hotpotRole !== "SAUCE")
-    .map((dish) => dish.id)
-    .sort()
-    .join("|");
-}
-
 /** Negative when `a` is the better menu, positive when `b` is, 0 when they are equal on all four counts. */
 export function compareRanks(a: MenuRank, b: MenuRank): number {
   return (
@@ -76,46 +56,4 @@ export function scoreOfRank(rank: MenuRank, guestCount: number, courseCount: num
   const lowestTenths = Math.round((1000 * rank.lowestPoints) / bestPerGuest);
   const averageTenths = Math.round((1000 * rank.totalPoints) / (bestPerGuest * guestCount));
   return lowestTenths * 1000 + averageTenths;
-}
-
-/**
- * Picks up to three menus to offer from menus ranked by the least satisfied
- * guest first. First the best menu of each of the best families, as long as the
- * least satisfied guest loses no more than the diversity window compared with
- * the best menu, so the options are really different meals. Then, if fewer than
- * three were found that way, the next best menus overall.
- *
- * Menus that are equal on every count keep the order they were given in, which
- * is the order the search met them.
- */
-export function selectMenusToOffer(candidates: RankedCandidate[]): RankedCandidate[] {
-  const ranked = [...candidates].sort((a, b) => compareRanks(a.rank, b.rank));
-  const selected = new Map<string, RankedCandidate>();
-  const selectedFamilies = new Set<string>();
-  const diversityFloor = (ranked[0]?.rank.lowestPoints ?? 0) - DIVERSITY_WINDOW_POINTS;
-
-  for (const candidate of ranked) {
-    if (candidate.rank.lowestPoints < diversityFloor) {
-      break;
-    }
-    const familyKey = menuFamilyKey(candidate);
-    if (!selectedFamilies.has(familyKey)) {
-      selected.set(candidate.key, candidate);
-      selectedFamilies.add(familyKey);
-    }
-    if (selected.size >= 3) {
-      break;
-    }
-  }
-
-  for (const candidate of ranked) {
-    if (!selected.has(candidate.key)) {
-      selected.set(candidate.key, candidate);
-    }
-    if (selected.size >= 3) {
-      break;
-    }
-  }
-
-  return [...selected.values()];
 }

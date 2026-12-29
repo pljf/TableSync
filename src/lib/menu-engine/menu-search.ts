@@ -1,11 +1,10 @@
 import type { Dish, Guest } from "@/lib/domain";
 import { satisfactionScale } from "@/lib/menu-engine/guest-satisfaction";
+import { DIVERSITY_WINDOW_POINTS, differenceSteps, type DifferenceStep } from "@/lib/menu-engine/menu-difference";
 import {
-  DIVERSITY_WINDOW_POINTS,
-  menuFamilyKey,
+  compareRanks,
   isBetterRank,
   scoreOfRank,
-  selectMenusToOffer,
   type MenuRank,
   type RankedCandidate
 } from "@/lib/menu-engine/plan-ranking";
@@ -47,8 +46,11 @@ export type MenuSearchProblem = {
   ) => RankedCandidate;
 };
 
+/** How many menus a group gets to choose from. */
+export const MENUS_OFFERED = 3;
+
 export type MenuSearchResult = {
-  /** The menus to offer the group, at most three. Each covers every guest and fits the budget. */
+  /** The menus to offer the group, best first. Each covers every guest and fits the budget. */
   offers: RankedCandidate[];
   /** The cheapest covering menu when none fits the budget (ties: the better rank, then met first). */
   closestOverBudget?: RankedCandidate;
@@ -132,107 +134,26 @@ type Choice = {
 };
 
 /**
- * The few menus the three-plan selection can still pick: the three best with
- * different dishes, and the best menu of each of the three best families.
- * Everything else can be forgotten, and the weakest of these tells the search
- * what a new menu has to beat to matter at all.
- *
- * A menu that is equal to a kept one on every count never replaces it, because
- * the menu met first wins a complete tie.
- */
-class Shortlist {
-  private top: Array<{ candidate: RankedCandidate; arrival: number }> = [];
-  private leaders: Array<{ family: string; candidate: RankedCandidate; arrival: number }> = [];
-  private arrivals = 0;
-
-  /**
-   * Could a menu still be one of the plans shown, if it is at best this good?
-   * Give a complete menu's own numbers, or for a partly built menu the best
-   * each number could still become.
-   */
-  couldMatter(lowestPoints: number, totalPoints: number, tableAppeal: number, costCents: number): boolean {
-    if (this.top.length < 3) {
-      return true;
-    }
-    // As one of the three best menus overall.
-    if (this.beats(lowestPoints, totalPoints, tableAppeal, costCents, this.top[2].candidate.rank)) {
-      return true;
-    }
-    // Or as the best menu of one of the three best families, inside the diversity window of the best menu.
-    if (lowestPoints < this.top[0].candidate.rank.lowestPoints - DIVERSITY_WINDOW_POINTS) {
-      return false;
-    }
-    return (
-      this.leaders.length < 3 ||
-      this.beats(lowestPoints, totalPoints, tableAppeal, costCents, this.leaders[2].candidate.rank)
-    );
-  }
-
-  private beats(lowestPoints: number, totalPoints: number, tableAppeal: number, costCents: number, kept: MenuRank): boolean {
-    if (lowestPoints !== kept.lowestPoints) {
-      return lowestPoints > kept.lowestPoints;
-    }
-    if (totalPoints !== kept.totalPoints) {
-      return totalPoints > kept.totalPoints;
-    }
-    if (tableAppeal !== kept.tableAppeal) {
-      return tableAppeal > kept.tableAppeal;
-    }
-    return costCents < kept.costCents;
-  }
-
-  offer(candidate: RankedCandidate): void {
-    const arrival = this.arrivals;
-    this.arrivals += 1;
-
-    // The three best menus with different dishes. The same dishes always rank the same, so a repeat changes nothing.
-    if (!this.top.some((entry) => entry.candidate.key === candidate.key)) {
-      const position = this.top.findIndex((entry) => isBetterRank(candidate.rank, entry.candidate.rank));
-      this.top.splice(position === -1 ? this.top.length : position, 0, { candidate, arrival });
-      this.top.length = Math.min(this.top.length, 3);
-    }
-
-    // The best menu of each of the three best families.
-    const family = menuFamilyKey(candidate);
-    const current = this.leaders.findIndex((entry) => entry.family === family);
-    if (current === -1 || isBetterRank(candidate.rank, this.leaders[current].candidate.rank)) {
-      if (current !== -1) {
-        this.leaders.splice(current, 1);
-      }
-      const position = this.leaders.findIndex((entry) => isBetterRank(candidate.rank, entry.candidate.rank));
-      this.leaders.splice(position === -1 ? this.leaders.length : position, 0, { family, candidate, arrival });
-      this.leaders.length = Math.min(this.leaders.length, 3);
-    }
-  }
-
-  /** The kept menus in the order the search met them. */
-  inArrivalOrder(): RankedCandidate[] {
-    const kept = new Map<RankedCandidate, number>();
-    for (const entry of [...this.top, ...this.leaders]) {
-      kept.set(entry.candidate, entry.arrival);
-    }
-    return [...kept].sort((a, b) => a[1] - b[1]).map(([candidate]) => candidate);
-  }
-}
-
-/**
- * Finds the menus worth choosing from, by branch and bound.
+ * Finds the menus to offer: the best one, then the best one that is a different
+ * meal, then the best one that differs from both (see differenceSteps). Each of
+ * them is found by branch and bound.
  *
  * A menu is ranked by four whole numbers, most important first: the course
  * points of the least satisfied guest, the points of all guests together, how
  * well the whole table suits the group, and the cost (see MenuRank).
  *
  * Menus are built slot by slot. Before going deeper, a partly built menu is
- * dropped when no way of finishing it could matter:
+ * dropped when no way of finishing it could be the menu looked for:
  *   - budget: even the cheapest remaining dishes would go over the budget;
  *   - coverage: the remaining slots cannot give some guest a safe dish they still need;
  *   - rank: even if every guest got their favourite dish in every remaining
- *     slot, the menu could not be one of the plans shown.
- * A dropped branch only holds menus that could not be in the answer, so the
- * result is the same as trying every combination.
+ *     slot, the menu could not beat the best one found so far;
+ *   - difference: it is too much like a menu already offered.
+ * A dropped branch only holds menus that could not be the answer, so the result
+ * is the same as trying every combination.
  *
- * A menu must be strictly better than a kept one to replace it, so a branch that
- * can at best equal the kept menus is dropped as well. Equal menus are never
+ * A menu must be strictly better than the best one so far to replace it, so a
+ * branch that can at best equal it is dropped as well. Equal menus are never
  * visited one by one.
  */
 export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats): MenuSearchResult {
@@ -413,15 +334,15 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   };
 
   /**
-   * The most the two satisfaction numbers could still become from here: every
+   * The best each of the four rank numbers could still become from here: every
    * guest gets their favourite dish in every remaining slot (for the least
-   * satisfied guest), and every remaining slot gets its best single choice (for
-   * all guests together). Neither is ever too low, so cutting on them is safe.
-   * With no slots left they are the menu's own numbers.
+   * satisfied guest), and every remaining slot gets its best, its most appealing
+   * and its cheapest choice (for the other three). None of them is ever too
+   * strict, so cutting on them is safe. With no slots left they are the menu's
+   * own numbers. One object is used again and again, so looking never allocates.
    */
-  let lowestCeiling = 0;
-  let totalCeiling = 0;
-  const findCeilings = (slotIndex: number, totalPoints: number): void => {
+  const ceiling: MenuRank = { lowestPoints: 0, totalPoints: 0, tableAppeal: 0, costCents: 0 };
+  const findCeiling = (slotIndex: number, totalPoints: number, tableAppeal: number, costCents: number): void => {
     const points = pointsAt[slotIndex];
     const rest = pointsRest[slotIndex];
     let lowest = Number.POSITIVE_INFINITY;
@@ -439,8 +360,10 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
         lowest = reachable;
       }
     }
-    lowestCeiling = guestCount === 0 ? 0 : lowest;
-    totalCeiling = total;
+    ceiling.lowestPoints = guestCount === 0 ? 0 : lowest;
+    ceiling.totalPoints = total;
+    ceiling.tableAppeal = tableAppeal + appealRest[slotIndex];
+    ceiling.costCents = costCents + cheapestRest[slotIndex];
   };
 
   /** The key that identifies a set of dishes: their ids in sorted order. */
@@ -469,7 +392,11 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   type VisitMenu = (totalPoints: number, tableAppeal: number, costCents: number) => void;
   type CutBranch = (slotIndex: number, totalPoints: number, tableAppeal: number, costCents: number) => boolean;
 
-  /** Fills the slots from `slotIndex` on, in order, skipping every branch `cutBranch` rejects. */
+  /**
+   * Fills the slots from `slotIndex` on, in order, skipping every branch
+   * `cutBranch` rejects. When it asks about slot i, `chosen` holds what the
+   * slots before i received.
+   */
   const explore = (
     slotIndex: number,
     totalPoints: number,
@@ -515,10 +442,10 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
       }
       const nextAppeal = tableAppeal + choice.appeal;
       const nextCost = costCents + choice.costCents;
+      chosen[slotIndex] = choice;
       if (cutBranch(next, nextTotal, nextAppeal, nextCost)) {
         continue;
       }
-      chosen[slotIndex] = choice;
       if (problem.skipDishesAlreadyChosen) {
         choice.dishes.forEach((dish) => chosenIds.add(dish.id));
       }
@@ -529,53 +456,95 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     }
   };
 
-  // Search 1: the menus that cover everyone and fit the budget.
-  const shortlist = new Shortlist();
-  explore(
-    0,
-    0,
-    0,
-    0,
-    (totalPoints, tableAppeal, costCents) => {
-      findCeilings(depth, totalPoints);
-      if (!shortlist.couldMatter(lowestCeiling, totalPoints, tableAppeal, costCents)) {
-        return;
+  type Found = { rank: MenuRank; choices: Choice[] };
+
+  /**
+   * The best menu that covers everyone and fits the budget. With a step, only
+   * menus that are as different from the ones already offered as it asks for.
+   */
+  const findBest = (offered: RankedCandidate[] = [], step?: DifferenceStep): RankedCandidate | undefined => {
+    const offeredDishIds = offered.map(
+      ({ dishes }) => new Set(dishes.filter(({ dish }) => step?.looksAt(dish)).map(({ dish }) => dish.id))
+    );
+    // The difference is known as soon as every slot that can hold a dish this step looks at is filled.
+    const slotsToCompare = step ? Math.max(1, slots.map((slot) => slot.pool.some(step.looksAt)).lastIndexOf(true) + 1) : 0;
+    const isTooSimilar = (filledSlots: number): boolean => {
+      if (!step || filledSlots !== slotsToCompare) {
+        return false;
       }
-      shortlist.offer(buildChosen(chosen, { lowestPoints: lowestCeiling, totalPoints, tableAppeal, costCents }));
-    },
-    (slotIndex, totalPoints, tableAppeal, costCents) => {
-      if (costCents + cheapestRest[slotIndex] > budgetCents) {
-        stats.branchesCut.budget += 1;
-        return true;
-      }
-      if (!coversEveryone(slotIndex)) {
-        stats.branchesCut.coverage += 1;
-        return true;
-      }
-      if (slotIndex < depth) {
-        findCeilings(slotIndex, totalPoints);
-        if (
-          !shortlist.couldMatter(
-            lowestCeiling,
-            totalCeiling,
-            tableAppeal + appealRest[slotIndex],
-            costCents + cheapestRest[slotIndex]
-          )
-        ) {
-          stats.branchesCut.score += 1;
+      const dishIds = chosen
+        .slice(0, filledSlots)
+        .flatMap((choice) => choice.dishes.filter(step.looksAt).map((dish) => dish.id));
+      return !step.isDifferentEnough(dishIds, offeredDishIds);
+    };
+    const fewestPoints =
+      step?.keepsToWindow && offered.length > 0
+        ? offered[0].rank.lowestPoints - DIVERSITY_WINDOW_POINTS
+        : Number.NEGATIVE_INFINITY;
+
+    let best: Found | undefined;
+    const canBeTheBest = () => ceiling.lowestPoints >= fewestPoints && (!best || isBetterRank(ceiling, best.rank));
+    explore(
+      0,
+      0,
+      0,
+      0,
+      (totalPoints, tableAppeal, costCents) => {
+        findCeiling(depth, totalPoints, tableAppeal, costCents);
+        if (canBeTheBest()) {
+          best = { rank: { ...ceiling }, choices: [...chosen] };
+        }
+      },
+      (slotIndex, totalPoints, tableAppeal, costCents) => {
+        if (costCents + cheapestRest[slotIndex] > budgetCents) {
+          stats.branchesCut.budget += 1;
           return true;
         }
+        if (!coversEveryone(slotIndex)) {
+          stats.branchesCut.coverage += 1;
+          return true;
+        }
+        if (slotIndex < depth) {
+          findCeiling(slotIndex, totalPoints, tableAppeal, costCents);
+          if (!canBeTheBest()) {
+            stats.branchesCut.score += 1;
+            return true;
+          }
+        }
+        if (isTooSimilar(slotIndex)) {
+          stats.branchesCut.similar += 1;
+          return true;
+        }
+        return false;
       }
-      return false;
+    );
+    return best && buildChosen(best.choices, best.rank);
+  };
+
+  /** The best menu at the first step that has one: as different as possible from the menus already offered. */
+  const findNext = (offered: RankedCandidate[]): RankedCandidate | undefined => {
+    for (const step of differenceSteps) {
+      const menu = findBest(offered, step);
+      if (menu) {
+        return menu;
+      }
     }
-  );
-  // Choosing from the shortlist gives the same menus as choosing from every possible menu.
-  const offers = selectMenusToOffer(shortlist.inArrivalOrder());
+    return undefined;
+  };
+
+  // Search 1: the best menu, then the next ones, each compared with all that came before it.
+  const offers: RankedCandidate[] = [];
+  let menu = findBest();
+  while (menu) {
+    offers.push(menu);
+    menu = offers.length < MENUS_OFFERED ? findNext(offers) : undefined;
+  }
+  offers.sort((a, b) => compareRanks(a.rank, b.rank));
 
   // Search 2, only when nothing fits the budget: the cheapest covering menu, for the no-solution report.
   // Here a branch is dropped when it cannot end up over the budget (search 1 has already been through
   // those menus) or cannot be cheaper than the cheapest menu found so far.
-  let cheapestOver: { rank: MenuRank; choices: Choice[] } | undefined;
+  let cheapestOver: Found | undefined;
   if (offers.length === 0 && Number.isFinite(budgetCents)) {
     explore(
       0,
@@ -583,14 +552,13 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
       0,
       0,
       (totalPoints, tableAppeal, costCents) => {
-        findCeilings(depth, totalPoints);
-        const rank: MenuRank = { lowestPoints: lowestCeiling, totalPoints, tableAppeal, costCents };
+        findCeiling(depth, totalPoints, tableAppeal, costCents);
         if (
           !cheapestOver ||
           costCents < cheapestOver.rank.costCents ||
-          (costCents === cheapestOver.rank.costCents && isBetterRank(rank, cheapestOver.rank))
+          (costCents === cheapestOver.rank.costCents && isBetterRank(ceiling, cheapestOver.rank))
         ) {
-          cheapestOver = { rank, choices: [...chosen] };
+          cheapestOver = { rank: { ...ceiling }, choices: [...chosen] };
         }
       },
       (slotIndex, _totalPoints, _tableAppeal, costCents) => {

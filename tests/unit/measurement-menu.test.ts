@@ -180,7 +180,7 @@ describe("summarizing a format", () => {
     noSolutionReasons: [],
     plansReturned: 3,
     combinationsChecked: 100,
-    branchesCut: { budget: 4, coverage: 2, score: 10 },
+    branchesCut: { budget: 4, coverage: 2, score: 10, similar: 6 },
     lowestCourseSatisfaction: 55,
     averageCourseSatisfaction: 75,
     lowestGuestSatisfaction: 50,
@@ -201,7 +201,7 @@ describe("summarizing a format", () => {
       noSolutionReasons: reasons,
       plansReturned: 0,
       combinationsChecked: 40,
-      branchesCut: { budget: 8, coverage: 0, score: 0 },
+      branchesCut: { budget: 8, coverage: 0, score: 0, similar: 0 },
       lowestCourseSatisfaction: null,
       averageCourseSatisfaction: null,
       lowestGuestSatisfaction: null,
@@ -230,7 +230,7 @@ describe("summarizing a format", () => {
       noSolutionReasons: { BUDGET_LIMIT: 2, GUEST_COVERAGE: 1 },
       plansPerSolvedRoom: 2.5,
       combinationsChecked: { mean: 120, median: 70, max: 300, total: 480 },
-      branchesCutPerRoom: { budget: 6, coverage: 1, score: 5 },
+      branchesCutPerRoom: { budget: 6, coverage: 1, score: 5, similar: 3 },
       lowestCourseSatisfaction: { mean: 60, worstRoom: 50 },
       averageCourseSatisfaction: { mean: 80 },
       lowestGuestSatisfaction: { mean: 50, worstRoom: 40 },
@@ -337,7 +337,7 @@ describe("measuring a whole format", () => {
     expect(comparison).toMatchObject({ eventType: "PICNIC", rooms: 12, identicalAnswers: true });
     expect(comparison.combinationsChecked.candidate).toBeLessThan(comparison.combinationsChecked.reference);
     expect(comparison.combinationsChecked.timesFewer).toBeGreaterThan(1);
-    expect(summaries.reference.results.branchesCutPerRoom).toEqual({ budget: 0, coverage: 0, score: 0 });
+    expect(summaries.reference.results.branchesCutPerRoom).toEqual({ budget: 0, coverage: 0, score: 0, similar: 0 });
     // Measured alone, each engine gives the same reproducible results as when measured side by side.
     expect(measureFormat(generateMenuPlansWithStats, "PICNIC", dishCatalog, options).results).toEqual(summaries.app.results);
   });

@@ -9,13 +9,8 @@
 import type { Dish } from "@/lib/domain";
 import { satisfactionScale } from "@/lib/menu-engine/guest-satisfaction";
 import { combinations, inSearchOrder, scaledCost, type MenuSearch } from "@/lib/menu-engine/menu-search";
-import {
-  isBetterRank,
-  scoreOfRank,
-  selectMenusToOffer,
-  type MenuRank,
-  type RankedCandidate
-} from "@/lib/menu-engine/plan-ranking";
+import { isBetterRank, scoreOfRank, type MenuRank, type RankedCandidate } from "@/lib/menu-engine/plan-ranking";
+import { chooseOffers } from "./choose-offers";
 
 export const searchMenusExhaustively: MenuSearch = (problem, stats) => {
   const { slots, guests, coverageGroups, budgetCents } = problem;
@@ -129,7 +124,7 @@ export const searchMenusExhaustively: MenuSearch = (problem, stats) => {
   fill(0, []);
 
   return {
-    offers: selectMenusToOffer(allowed),
+    offers: chooseOffers(allowed),
     ...(allowed.length === 0 && cheapestOver
       ? { closestOverBudget: build(cheapestOver.selection, cheapestOver.servings, cheapestOver.rank) }
       : {})
