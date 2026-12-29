@@ -2,6 +2,7 @@ import type {
   ClosestOverBudgetPlan,
   DinnerRoom,
   Dish,
+  GeneratedPlan,
   Guest,
   HotpotRole,
   MenuGenerationResult,
@@ -12,7 +13,8 @@ import { eventFormatLabel, eventFormats } from "@/lib/event-formats";
 import { dietViolation, evaluateDishConstraints, evaluateDishForGuest } from "@/lib/menu-engine/constraints";
 import { rateDishForGuest } from "@/lib/menu-engine/guest-satisfaction";
 import { searchMenus, type MenuSearch } from "@/lib/menu-engine/menu-search";
-import { selectPlansToShow, type RankedCandidate } from "@/lib/menu-engine/plan-ranking";
+import { menuTitle, nameInText, withDistinctTitles } from "@/lib/menu-engine/menu-titles";
+import type { RankedCandidate } from "@/lib/menu-engine/plan-ranking";
 import { createSearchStats, type MenuSearchStats } from "@/lib/menu-engine/search-stats";
 
 function servingsForDish(dish: Dish, guestCount: number): number {
@@ -82,6 +84,18 @@ function sentenceCase(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
+/** The plan the app stores and shows, without the numbers only the search needs. */
+function toPlan(menu: RankedCandidate): GeneratedPlan {
+  return {
+    title: menu.title,
+    summary: menu.summary,
+    score: menu.score,
+    estimatedCostCents: menu.estimatedCostCents,
+    warnings: menu.warnings,
+    dishes: menu.dishes
+  };
+}
+
 function closestOverBudgetReference(candidate: RankedCandidate | undefined, budgetCents?: number): ClosestOverBudgetPlan | undefined {
   if (!candidate || budgetCents === undefined) {
     return undefined;
@@ -137,7 +151,7 @@ function generateDinnerPlans(
   const usualServings = (choice: Dish[]) => choice.map((dish) => servingsForDish(dish, guestCount));
 
   // 1 or 2 mains, 2 sides, a drink, and a dessert or none. Every guest needs a safe main and a safe side.
-  const { candidates, closestOverBudget } = search(
+  const { offers, closestOverBudget } = search(
     {
       slots: [
         {
@@ -164,11 +178,10 @@ function generateDinnerPlans(
         const [mainServingCounts, sideServingCounts, drinkServingCounts, dessertServingCounts] = details.servings;
         const dishesForPlan = [...selectedMains, ...selectedSides, ...selectedDesserts, ...selectedDrinks];
         const servingsForPlan = [...mainServingCounts, ...sideServingCounts, ...dessertServingCounts, ...drinkServingCounts];
-        const cuisines = [...new Set(selectedMains.map((dish) => dish.cuisine))];
         return {
           key: details.key,
-          title: cuisines.length === 1 ? `${cuisines[0]} Dinner Plan` : "Shared Dinner Plan",
-          summary: `Pairs ${selectedMains.map((dish) => dish.name.toLowerCase()).join(" and ")} with two shared sides.`,
+          title: menuTitle("Dinner", selectedMains),
+          summary: `Pairs ${selectedMains.map(nameInText).join(" and ")} with two shared sides.`,
           score: details.score,
           rank: details.rank,
           estimatedCostCents: details.estimatedCostCents,
@@ -180,9 +193,8 @@ function generateDinnerPlans(
     stats
   );
 
-  const selected = selectPlansToShow(candidates);
-  if (selected.length > 0) {
-    return { kind: "success", plans: selected };
+  if (offers.length > 0) {
+    return { kind: "success", plans: withDistinctTitles(offers.map(toPlan)) };
   }
 
   const allGuestNames = guests.map((guest) => guest.name);
@@ -270,7 +282,7 @@ function generateStructuredPlans(
   }
 
   // Fill the actual format slots; never relax structure or guest coverage to fit a budget.
-  const { candidates, closestOverBudget } = search(
+  const { offers, closestOverBudget } = search(
     {
       slots: slots.map((slot, index) => ({
         pool: pools[index],
@@ -300,8 +312,8 @@ function generateStructuredPlans(
         const mains = dishesForPlan.filter((dish) => dish.category === "MAIN");
         return {
           key: details.key,
-          title: `${format.label === "Other" ? "Shared buffet" : format.label}: ${mains.map((dish) => dish.name.toLowerCase()).join(" + ")}`,
-          summary: `${format.structure} Features ${mains.map((dish) => dish.name.toLowerCase()).join(" and ")}.`,
+          title: menuTitle(format.label === "Other" ? "Shared buffet" : format.label, mains),
+          summary: `${format.structure} Features ${mains.map(nameInText).join(" and ")}.`,
           score: details.score,
           rank: details.rank,
           estimatedCostCents: details.estimatedCostCents,
@@ -312,21 +324,8 @@ function generateStructuredPlans(
     },
     stats
   );
-  const selected = selectPlansToShow(candidates);
-  if (selected.length > 0) {
-    // When the mains match, name the differing accompaniments so options remain easy to compare.
-    const titledPlans = selected.map((plan) => {
-      const peers = selected.filter((other) => other.title === plan.title);
-      if (peers.length === 1) return plan;
-      const differences = plan.dishes.filter(({ dish }) =>
-        !peers.every((peer) => peer.dishes.some((item) => item.dish.id === dish.id))
-      );
-      return {
-        ...plan,
-        title: `${format.label === "Other" ? "Shared buffet" : format.label}: ${differences.map(({ dish }) => dish.name.toLowerCase()).join(" + ")}`
-      };
-    });
-    return { kind: "success", plans: titledPlans };
+  if (offers.length > 0) {
+    return { kind: "success", plans: withDistinctTitles(offers.map(toPlan)) };
   }
 
   const allGuestNames = guests.map((guest) => guest.name);
@@ -411,7 +410,7 @@ function generateHotpotPlans(
 
   // 1 broth safe for everyone, 2 proteins, 2 vegetables, 1 staple, 2 sauces and a drink.
   // Every guest needs a safe protein and a safe vegetable or staple.
-  const { candidates, closestOverBudget } = search(
+  const { offers, closestOverBudget } = search(
     {
       slots: [
         { pool: broths, min: 1, max: 1, course: "BROTH", servings: forEveryGuest },
@@ -452,7 +451,7 @@ function generateHotpotPlans(
               .join(" + ")}`
           ),
           summary: `Pairs ${selectedProteins
-            .map((dish) => dish.name.toLowerCase())
+            .map(nameInText)
             .join(" and ")} with two vegetables, a staple, and shared dipping sauces.`,
           score: details.score,
           rank: details.rank,
@@ -465,9 +464,8 @@ function generateHotpotPlans(
     stats
   );
 
-  const selected = selectPlansToShow(candidates);
-  if (selected.length > 0) {
-    return { kind: "success", plans: selected };
+  if (offers.length > 0) {
+    return { kind: "success", plans: withDistinctTitles(offers.map(toPlan), " + ") };
   }
 
   const allGuestNames = guests.map((guest) => guest.name);

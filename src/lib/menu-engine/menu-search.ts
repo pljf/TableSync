@@ -1,8 +1,8 @@
 import type { Dish, Guest } from "@/lib/domain";
 import { satisfactionScale } from "@/lib/menu-engine/guest-satisfaction";
+import { DIVERSITY_WINDOW_POINTS, differenceSteps, type DifferenceStep } from "@/lib/menu-engine/menu-difference";
 import {
-  DIVERSITY_WINDOW_POINTS,
-  menuFamilyKey,
+  compareRanks,
   isBetterRank,
   scoreOfRank,
   type MenuRank,
@@ -46,14 +46,12 @@ export type MenuSearchProblem = {
   ) => RankedCandidate;
 };
 
+/** How many menus a group gets to choose from. */
+export const MENUS_OFFERED = 3;
+
 export type MenuSearchResult = {
-  /**
-   * Menus that cover every guest and fit the budget, in the order the search
-   * meets them. Only menus that the three-plan selection could still pick are
-   * kept, so selecting from this list gives exactly the plans that selecting
-   * from every possible menu would give.
-   */
-  candidates: RankedCandidate[];
+  /** The menus to offer the group, best first. Each covers every guest and fits the budget. */
+  offers: RankedCandidate[];
   /** The cheapest covering menu when none fits the budget (ties: the better rank, then met first). */
   closestOverBudget?: RankedCandidate;
 };
@@ -133,110 +131,84 @@ type Choice = {
   appeal: number;
   /** For each coverage group, the guests these dishes cover. */
   covered: GuestBits[];
+  /** How many of these dishes are in a menu already offered. Counted again before every next menu. */
+  repeated: number;
 };
 
 /**
- * The few menus the three-plan selection can still pick: the three best with
- * different dishes, and the best menu of each of the three best families.
- * Everything else can be forgotten, and the weakest of these tells the search
- * what a new menu has to beat to matter at all.
- *
- * A menu that is equal to a kept one on every count never replaces it, because
- * the menu met first wins a complete tie.
+ * True when `a` can take the place of `b` in any menu without making it worse:
+ * every guest likes it at least as much, it covers at least the same guests, it
+ * suits the table at least as well, it repeats no more dishes, and it costs no more.
  */
-class Shortlist {
-  private top: Array<{ candidate: RankedCandidate; arrival: number }> = [];
-  private leaders: Array<{ family: string; candidate: RankedCandidate; arrival: number }> = [];
-  private arrivals = 0;
-
-  /**
-   * Could a menu still be one of the plans shown, if it is at best this good?
-   * Give a complete menu's own numbers, or for a partly built menu the best
-   * each number could still become.
-   */
-  couldMatter(lowestPoints: number, totalPoints: number, tableAppeal: number, costCents: number): boolean {
-    if (this.top.length < 3) {
-      return true;
-    }
-    // As one of the three best menus overall.
-    if (this.beats(lowestPoints, totalPoints, tableAppeal, costCents, this.top[2].candidate.rank)) {
-      return true;
-    }
-    // Or as the best menu of one of the three best families, inside the diversity window of the best menu.
-    if (lowestPoints < this.top[0].candidate.rank.lowestPoints - DIVERSITY_WINDOW_POINTS) {
+function canReplace(a: Choice, b: Choice): boolean {
+  if (a.costCents > b.costCents || a.repeated > b.repeated || a.appeal < b.appeal || a.bestTotal < b.bestTotal) {
+    return false;
+  }
+  for (let guest = 0; guest < a.best.length; guest += 1) {
+    if (a.best[guest] < b.best[guest]) {
       return false;
     }
-    return (
-      this.leaders.length < 3 ||
-      this.beats(lowestPoints, totalPoints, tableAppeal, costCents, this.leaders[2].candidate.rank)
-    );
   }
-
-  private beats(lowestPoints: number, totalPoints: number, tableAppeal: number, costCents: number, kept: MenuRank): boolean {
-    if (lowestPoints !== kept.lowestPoints) {
-      return lowestPoints > kept.lowestPoints;
-    }
-    if (totalPoints !== kept.totalPoints) {
-      return totalPoints > kept.totalPoints;
-    }
-    if (tableAppeal !== kept.tableAppeal) {
-      return tableAppeal > kept.tableAppeal;
-    }
-    return costCents < kept.costCents;
-  }
-
-  offer(candidate: RankedCandidate): void {
-    const arrival = this.arrivals;
-    this.arrivals += 1;
-
-    // The three best menus with different dishes. The same dishes always rank the same, so a repeat changes nothing.
-    if (!this.top.some((entry) => entry.candidate.key === candidate.key)) {
-      const position = this.top.findIndex((entry) => isBetterRank(candidate.rank, entry.candidate.rank));
-      this.top.splice(position === -1 ? this.top.length : position, 0, { candidate, arrival });
-      this.top.length = Math.min(this.top.length, 3);
-    }
-
-    // The best menu of each of the three best families.
-    const family = menuFamilyKey(candidate);
-    const current = this.leaders.findIndex((entry) => entry.family === family);
-    if (current === -1 || isBetterRank(candidate.rank, this.leaders[current].candidate.rank)) {
-      if (current !== -1) {
-        this.leaders.splice(current, 1);
+  for (let group = 0; group < a.covered.length; group += 1) {
+    for (let index = 0; index < a.covered[group].length; index += 1) {
+      if ((b.covered[group][index] & ~a.covered[group][index]) !== 0) {
+        return false;
       }
-      const position = this.leaders.findIndex((entry) => isBetterRank(candidate.rank, entry.candidate.rank));
-      this.leaders.splice(position === -1 ? this.leaders.length : position, 0, { family, candidate, arrival });
-      this.leaders.length = Math.min(this.leaders.length, 3);
     }
   }
-
-  /** The kept menus in the order the search met them. */
-  inArrivalOrder(): RankedCandidate[] {
-    const kept = new Map<RankedCandidate, number>();
-    for (const entry of [...this.top, ...this.leaders]) {
-      kept.set(entry.candidate, entry.arrival);
-    }
-    return [...kept].sort((a, b) => a[1] - b[1]).map(([candidate]) => candidate);
-  }
+  return true;
 }
 
 /**
- * Finds the menus worth choosing from, by branch and bound.
+ * Leaves out every choice that another choice for the same slot can replace. A
+ * menu with it can be turned into one that is at least as good, so the best menu
+ * is found without it.
  *
- * A menu is ranked by four whole numbers, most important first: the course
- * points of the least satisfied guest, the points of all guests together, how
- * well the whole table suits the group, and the cost (see MenuRank).
+ * Two choices can be worth exactly the same. Then the first one stays, because
+ * the menu met first wins a complete tie. For the same reason a later choice
+ * only pushes out an earlier one when it suits the table better, repeats fewer
+ * dishes or is cheaper, which always shows in the rank of the whole menu.
+ */
+function withoutReplaceable(choices: Choice[]): Choice[] {
+  let kept: Choice[] = [];
+  for (const choice of choices) {
+    if (kept.some((earlier) => canReplace(earlier, choice))) {
+      continue;
+    }
+    kept = kept.filter((earlier) => {
+      const shows =
+        choice.appeal > earlier.appeal || choice.repeated < earlier.repeated || choice.costCents < earlier.costCents;
+      return !(shows && canReplace(choice, earlier));
+    });
+    kept.push(choice);
+  }
+  return kept;
+}
+
+/**
+ * Finds the menus to offer: the best one, then the best one that is a different
+ * meal, then the best one that differs from both (see differenceSteps). Each of
+ * them is found by branch and bound.
  *
- * Menus are built slot by slot. Before going deeper, a partly built menu is
- * dropped when no way of finishing it could matter:
+ * A menu is ranked by whole numbers, most important first: the course points of
+ * the least satisfied guest, the points of all guests together, how well the
+ * whole table suits the group, how many dishes were offered before, and the cost
+ * (see MenuRank).
+ *
+ * Before a search starts, every choice that another choice for the same slot can
+ * replace is left out. Then menus are built slot by slot. Before going deeper, a
+ * partly built menu is dropped when no way of finishing it could be the menu
+ * looked for:
  *   - budget: even the cheapest remaining dishes would go over the budget;
  *   - coverage: the remaining slots cannot give some guest a safe dish they still need;
  *   - rank: even if every guest got their favourite dish in every remaining
- *     slot, the menu could not be one of the plans shown.
- * A dropped branch only holds menus that could not be in the answer, so the
- * result is the same as trying every combination.
+ *     slot, the menu could not beat the best one found so far;
+ *   - difference: it is too much like a menu already offered.
+ * A dropped branch only holds menus that could not be the answer, so the result
+ * is the same as trying every combination.
  *
- * A menu must be strictly better than a kept one to replace it, so a branch that
- * can at best equal the kept menus is dropped as well. Equal menus are never
+ * A menu must be strictly better than the best one so far to replace it, so a
+ * branch that can at best equal it is dropped as well. Equal menus are never
  * visited one by one.
  */
 export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats): MenuSearchResult {
@@ -309,7 +281,8 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
           best: new Uint8Array(guestCount),
           bestTotal: 0,
           appeal: 0,
-          covered: coverageGroups.map(() => new Uint32Array(wordCount))
+          covered: coverageGroups.map(() => new Uint32Array(wordCount)),
+          repeated: 0
         };
         dishes.forEach((dish, index) => {
           const facts = factsOf(dish);
@@ -396,7 +369,8 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     }
   }
 
-  // One set of buffers per depth, so going deeper never allocates.
+  // One set of buffers per depth, so going deeper never allocates. Position i holds what the slots
+  // before i add up to.
   const coveredAt: GuestBits[][] = Array.from({ length: depth + 1 }, () => coverageGroups.map(() => new Uint32Array(wordCount)));
   /** Each guest's course points from the slots filled so far. */
   const pointsAt: Int16Array[] = Array.from({ length: depth + 1 }, () => new Int16Array(guestCount));
@@ -404,6 +378,12 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   const sharedAt: Uint8Array[][] = Array.from({ length: depth + 1 }, () =>
     sharedCourses.map(() => new Uint8Array(guestCount))
   );
+  const totalsAt = Array.from({ length: depth + 1 }, () => ({
+    totalPoints: 0,
+    tableAppeal: 0,
+    repeatedDishes: 0,
+    costCents: 0
+  }));
   const chosen: Choice[] = new Array(depth);
   const chosenIds = new Set<string>();
 
@@ -416,20 +396,24 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
     return true;
   };
 
+  /** The fewest repeated dishes the slots from position i onward can add. */
+  const repeatedRest: number[] = new Array(depth + 1).fill(0);
+
   /**
-   * The most the two satisfaction numbers could still become from here: every
-   * guest gets their favourite dish in every remaining slot (for the least
-   * satisfied guest), and every remaining slot gets its best single choice (for
-   * all guests together). Neither is ever too low, so cutting on them is safe.
-   * With no slots left they are the menu's own numbers.
+   * The best each rank number could still become from here: every guest gets
+   * their favourite dish in every remaining slot (for the least satisfied
+   * guest), and every remaining slot gets its best, its most appealing, its
+   * newest and its cheapest choice (for the others). None of them is ever too
+   * strict, so cutting on them is safe. With no slots left they are the menu's
+   * own numbers. One object is used again and again, so looking never allocates.
    */
-  let lowestCeiling = 0;
-  let totalCeiling = 0;
-  const findCeilings = (slotIndex: number, totalPoints: number): void => {
+  const ceiling: MenuRank = { lowestPoints: 0, totalPoints: 0, tableAppeal: 0, repeatedDishes: 0, costCents: 0 };
+  const findCeiling = (slotIndex: number): void => {
+    const sofar = totalsAt[slotIndex];
     const points = pointsAt[slotIndex];
     const rest = pointsRest[slotIndex];
     let lowest = Number.POSITIVE_INFINITY;
-    let total = totalPoints + totalRest[slotIndex];
+    let total = sofar.totalPoints + totalRest[slotIndex];
     for (let guest = 0; guest < guestCount; guest += 1) {
       let reachable = points[guest] + rest[guest];
       for (let shared = 0; shared < sharedCount; shared += 1) {
@@ -443,8 +427,11 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
         lowest = reachable;
       }
     }
-    lowestCeiling = guestCount === 0 ? 0 : lowest;
-    totalCeiling = total;
+    ceiling.lowestPoints = guestCount === 0 ? 0 : lowest;
+    ceiling.totalPoints = total;
+    ceiling.tableAppeal = sofar.tableAppeal + appealRest[slotIndex];
+    ceiling.repeatedDishes = sofar.repeatedDishes + repeatedRest[slotIndex];
+    ceiling.costCents = sofar.costCents + cheapestRest[slotIndex];
   };
 
   /** The key that identifies a set of dishes: their ids in sorted order. */
@@ -470,35 +457,36 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
       }
     );
 
-  type VisitMenu = (totalPoints: number, tableAppeal: number, costCents: number) => void;
-  type CutBranch = (slotIndex: number, totalPoints: number, tableAppeal: number, costCents: number) => boolean;
-
-  /** Fills the slots from `slotIndex` on, in order, skipping every branch `cutBranch` rejects. */
+  /**
+   * Fills the slots from `slotIndex` on, in order, with the choices to try, and
+   * skips every branch `cutBranch` rejects. When it asks about slot i, `chosen`
+   * and the buffers at position i hold what the slots before i received.
+   */
   const explore = (
+    choicesToTry: Choice[][],
     slotIndex: number,
-    totalPoints: number,
-    tableAppeal: number,
-    costCents: number,
-    visitMenu: VisitMenu,
-    cutBranch: CutBranch
+    visitMenu: () => void,
+    cutBranch: (slotIndex: number) => boolean
   ): void => {
     if (slotIndex === depth) {
       stats.combinationsChecked += 1;
-      visitMenu(totalPoints, tableAppeal, costCents);
+      visitMenu();
       return;
     }
     const next = slotIndex + 1;
+    const sofar = totalsAt[slotIndex];
+    const nextTotals = totalsAt[next];
     const shared = sharedOfSlot[slotIndex];
     const points = pointsAt[slotIndex];
     const nextPoints = pointsAt[next];
-    for (const choice of choicesBySlot[slotIndex]) {
+    for (const choice of choicesToTry[slotIndex]) {
       if (problem.skipDishesAlreadyChosen && choice.dishes.some((dish) => chosenIds.has(dish.id))) {
         continue;
       }
       for (let group = 0; group < groupCount; group += 1) {
         uniteInto(coveredAt[next][group], coveredAt[slotIndex][group], choice.covered[group]);
       }
-      let nextTotal = totalPoints;
+      let nextTotal = sofar.totalPoints;
       for (let other = 0; other < sharedCount; other += 1) {
         sharedAt[next][other].set(sharedAt[slotIndex][other]);
       }
@@ -517,86 +505,165 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
           nextTotal += now - had;
         }
       }
-      const nextAppeal = tableAppeal + choice.appeal;
-      const nextCost = costCents + choice.costCents;
-      if (cutBranch(next, nextTotal, nextAppeal, nextCost)) {
+      nextTotals.totalPoints = nextTotal;
+      nextTotals.tableAppeal = sofar.tableAppeal + choice.appeal;
+      nextTotals.repeatedDishes = sofar.repeatedDishes + choice.repeated;
+      nextTotals.costCents = sofar.costCents + choice.costCents;
+      chosen[slotIndex] = choice;
+      if (cutBranch(next)) {
         continue;
       }
-      chosen[slotIndex] = choice;
       if (problem.skipDishesAlreadyChosen) {
         choice.dishes.forEach((dish) => chosenIds.add(dish.id));
       }
-      explore(next, nextTotal, nextAppeal, nextCost, visitMenu, cutBranch);
+      explore(choicesToTry, next, visitMenu, cutBranch);
       if (problem.skipDishesAlreadyChosen) {
         choice.dishes.forEach((dish) => chosenIds.delete(dish.id));
       }
     }
   };
 
-  // Search 1: the menus that cover everyone and fit the budget.
-  const shortlist = new Shortlist();
-  explore(
-    0,
-    0,
-    0,
-    0,
-    (totalPoints, tableAppeal, costCents) => {
-      findCeilings(depth, totalPoints);
-      if (!shortlist.couldMatter(lowestCeiling, totalPoints, tableAppeal, costCents)) {
-        return;
+  type Found = { rank: MenuRank; choices: Choice[] };
+
+  // A slot that shares a dish with another slot keeps all its choices, because a replacement could
+  // serve that dish twice.
+  const poolIds = slots.map((slot) => new Set(slot.pool.map((dish) => dish.id)));
+  const sharesDishes = slots.map((slot, index) =>
+    poolIds.some((ids, other) => other !== index && slot.pool.some((dish) => ids.has(dish.id)))
+  );
+  const usefulOf = (choices: Choice[], slotIndex: number): Choice[] =>
+    sharesDishes[slotIndex] ? choices : withoutReplaceable(choices);
+  let usefulChoices = choicesBySlot.map(usefulOf);
+
+  /** Counts the dishes every choice has in common with the menus already offered, before looking for the next one. */
+  const countRepeated = (offered: RankedCandidate[]): void => {
+    const offeredIds = new Set(offered.flatMap((menu) => menu.dishes.map(({ dish }) => dish.id)));
+    for (let index = depth - 1; index >= 0; index -= 1) {
+      let fewest = Number.POSITIVE_INFINITY;
+      for (const choice of choicesBySlot[index]) {
+        choice.repeated = choice.dishes.filter((dish) => offeredIds.has(dish.id)).length;
+        fewest = Math.min(fewest, choice.repeated);
       }
-      shortlist.offer(buildChosen(chosen, { lowestPoints: lowestCeiling, totalPoints, tableAppeal, costCents }));
-    },
-    (slotIndex, totalPoints, tableAppeal, costCents) => {
-      if (costCents + cheapestRest[slotIndex] > budgetCents) {
-        stats.branchesCut.budget += 1;
-        return true;
+      repeatedRest[index] = repeatedRest[index + 1] + fewest;
+    }
+    usefulChoices = choicesBySlot.map(usefulOf);
+  };
+
+  /**
+   * The best menu that covers everyone and fits the budget. With a step, only
+   * menus that are as different from the ones already offered as it asks for.
+   */
+  const findBest = (offered: RankedCandidate[] = [], step?: DifferenceStep): RankedCandidate | undefined => {
+    const offeredDishIds = offered.map(
+      ({ dishes }) => new Set(dishes.filter(({ dish }) => step?.looksAt(dish)).map(({ dish }) => dish.id))
+    );
+    const isTooSimilar = (choices: Choice[]): boolean =>
+      step !== undefined &&
+      !step.isDifferentEnough(
+        choices.flatMap((choice) => choice.dishes.filter(step.looksAt).map((dish) => dish.id)),
+        offeredDishIds
+      );
+
+    // The slots that can hold a dish this step looks at. When it is a single slot, the choices that are
+    // too similar are left out before the search. When it is more than one, the difference is known as
+    // soon as the last of them is filled, and all their choices are tried.
+    const comparedSlots = slots.flatMap((slot, index) => (step && slot.pool.some(step.looksAt) ? [index] : []));
+    const filledWhenKnown = comparedSlots.length === 1 ? undefined : (comparedSlots.at(-1) ?? 0) + 1;
+    const choicesToTry = choicesBySlot.map((choices, index) => {
+      if (!comparedSlots.includes(index)) {
+        return usefulChoices[index];
       }
-      if (!coversEveryone(slotIndex)) {
-        stats.branchesCut.coverage += 1;
-        return true;
+      if (comparedSlots.length > 1) {
+        return choices;
       }
-      if (slotIndex < depth) {
-        findCeilings(slotIndex, totalPoints);
-        if (
-          !shortlist.couldMatter(
-            lowestCeiling,
-            totalCeiling,
-            tableAppeal + appealRest[slotIndex],
-            costCents + cheapestRest[slotIndex]
-          )
-        ) {
-          stats.branchesCut.score += 1;
+      const different = choices.filter((choice) => !isTooSimilar([choice]));
+      stats.branchesCut.similar += choices.length - different.length;
+      return usefulOf(different, index);
+    });
+
+    const fewestPoints =
+      step?.keepsToWindow && offered.length > 0
+        ? offered[0].rank.lowestPoints - DIVERSITY_WINDOW_POINTS
+        : Number.NEGATIVE_INFINITY;
+
+    let best: Found | undefined;
+    const canBeTheBest = () => ceiling.lowestPoints >= fewestPoints && (!best || isBetterRank(ceiling, best.rank));
+    explore(
+      choicesToTry,
+      0,
+      () => {
+        findCeiling(depth);
+        if (canBeTheBest()) {
+          best = { rank: { ...ceiling }, choices: [...chosen] };
+        }
+      },
+      (slotIndex) => {
+        if (totalsAt[slotIndex].costCents + cheapestRest[slotIndex] > budgetCents) {
+          stats.branchesCut.budget += 1;
           return true;
         }
+        if (!coversEveryone(slotIndex)) {
+          stats.branchesCut.coverage += 1;
+          return true;
+        }
+        if (slotIndex < depth) {
+          findCeiling(slotIndex);
+          if (!canBeTheBest()) {
+            stats.branchesCut.score += 1;
+            return true;
+          }
+        }
+        if (slotIndex === filledWhenKnown && isTooSimilar(chosen.slice(0, slotIndex))) {
+          stats.branchesCut.similar += 1;
+          return true;
+        }
+        return false;
       }
-      return false;
+    );
+    return best && buildChosen(best.choices, best.rank);
+  };
+
+  /** The best menu at the first step that has one: as different as possible from the menus already offered. */
+  const findNext = (offered: RankedCandidate[]): RankedCandidate | undefined => {
+    countRepeated(offered);
+    for (const step of differenceSteps) {
+      const menu = findBest(offered, step);
+      if (menu) {
+        return menu;
+      }
     }
-  );
-  const candidates = shortlist.inArrivalOrder();
+    return undefined;
+  };
+
+  // Search 1: the best menu, then the next ones, each compared with all that came before it.
+  const offers: RankedCandidate[] = [];
+  let menu = findBest();
+  while (menu) {
+    offers.push(menu);
+    menu = offers.length < MENUS_OFFERED ? findNext(offers) : undefined;
+  }
+  offers.sort((a, b) => compareRanks(a.rank, b.rank));
 
   // Search 2, only when nothing fits the budget: the cheapest covering menu, for the no-solution report.
   // Here a branch is dropped when it cannot end up over the budget (search 1 has already been through
   // those menus) or cannot be cheaper than the cheapest menu found so far.
-  let cheapestOver: { rank: MenuRank; choices: Choice[] } | undefined;
-  if (candidates.length === 0 && Number.isFinite(budgetCents)) {
+  let cheapestOver: Found | undefined;
+  if (offers.length === 0 && Number.isFinite(budgetCents)) {
     explore(
+      usefulChoices,
       0,
-      0,
-      0,
-      0,
-      (totalPoints, tableAppeal, costCents) => {
-        findCeilings(depth, totalPoints);
-        const rank: MenuRank = { lowestPoints: lowestCeiling, totalPoints, tableAppeal, costCents };
+      () => {
+        findCeiling(depth);
         if (
           !cheapestOver ||
-          costCents < cheapestOver.rank.costCents ||
-          (costCents === cheapestOver.rank.costCents && isBetterRank(rank, cheapestOver.rank))
+          ceiling.costCents < cheapestOver.rank.costCents ||
+          (ceiling.costCents === cheapestOver.rank.costCents && isBetterRank(ceiling, cheapestOver.rank))
         ) {
-          cheapestOver = { rank, choices: [...chosen] };
+          cheapestOver = { rank: { ...ceiling }, choices: [...chosen] };
         }
       },
-      (slotIndex, _totalPoints, _tableAppeal, costCents) => {
+      (slotIndex) => {
+        const { costCents } = totalsAt[slotIndex];
         if (
           costCents + dearestRest[slotIndex] <= budgetCents ||
           (cheapestOver !== undefined && costCents + cheapestRest[slotIndex] > cheapestOver.rank.costCents)
@@ -614,7 +681,7 @@ export function searchMenus(problem: MenuSearchProblem, stats: MenuSearchStats):
   }
 
   return {
-    candidates,
+    offers,
     ...(cheapestOver ? { closestOverBudget: buildChosen(cheapestOver.choices, cheapestOver.rank) } : {})
   };
 }

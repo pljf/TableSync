@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { EventType, Guest } from "@/lib/domain";
+import type { EventType, GeneratedPlan, Guest } from "@/lib/domain";
 import { generateMenuPlansWithStats } from "@/lib/menu-engine/generate-menu-plans";
 import { courseSatisfaction, dishPointsForGuest, planSatisfaction } from "@/lib/menu-engine/guest-satisfaction";
 import { demoGuests, demoRoom, dishCatalog, eventTypes } from "@/lib/seed-data";
@@ -16,6 +16,7 @@ import {
   measureGrowth,
   stableStringify,
   summarizeFormat,
+  varietyOf,
   type CaseMeasurement,
   type MeasurableMenuEngine
 } from "../../scripts/lib/measurement/menu-measurement";
@@ -97,6 +98,39 @@ describe("search space size by formula", () => {
   });
 });
 
+describe("comparing the menus offered to one room", () => {
+  const menu = (...ids: string[]): GeneratedPlan => ({
+    title: "",
+    summary: "",
+    score: 0,
+    estimatedCostCents: 0,
+    warnings: [],
+    dishes: ids.map((id) => ({ dish: dishCatalog.find((dish) => dish.id === id)!, servings: 4 }))
+  });
+
+  it("counts sets of mains, mains served twice, drinks and dishes", () => {
+    expect(
+      varietyOf([
+        menu("black-bean-chili", "steamed-rice", "iced-tea"),
+        menu("salmon-rice-bowl", "chickpea-curry", "steamed-rice", "lemonade"),
+        menu("chickpea-curry", "salmon-rice-bowl", "garlic-bread", "lemonade")
+      ])
+    ).toEqual({ setsOfMains: 2, noMainTwice: false, drinks: 2, dishes: 7 });
+    expect(
+      varietyOf([
+        menu("black-bean-chili", "iced-tea"),
+        menu("salmon-rice-bowl", "iced-tea"),
+        menu("chickpea-curry", "iced-tea")
+      ])
+    ).toEqual({ setsOfMains: 3, noMainTwice: true, drinks: 1, dishes: 4 });
+  });
+
+  it("has nothing to compare unless there are three menus", () => {
+    expect(varietyOf([])).toBeNull();
+    expect(varietyOf([menu("black-bean-chili"), menu("salmon-rice-bowl")])).toBeNull();
+  });
+});
+
 describe("measuring one room", () => {
   it("records what the engine returned for a room with a plan", () => {
     const { result, stats } = generateMenuPlansWithStats({ ...solvedCase, dishes: dishCatalog });
@@ -122,6 +156,7 @@ describe("measuring one room", () => {
       topPlanCostCents: result.plans[0].estimatedCostCents,
       topPlanHasDishSomeoneCannotEat: topDishes.some((dish) => solvedCase.guests.some((guest) => dishPointsForGuest(dish, guest) === 0)),
       budgetUsePercent: (result.plans[0].estimatedCostCents * 100) / solvedCase.room.totalBudgetCents!,
+      variety: varietyOf(result.plans),
       runtimeMs: 3,
       resultDigest: digestOf(stableStringify(result))
     });
@@ -135,7 +170,8 @@ describe("measuring one room", () => {
       plansReturned: 0,
       lowestGuestSatisfaction: null,
       averageGuestSatisfaction: null,
-      budgetUsePercent: null
+      budgetUsePercent: null,
+      variety: null
     });
     expect(measured.noSolutionReasons.length).toBeGreaterThan(0);
     expect(new Set(measured.noSolutionReasons).size).toBe(measured.noSolutionReasons.length);
@@ -180,7 +216,7 @@ describe("summarizing a format", () => {
     noSolutionReasons: [],
     plansReturned: 3,
     combinationsChecked: 100,
-    branchesCut: { budget: 4, coverage: 2, score: 10 },
+    branchesCut: { budget: 4, coverage: 2, score: 10, similar: 6 },
     lowestCourseSatisfaction: 55,
     averageCourseSatisfaction: 75,
     lowestGuestSatisfaction: 50,
@@ -190,6 +226,7 @@ describe("summarizing a format", () => {
     topPlanCostCents: 4000,
     topPlanHasDishSomeoneCannotEat: false,
     budgetUsePercent: 80,
+    variety: { setsOfMains: 3, noMainTwice: true, drinks: 3, dishes: 14 },
     runtimeMs: 2,
     resultDigest: "d",
     ...overrides
@@ -201,7 +238,7 @@ describe("summarizing a format", () => {
       noSolutionReasons: reasons,
       plansReturned: 0,
       combinationsChecked: 40,
-      branchesCut: { budget: 8, coverage: 0, score: 0 },
+      branchesCut: { budget: 8, coverage: 0, score: 0, similar: 0 },
       lowestCourseSatisfaction: null,
       averageCourseSatisfaction: null,
       lowestGuestSatisfaction: null,
@@ -211,6 +248,7 @@ describe("summarizing a format", () => {
       topPlanCostCents: null,
       topPlanHasDishSomeoneCannotEat: null,
       budgetUsePercent: null,
+      variety: null,
       runtimeMs
     });
 
@@ -230,7 +268,7 @@ describe("summarizing a format", () => {
       noSolutionReasons: { BUDGET_LIMIT: 2, GUEST_COVERAGE: 1 },
       plansPerSolvedRoom: 2.5,
       combinationsChecked: { mean: 120, median: 70, max: 300, total: 480 },
-      branchesCutPerRoom: { budget: 6, coverage: 1, score: 5 },
+      branchesCutPerRoom: { budget: 6, coverage: 1, score: 5, similar: 3 },
       lowestCourseSatisfaction: { mean: 60, worstRoom: 50 },
       averageCourseSatisfaction: { mean: 80 },
       lowestGuestSatisfaction: { mean: 50, worstRoom: 40 },
@@ -238,6 +276,24 @@ describe("summarizing a format", () => {
       budgetUsePercent: { mean: 90, rooms: 1 }
     });
     expect(summary.timing).toEqual({ medianMs: 2.5, p95Ms: 4, maxMs: 4, totalMs: 10 });
+  });
+
+  it("counts how different the three offered menus are, only over the rooms that got three", () => {
+    const { variety } = summarizeFormat("DINNER", [
+      room({ caseId: "a" }),
+      room({ caseId: "b", variety: { setsOfMains: 3, noMainTwice: false, drinks: 2, dishes: 11 } }),
+      room({ caseId: "c", variety: { setsOfMains: 1, noMainTwice: false, drinks: 1, dishes: 8 } }),
+      room({ caseId: "d", plansReturned: 2, variety: null }),
+      unsolved("e", ["BUDGET_LIMIT"], 1)
+    ]).results;
+    expect(variety).toEqual({
+      rooms: 3,
+      threeSetsOfMains: { rooms: 2, percent: 66.7 },
+      sameMainsEveryTime: { rooms: 1, percent: 33.3 },
+      noMainTwice: { rooms: 1, percent: 33.3 },
+      threeDrinks: { rooms: 1, percent: 33.3 },
+      dishes: 11
+    });
   });
 
   it("compares the first plan of every room under two rankings", () => {
@@ -287,7 +343,8 @@ describe("summarizing a format", () => {
       plansPerSolvedRoom: null,
       lowestGuestSatisfaction: { mean: null, worstRoom: null },
       averageGuestSatisfaction: { mean: null },
-      budgetUsePercent: { mean: null, rooms: 0 }
+      budgetUsePercent: { mean: null, rooms: 0 },
+      variety: { rooms: 0, threeSetsOfMains: { rooms: 0, percent: null }, dishes: null }
     });
     expect(() => JSON.parse(JSON.stringify(summary))).not.toThrow();
   });
@@ -337,7 +394,7 @@ describe("measuring a whole format", () => {
     expect(comparison).toMatchObject({ eventType: "PICNIC", rooms: 12, identicalAnswers: true });
     expect(comparison.combinationsChecked.candidate).toBeLessThan(comparison.combinationsChecked.reference);
     expect(comparison.combinationsChecked.timesFewer).toBeGreaterThan(1);
-    expect(summaries.reference.results.branchesCutPerRoom).toEqual({ budget: 0, coverage: 0, score: 0 });
+    expect(summaries.reference.results.branchesCutPerRoom).toEqual({ budget: 0, coverage: 0, score: 0, similar: 0 });
     // Measured alone, each engine gives the same reproducible results as when measured side by side.
     expect(measureFormat(generateMenuPlansWithStats, "PICNIC", dishCatalog, options).results).toEqual(summaries.app.results);
   });

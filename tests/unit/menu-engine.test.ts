@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Guest, MenuGenerationResult } from "@/lib/domain";
+import type { GeneratedPlan, Guest, MenuGenerationResult } from "@/lib/domain";
 import {
   dishMatchesTerms,
   dishMatchesAllergens,
@@ -10,8 +10,8 @@ import {
 } from "@/lib/menu-engine/constraints";
 import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
 import { courseSatisfaction, dishPointsForGuest } from "@/lib/menu-engine/guest-satisfaction";
-import { DIVERSITY_WINDOW_POINTS } from "@/lib/menu-engine/plan-ranking";
-import { demoGuests, demoRoom, dishCatalog } from "@/lib/seed-data";
+import { DIVERSITY_WINDOW_POINTS } from "@/lib/menu-engine/menu-difference";
+import { demoGuests, demoRoom, dishCatalog, eventTypes } from "@/lib/seed-data";
 
 function dish(id: string) {
   const match = dishCatalog.find((item) => item.id === id);
@@ -206,6 +206,15 @@ describe("menu engine constraints", () => {
     }
   });
 
+  it.each(eventTypes)("returns plain %s plans, without the numbers only the search needs", (eventType) => {
+    const plans = expectSuccessfulPlans(generateMenuPlans({
+      room: { ...demoRoom, eventType, totalBudgetCents: 25000 }, guests: demoGuests, dishes: dishCatalog
+    }));
+    for (const plan of plans) {
+      expect(Object.keys(plan).sort()).toEqual(["dishes", "estimatedCostCents", "score", "summary", "title", "warnings"]);
+    }
+  });
+
   it("counts distinct guests' likes while ignoring duplicate terms from one guest", () => {
     const guest = { ...demoGuests[0], preference: { ...demoGuests[0].preference, likes: ["rice"], dislikes: [] } };
     const repeated = { ...guest, preference: { ...guest.preference, likes: ["rice", "Rice", "rice"] } };
@@ -345,6 +354,48 @@ describe("Hotpot menu generation", () => {
       )
     );
     expect(Math.max(...lowestPoints) - Math.min(...lowestPoints)).toBeLessThanOrEqual(DIVERSITY_WINDOW_POINTS);
+  });
+});
+
+describe("How different the offered menus are", () => {
+  const mainsOf = (plan: GeneratedPlan) =>
+    plan.dishes.map(({ dish }) => dish).filter((item) => item.category === "MAIN").map((item) => item.id).sort();
+
+  it.each(eventTypes)("offers the example table three %s menus with three different sets of main dishes", (eventType) => {
+    const plans = expectSuccessfulPlans(generateMenuPlans({
+      room: { ...demoRoom, eventType, totalBudgetCents: 25000 }, guests: demoGuests, dishes: dishCatalog
+    }));
+    expect(plans).toHaveLength(3);
+    expect(new Set(plans.map((plan) => mainsOf(plan).join("|"))).size).toBe(3);
+  });
+
+  it("offers three Dinners that share no main dish at all when the catalog allows it", () => {
+    const plans = expectSuccessfulPlans(generateMenuPlans({
+      room: { ...demoRoom, eventType: "DINNER", totalBudgetCents: 25000 }, guests: demoGuests, dishes: dishCatalog
+    }));
+    const mains = plans.flatMap(mainsOf);
+    expect(new Set(mains).size).toBe(mains.length);
+  });
+
+  it.each(["DINNER", "POTLUCK", "BBQ", "PICNIC", "BRUNCH", "OTHER"] as const)("brings another drink with each of the three %s menus", (eventType) => {
+    const plans = expectSuccessfulPlans(generateMenuPlans({
+      room: { ...demoRoom, eventType, totalBudgetCents: 25000 }, guests: demoGuests, dishes: dishCatalog
+    }));
+    const drinks = plans.map((plan) => plan.dishes.find(({ dish }) => dish.category === "DRINK")?.dish.id);
+    expect(new Set(drinks).size).toBe(3);
+  });
+
+  it("falls back to the same mains with other sides when a guest can eat only one main", () => {
+    const onlyMain = "tofu-vegetable-stir-fry";
+    const dishes = dishCatalog.filter((item) => item.category !== "MAIN" || item.id === onlyMain);
+    const plans = expectSuccessfulPlans(generateMenuPlans({
+      room: { ...demoRoom, eventType: "DINNER", totalBudgetCents: 25000 }, guests: [demoGuests[1]], dishes
+    }));
+    expect(plans.map(mainsOf)).toEqual([[onlyMain], [onlyMain], [onlyMain]]);
+    const meals = plans.map((plan) =>
+      plan.dishes.map(({ dish }) => dish).filter((item) => item.category !== "DRINK").map((item) => item.id).sort().join("|")
+    );
+    expect(new Set(meals).size).toBe(3);
   });
 });
 
