@@ -4,7 +4,7 @@
 
 TableSync gives a group one place to plan a meal: collect dietary preferences, compare complete menus, agree on a favorite, and divide up the shopping. Built with Next.js, TypeScript, and PostgreSQL, it connects the decisions people make before a gathering with the work needed to make it happen.
 
-**[Live demo](https://tablesync-staging.vercel.app)** · [Interactive example](https://tablesync-staging.vercel.app/preview) · [Features](#features) · [Engineering](#engineering) · [Getting started](#getting-started) · [Documentation](docs/README.md)
+**[Live demo](https://table-sync.app)** · [Interactive example](https://table-sync.app/preview) · [Features](#features) · [Engineering](#engineering) · [Getting started](#getting-started) · [Documentation](docs/README.md)
 
 ![TableSync homepage with a red cover, expressive typography, shared-table photography, and guest access](docs/images/editorial-home.jpg)
 
@@ -35,7 +35,7 @@ Supports **Dinner, Hotpot, Potluck, BBQ, Picnic, Brunch, and Other** for a share
 
 Warm colors, expressive typography, and real photography carry through the homepage, gathering dashboard, room overview, menu planning, and shopping. The responsive layouts include section entrance animations and interactive planning steps, with reduced-motion support.
 
-Try the [interactive example](https://tablesync-staging.vercel.app/preview) to explore the interface and motion. It uses sample data; changes stay in the example and no invitations are sent.
+Try the [interactive example](https://table-sync.app/preview) to explore the interface and motion. It uses sample data; changes stay in the example and no invitations are sent.
 
 <table>
   <tr>
@@ -58,7 +58,7 @@ Try the [interactive example](https://tablesync-staging.vercel.app/preview) to e
 
 These screenshots come from a local production build. Menu and shopping screens use the interactive example and illustrative data; select an image to view it at full size.
 
-Photos offer serving inspiration and may differ from the selected menu's ingredients. See the [screenshot credits](docs/images/README.md#photography-credits), [full photo credits](https://tablesync-staging.vercel.app/photo-credits), and [interface design notes](docs/design/editorial-ui.md) for sources, licenses, and design details.
+Photos offer serving inspiration and may differ from the selected menu's ingredients. See the [screenshot credits](docs/images/README.md#photography-credits), [full photo credits](https://table-sync.app/photo-credits), and [interface design notes](docs/design/editorial-ui.md) for sources, licenses, and design details.
 
 ## Engineering
 
