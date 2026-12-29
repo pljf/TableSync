@@ -77,6 +77,35 @@ describe("selected menu focus", () => {
     expect(html).toContain("1 dish<");
   });
 
+  it("folds the menus of an earlier round away, closed for voting but still open for the host's choice", () => {
+    const veto = [{ id: "veto", value: "VETO", guestId: "guest-1", reason: "Too heavy." }] as Vote[];
+    const older = { ...plan("older", [dish("stew", "Beef stew")], 5000, veto), status: "REJECTED" as const, createdAt: "2026-09-07T00:00:00Z" };
+    const oldest = { ...plan("oldest", [dish("pie", "Fish pie")]), status: "REJECTED" as const, createdAt: "2026-09-06T00:00:00Z" };
+    // Rooms list menus by score, so menus of an earlier round can come before the current ones.
+    const html = renderToStaticMarkup(createElement(MenuPlanReview, { ...props, plans: [older, ...menus, oldest] }));
+    const [open, folded] = html.split('<details class="card menu-alternatives">');
+    expect(folded).toContain("<summary>Earlier menus (2)</summary>");
+    expect(folded).toContain("You can still choose one.");
+    expect(folded.indexOf("Menu oldest")).toBeLessThan(folded.indexOf("Menu older"));
+    expect(folded).toContain("Too heavy.");
+    expect(folded.match(/Earlier menu</g)).toHaveLength(2);
+    expect(folded.match(/Not selected/g)).toHaveLength(2);
+    expect(folded).not.toContain("data-vote-plan");
+    expect(folded.match(/data-finalize-form/g)).toHaveLength(2);
+    // The current menus are numbered and compared as if the earlier ones were not there.
+    expect(open).toContain("Menu option 01");
+    expect(open).toContain("Menu option 02");
+    expect(open).not.toContain("Menu option 03");
+    expect(open).not.toContain("Beef stew");
+    expect(open.match(/data-vote-plan/g)).toHaveLength(2);
+
+    const guestView = renderToStaticMarkup(createElement(MenuPlanReview, { ...props, canFinalize: false, plans: [...menus, older] }));
+    expect(guestView).not.toContain("You can still choose one.");
+    const afterChoice = renderToStaticMarkup(createElement(MenuPlanReview, { ...props, plans: [older, { ...menus[0], status: "FINALIZED" as const }, menus[1]] }));
+    expect(afterChoice).toContain("Other menu options (2)");
+    expect(afterChoice).not.toContain("Earlier menus (");
+  });
+
   it("keeps each menu and its voting and host choice controls available before finalization", () => {
     const html = renderToStaticMarkup(createElement(MenuPlanReview, props));
     expect(html).toContain("Compare menus");

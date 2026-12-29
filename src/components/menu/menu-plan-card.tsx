@@ -60,7 +60,7 @@ export function MenuPlanCard({
       )}
       <div className="card-heading">
         <div>
-          <p className="eyebrow">{featured ? "Chosen for your table" : optionNumber ? `Menu option ${String(optionNumber).padStart(2, "0")}` : "At your table"}</p>
+          <p className="eyebrow">{featured ? "Chosen for your table" : optionNumber ? `Menu option ${String(optionNumber).padStart(2, "0")}` : plan.status === "REJECTED" ? "Earlier menu" : "At your table"}</p>
           <h3>{plan.title}</h3>
         </div>
         {finalized ? (

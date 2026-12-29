@@ -18,6 +18,7 @@ import { eventFormats } from "@/lib/event-formats";
 import { contributionSummary } from "@/lib/menu-presentation";
 import { getRequestActors } from "@/lib/request-actors";
 import { getRoomRevision } from "@/lib/room-revision";
+import { currentMenus } from "@/lib/menu-rounds";
 import { getRoomBundle } from "@/lib/store";
 import { canPerformWorkflowAction } from "@/lib/workflow/state-machine";
 import { MotionScene } from "@/components/layout/motion-scene";
@@ -68,7 +69,7 @@ export default async function RoomPage({ params }: PageProps) {
       <RoomExpiryNotice createdAt={bundle.room.createdAt} dateTime={bundle.room.dateTime} />
       <RoomProgress status={bundle.room.status} guestCount={bundle.guests.length} expectedGuests={bundle.room.expectedGuests} />
       <RoomNavigation active="overview" guestCanViewPreferences={actors.guest?.roomId === bundle.room.id} initialRevision={initialRevision ?? undefined} roomId={bundle.room.id} shareAvailable={shareAvailable} />
-      <RoomNextStep room={bundle.room} guestCount={bundle.guests.length} planCount={bundle.plans.length} isHost={isHost} isRoomGuest={actors.guest?.roomId === bundle.room.id} finalPlanTitle={finalPlan?.title} shoppingCount={bundle.shopping.length} contributions={contributions} />
+      <RoomNextStep room={bundle.room} guestCount={bundle.guests.length} planCount={currentMenus(bundle.plans).length} isHost={isHost} isRoomGuest={actors.guest?.roomId === bundle.room.id} finalPlanTitle={finalPlan?.title} shoppingCount={bundle.shopping.length} contributions={contributions} />
 
       <section className="metric-grid" aria-label="Gathering details" data-reveal>
         <article className="metric-card">

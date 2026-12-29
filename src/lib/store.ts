@@ -37,6 +37,7 @@ import {
 } from "@/lib/guest-session";
 import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
 import { objectionsFromVotes } from "@/lib/menu-engine/vote-objections";
+import { ENOUGH_MENUS } from "@/lib/menu-rounds";
 import { eventFormats } from "@/lib/event-formats";
 import { prisma } from "@/lib/prisma";
 import { generateShoppingList } from "@/lib/shopping-engine/generate-shopping-list";
@@ -843,9 +844,6 @@ export async function generatePlansForRoom(
     };
   });
 }
-
-/** With this many menus a room gets no new round (five rounds of three), so that a room and its page stay small. */
-const ENOUGH_MENUS = 15;
 
 /**
  * Finds up to three menus the group has not seen, while voting is open. The
