@@ -306,6 +306,29 @@ function main(): void {
     }
   }
 
+  console.log("\nHow different the three offered menus are, over the rooms that get three\n");
+  const varietyWidths = [8, 17, 11, 20, 20, 13, 13, 16];
+  printRow(["Format", "Engine", "Rooms with", "Three different", "Same mains", "No main", "Three", "Dishes in the"], varietyWidths);
+  printRow(["", "", "three menus", "sets of mains", "in all three", "twice", "drinks", "three together"], varietyWidths);
+  measuredFormats.forEach((eventType, index) => {
+    for (const name of selected) {
+      const { variety } = formatsByEngine[name][index].results;
+      printRow(
+        [
+          eventFormatLabel(eventType),
+          engines[name].shortLabel,
+          formatNumber(variety.rooms),
+          `${formatNumber(variety.threeSetsOfMains.percent, 1)}%`,
+          `${formatNumber(variety.sameMainsEveryTime.percent, 1)}%`,
+          `${formatNumber(variety.noMainTwice.percent, 1)}%`,
+          `${formatNumber(variety.threeDrinks.percent, 1)}%`,
+          formatNumber(variety.dishes, 1)
+        ],
+        varietyWidths
+      );
+    }
+  });
+
   const formatComparisons: EngineComparison[] = [];
   if (comparingSearch) {
     console.log("\nBranch and bound against trying everything, same rooms, same run\n");

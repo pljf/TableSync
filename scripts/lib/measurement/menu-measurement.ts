@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
-import type { Dish, EventType, GenerateMenuInput, MenuGenerationResult, NoSolutionIssueCode } from "../../../src/lib/domain";
+import type {
+  Dish,
+  EventType,
+  GeneratedPlan,
+  GenerateMenuInput,
+  MenuGenerationResult,
+  NoSolutionIssueCode
+} from "../../../src/lib/domain";
 import { courseSatisfaction, dishPointsForGuest, planSatisfaction } from "../../../src/lib/menu-engine/guest-satisfaction";
 import type { MenuSearchStats } from "../../../src/lib/menu-engine/search-stats";
 import { scaleCatalog } from "./catalogs";
@@ -11,6 +18,18 @@ import { mean, median, percentile, rounded } from "./statistics";
 export type MeasurableMenuEngine = (input: GenerateMenuInput) => {
   result: MenuGenerationResult;
   stats: MenuSearchStats;
+};
+
+/** How different the three menus offered to one room are from each other. */
+export type MenuVariety = {
+  /** How many different sets of main dishes they have: 3 is three different meals, 1 is the same mains every time. */
+  setsOfMains: number;
+  /** True when no main dish is in more than one of them. */
+  noMainTwice: boolean;
+  /** How many different drinks the three menus have. */
+  drinks: number;
+  /** How many different dishes they hold together. */
+  dishes: number;
 };
 
 /** What was recorded for one made-up room. */
@@ -42,11 +61,15 @@ export type CaseMeasurement = {
   topPlanHasDishSomeoneCannotEat: boolean | null;
   /** The top plan's cost as a percentage of the room budget. Null without a plan or without a budget. */
   budgetUsePercent: number | null;
+  /** Null when the room did not get three menus. */
+  variety: MenuVariety | null;
   /** Median wall-clock time of the repeated runs, in milliseconds. Depends on the machine. */
   runtimeMs: number;
   /** A fingerprint of the complete engine answer. Any change in the answer changes it. */
   resultDigest: string;
 };
+
+type ShareOfRooms = { rooms: number; percent: number | null };
 
 export type FormatSummary = {
   eventType: EventType;
@@ -68,6 +91,20 @@ export type FormatSummary = {
     lowestGuestSatisfaction: { mean: number | null; worstRoom: number | null };
     averageGuestSatisfaction: { mean: number | null };
     budgetUsePercent: { mean: number | null; rooms: number };
+    /** How different the offered menus are from each other, over the rooms that got three. */
+    variety: {
+      rooms: number;
+      /** Rooms whose three menus have three different sets of main dishes. */
+      threeSetsOfMains: ShareOfRooms;
+      /** Rooms whose three menus all have the same main dishes. */
+      sameMainsEveryTime: ShareOfRooms;
+      /** Rooms in which no main dish is in more than one of the three menus. */
+      noMainTwice: ShareOfRooms;
+      /** Rooms whose three menus have three different drinks. */
+      threeDrinks: ShareOfRooms;
+      /** Mean number of different dishes in the three menus together. */
+      dishes: number | null;
+    };
     /** One fingerprint for every answer of this format. Two engines with the same value returned identical plans. */
     outputDigest: string;
   };
@@ -153,6 +190,22 @@ export function digestOf(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
+/** Compares the menus offered to one room. Null unless there are three. */
+export function varietyOf(plans: GeneratedPlan[]): MenuVariety | null {
+  if (plans.length !== 3) {
+    return null;
+  }
+  const idsOf = (plan: GeneratedPlan, counts: (dish: Dish) => boolean) =>
+    plan.dishes.map(({ dish }) => dish).filter(counts).map((dish) => dish.id).sort();
+  const mains = plans.map((plan) => idsOf(plan, (dish) => dish.category === "MAIN"));
+  return {
+    setsOfMains: new Set(mains.map((ids) => ids.join("|"))).size,
+    noMainTwice: new Set(mains.flat()).size === mains.flat().length,
+    drinks: new Set(plans.flatMap((plan) => idsOf(plan, (dish) => dish.category === "DRINK"))).size,
+    dishes: new Set(plans.flatMap((plan) => idsOf(plan, () => true))).size
+  };
+}
+
 export type TimingOptions = {
   /** How many times each room is run; the median time is kept. */
   repeats: number;
@@ -220,6 +273,7 @@ export function measureCase(
       ? topDishes.some((dish) => item.guests.some((guest) => dishPointsForGuest(dish, guest) === 0))
       : null,
     budgetUsePercent: topPlan && budget !== undefined ? (topPlan.estimatedCostCents * 100) / budget : null,
+    variety: result.kind === "success" ? varietyOf(result.plans) : null,
     runtimeMs: median(durations)!,
     resultDigest
   };
@@ -237,6 +291,11 @@ export function summarizeFormat(eventType: EventType, measurements: CaseMeasurem
   const lowest = known(measurements.map((item) => item.lowestGuestSatisfaction));
   const lowestByCourse = known(measurements.map((item) => item.lowestCourseSatisfaction));
   const budgetUse = known(measurements.map((item) => item.budgetUsePercent));
+  const varieties = measurements.flatMap((item) => (item.variety ? [item.variety] : []));
+  const shareOfRooms = (counts: (variety: MenuVariety) => boolean): ShareOfRooms => {
+    const rooms = varieties.filter(counts).length;
+    return { rooms, percent: varieties.length === 0 ? null : rounded((rooms * 100) / varieties.length, 1) };
+  };
 
   const noSolutionReasons: Partial<Record<NoSolutionIssueCode, number>> = {};
   for (const reason of measurements.flatMap((item) => item.noSolutionReasons).sort()) {
@@ -278,6 +337,14 @@ export function summarizeFormat(eventType: EventType, measurements: CaseMeasurem
         mean: rounded(mean(known(measurements.map((item) => item.averageGuestSatisfaction))), 2)
       },
       budgetUsePercent: { mean: rounded(mean(budgetUse), 2), rooms: budgetUse.length },
+      variety: {
+        rooms: varieties.length,
+        threeSetsOfMains: shareOfRooms((variety) => variety.setsOfMains === 3),
+        sameMainsEveryTime: shareOfRooms((variety) => variety.setsOfMains === 1),
+        noMainTwice: shareOfRooms((variety) => variety.noMainTwice),
+        threeDrinks: shareOfRooms((variety) => variety.drinks === 3),
+        dishes: rounded(mean(varieties.map((variety) => variety.dishes)), 2)
+      },
       outputDigest: digestOf(measurements.map((item) => `${item.caseId}:${item.resultDigest}`).join("\n"))
     },
     timing: {
