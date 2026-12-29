@@ -1,7 +1,9 @@
 name: CI
 
+# Each commit is checked once: on its pull request, and again when it reaches main.
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
