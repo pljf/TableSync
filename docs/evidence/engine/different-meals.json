@@ -1,0 +1,3879 @@
+{
+  "meta": {
+    "schema": 3,
+    "label": "different-meals",
+    "engines": {
+      "original": "the original engine (tries every combination; ranks by an average of hand-weighted dish scores)",
+      "exhaustive": "exhaustive search (tries every combination; ranks by the least satisfied guest)",
+      "branch-and-bound": "branch and bound (the app's engine; ranks by the least satisfied guest)"
+    },
+    "generatedAt": "2026-12-29T22:51:03.121Z",
+    "commit": "8c1411845d0574a71bef969a008d4eb9b97cede9",
+    "uncommittedChanges": false,
+    "machine": {
+      "node": "v22.24.0",
+      "platform": "linux x64",
+      "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+      "cpuCount": 2,
+      "memoryGb": 8
+    },
+    "settings": {
+      "baseSeed": 20261224,
+      "roomsPerFormat": 300,
+      "timedRunsPerRoom": 5,
+      "growth": {
+        "catalogSizes": [
+          1,
+          2,
+          3,
+          4,
+          6,
+          8
+        ],
+        "roomsPerSize": 5,
+        "timedRunsPerRoom": 3,
+        "singleRunAboveMs": 250,
+        "workLimitForTheReference": 2000000,
+        "timeLimitSeconds": 120,
+        "memoryLimitMb": 4096
+      }
+    },
+    "catalogDishes": 66,
+    "howToRead": [
+      "Rooms, guests and the larger catalogs are made up from a fixed seed. They describe this test workload, not real usage.",
+      "Everything under 'results' is the same on any machine for the same commit, seed and settings.",
+      "Everything under 'timing' depends on the machine. The engines in this file ran in the same process, taking turns room by room, so their timings can be compared with each other.",
+      "Satisfaction and budget use describe the first (top-ranked) plan of each room that got a plan.",
+      "'lowestCourseSatisfaction' and 'averageCourseSatisfaction' count a guest's best dish in every course of the format; this is what the app ranks plans by. 'lowestGuestSatisfaction' and 'averageGuestSatisfaction' count every dish for every guest (the whole table); earlier result files only have these.",
+      "'comparison.search' puts two engines with the same ranking side by side. Equal 'outputDigest' values mean they returned exactly the same answers for every room; this is stated as 'identicalAnswers'.",
+      "'comparison.ranking' puts two engines that allow the same menus but rank them differently side by side, room by room, for the rooms where both returned a plan.",
+      "'possibleMenus' is computed by formula from the catalog; 'combinationsChecked' is the number of complete menus an engine actually examined.",
+      "In 'catalogGrowth' each catalog size ran in its own process. A size that did not finish says why."
+    ],
+    "workloadProfile": {
+      "guestCount": {
+        "min": 2,
+        "max": 10
+      },
+      "extraExpectedGuests": {
+        "probability": 0.3,
+        "min": 1,
+        "max": 3
+      },
+      "dietWeights": [
+        [
+          "OMNIVORE",
+          55
+        ],
+        [
+          "VEGETARIAN",
+          12
+        ],
+        [
+          "VEGAN",
+          8
+        ],
+        [
+          "PESCATARIAN",
+          6
+        ],
+        [
+          "HALAL",
+          7
+        ],
+        [
+          "KOSHER",
+          4
+        ],
+        [
+          "GLUTEN_FREE",
+          8
+        ]
+      ],
+      "spiceWeights": [
+        [
+          "NONE",
+          15
+        ],
+        [
+          "MILD",
+          35
+        ],
+        [
+          "MEDIUM",
+          35
+        ],
+        [
+          "HOT",
+          15
+        ]
+      ],
+      "allergy": {
+        "probability": 0.2,
+        "secondProbability": 0.25,
+        "terms": [
+          "peanut",
+          "nuts",
+          "milk",
+          "egg",
+          "soy",
+          "sesame",
+          "shellfish",
+          "fish",
+          "wheat",
+          "gluten",
+          "mushrooms",
+          "tomato"
+        ]
+      },
+      "likes": {
+        "min": 0,
+        "max": 3
+      },
+      "dislikes": {
+        "min": 0,
+        "max": 2
+      },
+      "foodWords": [
+        "rice",
+        "chicken",
+        "beef",
+        "tofu",
+        "mushrooms",
+        "pasta",
+        "curry",
+        "beans",
+        "chickpeas",
+        "lentils",
+        "salmon",
+        "shrimp",
+        "seafood",
+        "cheese",
+        "avocado",
+        "potatoes",
+        "spinach",
+        "broccoli",
+        "tomato",
+        "cucumber",
+        "corn",
+        "fruit",
+        "apples",
+        "taco",
+        "spicy",
+        "garlic",
+        "noodles",
+        "bread",
+        "coconut",
+        "italian",
+        "mexican",
+        "korean",
+        "chinese",
+        "mediterranean"
+      ],
+      "roomBudget": {
+        "noBudgetProbability": 0.2,
+        "perGuestCents": {
+          "min": 600,
+          "max": 2400,
+          "step": 50
+        }
+      },
+      "guestBudget": {
+        "noLimitProbability": 0.5,
+        "cents": {
+          "min": 1000,
+          "max": 6000,
+          "step": 500
+        }
+      },
+      "canBringProbability": 0.7
+    },
+    "catalogVariation": {
+      "cost": {
+        "minFactor": 0.75,
+        "maxFactor": 1.25,
+        "stepCents": 50,
+        "minimumCents": 100
+      },
+      "prepTime": {
+        "minFactor": 0.7,
+        "maxFactor": 1.3,
+        "minimumMinutes": 1
+      }
+    },
+    "satisfactionScale": {
+      "cannotEat": 0,
+      "canEat": 4,
+      "likedBonus": 2,
+      "dislikedPenalty": 2,
+      "spiceAdjustmentPenalty": 1,
+      "best": 6
+    }
+  },
+  "engines": {
+    "original": {
+      "label": "the original engine (tries every combination; ranks by an average of hand-weighted dish scores)",
+      "formats": [
+        {
+          "eventType": "DINNER",
+          "rooms": 300,
+          "results": {
+            "plansFound": 235,
+            "plansFoundPercent": 78.33,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 32,
+              "GUEST_COVERAGE": 33
+            },
+            "plansPerSolvedRoom": 2.99,
+            "combinationsChecked": {
+              "mean": 8888.8,
+              "median": 5670,
+              "max": 24948,
+              "total": 2666634
+            },
+            "branchesCutPerRoom": {
+              "budget": 0,
+              "coverage": 0,
+              "score": 0,
+              "similar": 0
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 61.17,
+              "worstRoom": 37.5
+            },
+            "averageCourseSatisfaction": {
+              "mean": 68.61
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 53.5,
+              "worstRoom": 33.33
+            },
+            "averageGuestSatisfaction": {
+              "mean": 63.58
+            },
+            "budgetUsePercent": {
+              "mean": 86.15,
+              "rooms": 190
+            },
+            "variety": {
+              "rooms": 232,
+              "threeSetsOfMains": {
+                "rooms": 15,
+                "percent": 6.5
+              },
+              "sameMainsEveryTime": {
+                "rooms": 148,
+                "percent": 63.8
+              },
+              "noMainTwice": {
+                "rooms": 1,
+                "percent": 0.4
+              },
+              "threeDrinks": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "dishes": 7.6
+            },
+            "outputDigest": "917655748cf3eb83ad258bcbe1d9837f4bf52626e6d17cb24f2dff3f71282467"
+          },
+          "timing": {
+            "medianMs": 13.522,
+            "p95Ms": 60.797,
+            "maxMs": 104.145,
+            "totalMs": 6363.147
+          }
+        },
+        {
+          "eventType": "HOTPOT",
+          "rooms": 300,
+          "results": {
+            "plansFound": 131,
+            "plansFoundPercent": 43.67,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 74,
+              "GUEST_COVERAGE": 33,
+              "MISSING_REQUIRED_DISH": 95,
+              "UNSAFE_SHARED_BROTH": 6
+            },
+            "plansPerSolvedRoom": 2.98,
+            "combinationsChecked": {
+              "mean": 11.6,
+              "median": 18,
+              "max": 18,
+              "total": 3474
+            },
+            "branchesCutPerRoom": {
+              "budget": 0,
+              "coverage": 0,
+              "score": 0,
+              "similar": 0
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 62.53,
+              "worstRoom": 38.89
+            },
+            "averageCourseSatisfaction": {
+              "mean": 68.54
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 58.4,
+              "worstRoom": 33.33
+            },
+            "averageGuestSatisfaction": {
+              "mean": 66.38
+            },
+            "budgetUsePercent": {
+              "mean": 79.66,
+              "rooms": 82
+            },
+            "variety": {
+              "rooms": 128,
+              "threeSetsOfMains": {
+                "rooms": 100,
+                "percent": 78.1
+              },
+              "sameMainsEveryTime": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "noMainTwice": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "threeDrinks": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "dishes": 10.87
+            },
+            "outputDigest": "268484c2bbb63ee646b464f079e6e9aee6feb2ec8ff70b3084b17dcb303bce20"
+          },
+          "timing": {
+            "medianMs": 1.542,
+            "p95Ms": 3.356,
+            "maxMs": 7.942,
+            "totalMs": 492.299
+          }
+        },
+        {
+          "eventType": "POTLUCK",
+          "rooms": 300,
+          "results": {
+            "plansFound": 211,
+            "plansFoundPercent": 70.33,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 54,
+              "GUEST_COVERAGE": 26,
+              "MISSING_REQUIRED_DISH": 35
+            },
+            "plansPerSolvedRoom": 3,
+            "combinationsChecked": {
+              "mean": 79.2,
+              "median": 108,
+              "max": 108,
+              "total": 23760
+            },
+            "branchesCutPerRoom": {
+              "budget": 0,
+              "coverage": 0,
+              "score": 0,
+              "similar": 0
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 65.32,
+              "worstRoom": 50
+            },
+            "averageCourseSatisfaction": {
+              "mean": 70.62
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 58.64,
+              "worstRoom": 38.89
+            },
+            "averageGuestSatisfaction": {
+              "mean": 67.42
+            },
+            "budgetUsePercent": {
+              "mean": 68.51,
+              "rooms": 156
+            },
+            "variety": {
+              "rooms": 211,
+              "threeSetsOfMains": {
+                "rooms": 12,
+                "percent": 5.7
+              },
+              "sameMainsEveryTime": {
+                "rooms": 102,
+                "percent": 48.3
+              },
+              "noMainTwice": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "threeDrinks": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "dishes": 7.85
+            },
+            "outputDigest": "671e464ae35104f87a327e6a2c5ae2264320f5a206d069ba4d10306d102d2a61"
+          },
+          "timing": {
+            "medianMs": 1.945,
+            "p95Ms": 4.106,
+            "maxMs": 5.805,
+            "totalMs": 622.11
+          }
+        },
+        {
+          "eventType": "BBQ",
+          "rooms": 300,
+          "results": {
+            "plansFound": 256,
+            "plansFoundPercent": 85.33,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 44
+            },
+            "plansPerSolvedRoom": 3,
+            "combinationsChecked": {
+              "mean": 182.2,
+              "median": 216,
+              "max": 216,
+              "total": 54648
+            },
+            "branchesCutPerRoom": {
+              "budget": 0,
+              "coverage": 0,
+              "score": 0,
+              "similar": 0
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 65.46,
+              "worstRoom": 50
+            },
+            "averageCourseSatisfaction": {
+              "mean": 71.07
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 60.7,
+              "worstRoom": 44.44
+            },
+            "averageGuestSatisfaction": {
+              "mean": 68.03
+            },
+            "budgetUsePercent": {
+              "mean": 69.1,
+              "rooms": 206
+            },
+            "variety": {
+              "rooms": 256,
+              "threeSetsOfMains": {
+                "rooms": 33,
+                "percent": 12.9
+              },
+              "sameMainsEveryTime": {
+                "rooms": 148,
+                "percent": 57.8
+              },
+              "noMainTwice": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "threeDrinks": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "dishes": 7.86
+            },
+            "outputDigest": "b0f3ed0b88420d69f8c728c47f2a1ebe597a66e4669cb4c644a631beb0774d71"
+          },
+          "timing": {
+            "medianMs": 2.96,
+            "p95Ms": 5.701,
+            "maxMs": 7.745,
+            "totalMs": 953.905
+          }
+        },
+        {
+          "eventType": "PICNIC",
+          "rooms": 300,
+          "results": {
+            "plansFound": 252,
+            "plansFoundPercent": 84,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 48
+            },
+            "plansPerSolvedRoom": 3,
+            "combinationsChecked": {
+              "mean": 166.1,
+              "median": 180,
+              "max": 180,
+              "total": 49824
+            },
+            "branchesCutPerRoom": {
+              "budget": 0,
+              "coverage": 0,
+              "score": 0,
+              "similar": 0
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 64.52,
+              "worstRoom": 50
+            },
+            "averageCourseSatisfaction": {
+              "mean": 70.3
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 61.02,
+              "worstRoom": 44.44
+            },
+            "averageGuestSatisfaction": {
+              "mean": 68.12
+            },
+            "budgetUsePercent": {
+              "mean": 69.27,
+              "rooms": 189
+            },
+            "variety": {
+              "rooms": 252,
+              "threeSetsOfMains": {
+                "rooms": 67,
+                "percent": 26.6
+              },
+              "sameMainsEveryTime": {
+                "rooms": 81,
+                "percent": 32.1
+              },
+              "noMainTwice": {
+                "rooms": 3,
+                "percent": 1.2
+              },
+              "threeDrinks": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "dishes": 7.21
+            },
+            "outputDigest": "d77820937f0c17b1b2e71086d68df29578b5fa6bc6e5cfb425a589ad383b80e5"
+          },
+          "timing": {
+            "medianMs": 2.33,
+            "p95Ms": 4.691,
+            "maxMs": 9.916,
+            "totalMs": 760.259
+          }
+        },
+        {
+          "eventType": "BRUNCH",
+          "rooms": 300,
+          "results": {
+            "plansFound": 258,
+            "plansFoundPercent": 86,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 42
+            },
+            "plansPerSolvedRoom": 3,
+            "combinationsChecked": {
+              "mean": 86.6,
+              "median": 72,
+              "max": 120,
+              "total": 25980
+            },
+            "branchesCutPerRoom": {
+              "budget": 0,
+              "coverage": 0,
+              "score": 0,
+              "similar": 0
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 64.9,
+              "worstRoom": 55.56
+            },
+            "averageCourseSatisfaction": {
+              "mean": 70.97
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 60.45,
+              "worstRoom": 40
+            },
+            "averageGuestSatisfaction": {
+              "mean": 68.37
+            },
+            "budgetUsePercent": {
+              "mean": 60.45,
+              "rooms": 194
+            },
+            "variety": {
+              "rooms": 258,
+              "threeSetsOfMains": {
+                "rooms": 65,
+                "percent": 25.2
+              },
+              "sameMainsEveryTime": {
+                "rooms": 61,
+                "percent": 23.6
+              },
+              "noMainTwice": {
+                "rooms": 9,
+                "percent": 3.5
+              },
+              "threeDrinks": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "dishes": 6.26
+            },
+            "outputDigest": "b1ad3a36eb1e45a50cfa2e81e96e80bcd8e3f850d4c236629b997c61b71119c5"
+          },
+          "timing": {
+            "medianMs": 1.73,
+            "p95Ms": 3.391,
+            "maxMs": 5.007,
+            "totalMs": 555.13
+          }
+        },
+        {
+          "eventType": "OTHER",
+          "rooms": 300,
+          "results": {
+            "plansFound": 238,
+            "plansFoundPercent": 79.33,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 37,
+              "GUEST_COVERAGE": 25
+            },
+            "plansPerSolvedRoom": 2.98,
+            "combinationsChecked": {
+              "mean": 141.2,
+              "median": 180,
+              "max": 180,
+              "total": 42345
+            },
+            "branchesCutPerRoom": {
+              "budget": 0,
+              "coverage": 0,
+              "score": 0,
+              "similar": 0
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 62.71,
+              "worstRoom": 41.67
+            },
+            "averageCourseSatisfaction": {
+              "mean": 70.94
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 58.97,
+              "worstRoom": 40
+            },
+            "averageGuestSatisfaction": {
+              "mean": 69.17
+            },
+            "budgetUsePercent": {
+              "mean": 63.46,
+              "rooms": 177
+            },
+            "variety": {
+              "rooms": 233,
+              "threeSetsOfMains": {
+                "rooms": 37,
+                "percent": 15.9
+              },
+              "sameMainsEveryTime": {
+                "rooms": 81,
+                "percent": 34.8
+              },
+              "noMainTwice": {
+                "rooms": 4,
+                "percent": 1.7
+              },
+              "threeDrinks": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "dishes": 6.34
+            },
+            "outputDigest": "5c0a95ea019e29534e6aa6d72b30962362b991477eb36cd7d3d9e53b8990de6b"
+          },
+          "timing": {
+            "medianMs": 2.257,
+            "p95Ms": 4.51,
+            "maxMs": 7.452,
+            "totalMs": 708.539
+          }
+        }
+      ],
+      "catalogGrowth": []
+    },
+    "exhaustive": {
+      "label": "exhaustive search (tries every combination; ranks by the least satisfied guest)",
+      "formats": [
+        {
+          "eventType": "DINNER",
+          "rooms": 300,
+          "results": {
+            "plansFound": 235,
+            "plansFoundPercent": 78.33,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 32,
+              "GUEST_COVERAGE": 33
+            },
+            "plansPerSolvedRoom": 2.99,
+            "combinationsChecked": {
+              "mean": 8888.8,
+              "median": 5670,
+              "max": 24948,
+              "total": 2666634
+            },
+            "branchesCutPerRoom": {
+              "budget": 0,
+              "coverage": 0,
+              "score": 0,
+              "similar": 0
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 63.78,
+              "worstRoom": 37.5
+            },
+            "averageCourseSatisfaction": {
+              "mean": 69.97
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 58.23,
+              "worstRoom": 38.89
+            },
+            "averageGuestSatisfaction": {
+              "mean": 67.11
+            },
+            "budgetUsePercent": {
+              "mean": 82.6,
+              "rooms": 190
+            },
+            "variety": {
+              "rooms": 232,
+              "threeSetsOfMains": {
+                "rooms": 216,
+                "percent": 93.1
+              },
+              "sameMainsEveryTime": {
+                "rooms": 6,
+                "percent": 2.6
+              },
+              "noMainTwice": {
+                "rooms": 87,
+                "percent": 37.5
+              },
+              "threeDrinks": {
+                "rooms": 184,
+                "percent": 79.3
+              },
+              "dishes": 11.66
+            },
+            "outputDigest": "f4825d1096aa611fc59b58e0bda0abcf818ae55fad58a2087fca81134f0bc5fb"
+          },
+          "timing": {
+            "medianMs": 30.775,
+            "p95Ms": 163.732,
+            "maxMs": 342.324,
+            "totalMs": 14442.112
+          }
+        },
+        {
+          "eventType": "HOTPOT",
+          "rooms": 300,
+          "results": {
+            "plansFound": 131,
+            "plansFoundPercent": 43.67,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 74,
+              "GUEST_COVERAGE": 33,
+              "MISSING_REQUIRED_DISH": 95,
+              "UNSAFE_SHARED_BROTH": 6
+            },
+            "plansPerSolvedRoom": 2.98,
+            "combinationsChecked": {
+              "mean": 11.6,
+              "median": 18,
+              "max": 18,
+              "total": 3474
+            },
+            "branchesCutPerRoom": {
+              "budget": 0,
+              "coverage": 0,
+              "score": 0,
+              "similar": 0
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 62.85,
+              "worstRoom": 38.89
+            },
+            "averageCourseSatisfaction": {
+              "mean": 68.52
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 58.57,
+              "worstRoom": 33.33
+            },
+            "averageGuestSatisfaction": {
+              "mean": 66.37
+            },
+            "budgetUsePercent": {
+              "mean": 77.02,
+              "rooms": 82
+            },
+            "variety": {
+              "rooms": 128,
+              "threeSetsOfMains": {
+                "rooms": 98,
+                "percent": 76.6
+              },
+              "sameMainsEveryTime": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "noMainTwice": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "threeDrinks": {
+                "rooms": 127,
+                "percent": 99.2
+              },
+              "dishes": 12.72
+            },
+            "outputDigest": "589be91a045cfc59f39ecd2f73a9583ad42dba5f0ccdf4cffc2b6becae5e748a"
+          },
+          "timing": {
+            "medianMs": 1.196,
+            "p95Ms": 2.528,
+            "maxMs": 3.382,
+            "totalMs": 377.249
+          }
+        },
+        {
+          "eventType": "POTLUCK",
+          "rooms": 300,
+          "results": {
+            "plansFound": 211,
+            "plansFoundPercent": 70.33,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 54,
+              "GUEST_COVERAGE": 26,
+              "MISSING_REQUIRED_DISH": 35
+            },
+            "plansPerSolvedRoom": 3,
+            "combinationsChecked": {
+              "mean": 79.2,
+              "median": 108,
+              "max": 108,
+              "total": 23760
+            },
+            "branchesCutPerRoom": {
+              "budget": 0,
+              "coverage": 0,
+              "score": 0,
+              "similar": 0
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 65.84,
+              "worstRoom": 58.33
+            },
+            "averageCourseSatisfaction": {
+              "mean": 70.73
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 60.4,
+              "worstRoom": 44.44
+            },
+            "averageGuestSatisfaction": {
+              "mean": 68.02
+            },
+            "budgetUsePercent": {
+              "mean": 66.47,
+              "rooms": 156
+            },
+            "variety": {
+              "rooms": 211,
+              "threeSetsOfMains": {
+                "rooms": 208,
+                "percent": 98.6
+              },
+              "sameMainsEveryTime": {
+                "rooms": 3,
+                "percent": 1.4
+              },
+              "noMainTwice": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "threeDrinks": {
+                "rooms": 202,
+                "percent": 95.7
+              },
+              "dishes": 10.89
+            },
+            "outputDigest": "88d989b6be9bb429b07582adf6692abca7213f9461ba25465b273b46aa9afb66"
+          },
+          "timing": {
+            "medianMs": 2.179,
+            "p95Ms": 4.171,
+            "maxMs": 5.838,
+            "totalMs": 686.678
+          }
+        },
+        {
+          "eventType": "BBQ",
+          "rooms": 300,
+          "results": {
+            "plansFound": 256,
+            "plansFoundPercent": 85.33,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 44
+            },
+            "plansPerSolvedRoom": 3,
+            "combinationsChecked": {
+              "mean": 182.2,
+              "median": 216,
+              "max": 216,
+              "total": 54648
+            },
+            "branchesCutPerRoom": {
+              "budget": 0,
+              "coverage": 0,
+              "score": 0,
+              "similar": 0
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 66.57,
+              "worstRoom": 58.33
+            },
+            "averageCourseSatisfaction": {
+              "mean": 71.27
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 62.67,
+              "worstRoom": 50
+            },
+            "averageGuestSatisfaction": {
+              "mean": 69.06
+            },
+            "budgetUsePercent": {
+              "mean": 67.25,
+              "rooms": 206
+            },
+            "variety": {
+              "rooms": 256,
+              "threeSetsOfMains": {
+                "rooms": 245,
+                "percent": 95.7
+              },
+              "sameMainsEveryTime": {
+                "rooms": 6,
+                "percent": 2.3
+              },
+              "noMainTwice": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "threeDrinks": {
+                "rooms": 227,
+                "percent": 88.7
+              },
+              "dishes": 11.04
+            },
+            "outputDigest": "fcab570aa7a0e9efb9d90e6e91df4a7b6b36f9f5e00ce015d0656f857998d0ae"
+          },
+          "timing": {
+            "medianMs": 4.167,
+            "p95Ms": 6.782,
+            "maxMs": 9.541,
+            "totalMs": 1304.688
+          }
+        },
+        {
+          "eventType": "PICNIC",
+          "rooms": 300,
+          "results": {
+            "plansFound": 252,
+            "plansFoundPercent": 84,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 48
+            },
+            "plansPerSolvedRoom": 3,
+            "combinationsChecked": {
+              "mean": 166.1,
+              "median": 180,
+              "max": 180,
+              "total": 49824
+            },
+            "branchesCutPerRoom": {
+              "budget": 0,
+              "coverage": 0,
+              "score": 0,
+              "similar": 0
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 66.04,
+              "worstRoom": 58.33
+            },
+            "averageCourseSatisfaction": {
+              "mean": 70.75
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 62.39,
+              "worstRoom": 50
+            },
+            "averageGuestSatisfaction": {
+              "mean": 68.54
+            },
+            "budgetUsePercent": {
+              "mean": 67.88,
+              "rooms": 189
+            },
+            "variety": {
+              "rooms": 252,
+              "threeSetsOfMains": {
+                "rooms": 246,
+                "percent": 97.6
+              },
+              "sameMainsEveryTime": {
+                "rooms": 2,
+                "percent": 0.8
+              },
+              "noMainTwice": {
+                "rooms": 72,
+                "percent": 28.6
+              },
+              "threeDrinks": {
+                "rooms": 226,
+                "percent": 89.7
+              },
+              "dishes": 10.65
+            },
+            "outputDigest": "397fed90cba6c269f0043ef3348cefa23d606c31bf3cfb785ec42e151a78caa5"
+          },
+          "timing": {
+            "medianMs": 3.257,
+            "p95Ms": 5.373,
+            "maxMs": 9.624,
+            "totalMs": 1012.759
+          }
+        },
+        {
+          "eventType": "BRUNCH",
+          "rooms": 300,
+          "results": {
+            "plansFound": 258,
+            "plansFoundPercent": 86,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 42
+            },
+            "plansPerSolvedRoom": 3,
+            "combinationsChecked": {
+              "mean": 86.6,
+              "median": 72,
+              "max": 120,
+              "total": 25980
+            },
+            "branchesCutPerRoom": {
+              "budget": 0,
+              "coverage": 0,
+              "score": 0,
+              "similar": 0
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 66.11,
+              "worstRoom": 55.56
+            },
+            "averageCourseSatisfaction": {
+              "mean": 71.3
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 61.82,
+              "worstRoom": 46.67
+            },
+            "averageGuestSatisfaction": {
+              "mean": 68.67
+            },
+            "budgetUsePercent": {
+              "mean": 60.27,
+              "rooms": 194
+            },
+            "variety": {
+              "rooms": 258,
+              "threeSetsOfMains": {
+                "rooms": 242,
+                "percent": 93.8
+              },
+              "sameMainsEveryTime": {
+                "rooms": 4,
+                "percent": 1.6
+              },
+              "noMainTwice": {
+                "rooms": 90,
+                "percent": 34.9
+              },
+              "threeDrinks": {
+                "rooms": 246,
+                "percent": 95.3
+              },
+              "dishes": 9.18
+            },
+            "outputDigest": "f4d8121356dea75844f1260d3113f3c1e9b10d38582ecdf2619d38fada32ebad"
+          },
+          "timing": {
+            "medianMs": 2.021,
+            "p95Ms": 3.407,
+            "maxMs": 5.796,
+            "totalMs": 627.562
+          }
+        },
+        {
+          "eventType": "OTHER",
+          "rooms": 300,
+          "results": {
+            "plansFound": 238,
+            "plansFoundPercent": 79.33,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 37,
+              "GUEST_COVERAGE": 25
+            },
+            "plansPerSolvedRoom": 2.98,
+            "combinationsChecked": {
+              "mean": 141.2,
+              "median": 180,
+              "max": 180,
+              "total": 42345
+            },
+            "branchesCutPerRoom": {
+              "budget": 0,
+              "coverage": 0,
+              "score": 0,
+              "similar": 0
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 64.81,
+              "worstRoom": 50
+            },
+            "averageCourseSatisfaction": {
+              "mean": 71.19
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 60.95,
+              "worstRoom": 40
+            },
+            "averageGuestSatisfaction": {
+              "mean": 69.25
+            },
+            "budgetUsePercent": {
+              "mean": 61.43,
+              "rooms": 177
+            },
+            "variety": {
+              "rooms": 233,
+              "threeSetsOfMains": {
+                "rooms": 229,
+                "percent": 98.3
+              },
+              "sameMainsEveryTime": {
+                "rooms": 2,
+                "percent": 0.9
+              },
+              "noMainTwice": {
+                "rooms": 42,
+                "percent": 18
+              },
+              "threeDrinks": {
+                "rooms": 216,
+                "percent": 92.7
+              },
+              "dishes": 9.65
+            },
+            "outputDigest": "5e12364cef343acc43bcc692598320b8916c917b21c077248044da9d2eb4d0fa"
+          },
+          "timing": {
+            "medianMs": 2.797,
+            "p95Ms": 4.949,
+            "maxMs": 7.281,
+            "totalMs": 876.463
+          }
+        }
+      ],
+      "catalogGrowth": [
+        {
+          "eventType": "DINNER",
+          "points": [
+            {
+              "finished": true,
+              "eventType": "DINNER",
+              "catalogSize": 1,
+              "dishes": 66,
+              "possibleMenus": 24948,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 12900.6,
+                "max": 24948
+              },
+              "timing": {
+                "medianMs": 175.711,
+                "maxMs": 317.324,
+                "totalMs": 753.752
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "DINNER",
+              "catalogSize": 2,
+              "dishes": 132,
+              "possibleMenus": 1519518,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 789756,
+                "max": 1519518
+              },
+              "timing": {
+                "medianMs": 13728.832,
+                "maxMs": 25425.862,
+                "totalMs": 55928.626
+              }
+            },
+            {
+              "finished": false,
+              "eventType": "DINNER",
+              "catalogSize": 3,
+              "dishes": 198,
+              "possibleMenus": 16964640,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            },
+            {
+              "finished": false,
+              "eventType": "DINNER",
+              "catalogSize": 4,
+              "dishes": 264,
+              "possibleMenus": 94303440,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            },
+            {
+              "finished": false,
+              "eventType": "DINNER",
+              "catalogSize": 6,
+              "dishes": 396,
+              "possibleMenus": 1062248418,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            },
+            {
+              "finished": false,
+              "eventType": "DINNER",
+              "catalogSize": 8,
+              "dishes": 528,
+              "possibleMenus": 5934149760,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            }
+          ]
+        },
+        {
+          "eventType": "HOTPOT",
+          "points": [
+            {
+              "finished": true,
+              "eventType": "HOTPOT",
+              "catalogSize": 1,
+              "dishes": 66,
+              "possibleMenus": 18,
+              "rooms": 5,
+              "plansFound": 2,
+              "combinationsChecked": {
+                "mean": 10.8,
+                "max": 18
+              },
+              "timing": {
+                "medianMs": 2.874,
+                "maxMs": 4.664,
+                "totalMs": 13.341
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "HOTPOT",
+              "catalogSize": 2,
+              "dishes": 132,
+              "possibleMenus": 25920,
+              "rooms": 5,
+              "plansFound": 2,
+              "combinationsChecked": {
+                "mean": 15552,
+                "max": 25920
+              },
+              "timing": {
+                "medianMs": 102.769,
+                "maxMs": 706.691,
+                "totalMs": 1114.142
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "HOTPOT",
+              "catalogSize": 3,
+              "dishes": 198,
+              "possibleMenus": 1312200,
+              "rooms": 5,
+              "plansFound": 2,
+              "combinationsChecked": {
+                "mean": 787320,
+                "max": 1312200
+              },
+              "timing": {
+                "medianMs": 6598.038,
+                "maxMs": 31399.643,
+                "totalMs": 50746.997
+              }
+            },
+            {
+              "finished": false,
+              "eventType": "HOTPOT",
+              "catalogSize": 4,
+              "dishes": 264,
+              "possibleMenus": 19869696,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            },
+            {
+              "finished": false,
+              "eventType": "HOTPOT",
+              "catalogSize": 6,
+              "dishes": 396,
+              "possibleMenus": 863742528,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            },
+            {
+              "finished": false,
+              "eventType": "HOTPOT",
+              "catalogSize": 8,
+              "dishes": 528,
+              "possibleMenus": 12209356800,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            }
+          ]
+        },
+        {
+          "eventType": "POTLUCK",
+          "points": [
+            {
+              "finished": true,
+              "eventType": "POTLUCK",
+              "catalogSize": 1,
+              "dishes": 66,
+              "possibleMenus": 108,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 75.6,
+                "max": 108
+              },
+              "timing": {
+                "medianMs": 6.291,
+                "maxMs": 9.842,
+                "totalMs": 31.788
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "POTLUCK",
+              "catalogSize": 2,
+              "dishes": 132,
+              "possibleMenus": 10080,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 7200,
+                "max": 10080
+              },
+              "timing": {
+                "medianMs": 65.539,
+                "maxMs": 284.373,
+                "totalMs": 528.268
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "POTLUCK",
+              "catalogSize": 3,
+              "dishes": 198,
+              "possibleMenus": 128304,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 92145.6,
+                "max": 128304
+              },
+              "timing": {
+                "medianMs": 655.168,
+                "maxMs": 2168.096,
+                "totalMs": 4872.233
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "POTLUCK",
+              "catalogSize": 4,
+              "dishes": 264,
+              "possibleMenus": 760320,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 547430.4,
+                "max": 760320
+              },
+              "timing": {
+                "medianMs": 4566.424,
+                "maxMs": 12319.287,
+                "totalMs": 30829.143
+              }
+            },
+            {
+              "finished": false,
+              "eventType": "POTLUCK",
+              "catalogSize": 6,
+              "dishes": 396,
+              "possibleMenus": 9121248,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            },
+            {
+              "finished": false,
+              "eventType": "POTLUCK",
+              "catalogSize": 8,
+              "dishes": 528,
+              "possibleMenus": 52568064,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            }
+          ]
+        },
+        {
+          "eventType": "BBQ",
+          "points": [
+            {
+              "finished": true,
+              "eventType": "BBQ",
+              "catalogSize": 1,
+              "dishes": 66,
+              "possibleMenus": 216,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 151.2,
+                "max": 216
+              },
+              "timing": {
+                "medianMs": 9.821,
+                "maxMs": 21.124,
+                "totalMs": 60.596
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BBQ",
+              "catalogSize": 2,
+              "dishes": 132,
+              "possibleMenus": 18816,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 13574.4,
+                "max": 18816
+              },
+              "timing": {
+                "medianMs": 237.038,
+                "maxMs": 458.417,
+                "totalMs": 1381.207
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BBQ",
+              "catalogSize": 3,
+              "dishes": 198,
+              "possibleMenus": 235224,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 171072,
+                "max": 235224
+              },
+              "timing": {
+                "medianMs": 2726.71,
+                "maxMs": 5308.324,
+                "totalMs": 16264.821
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BBQ",
+              "catalogSize": 4,
+              "dishes": 264,
+              "possibleMenus": 1382400,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 1009152,
+                "max": 1382400
+              },
+              "timing": {
+                "medianMs": 18264.486,
+                "maxMs": 35251.365,
+                "totalMs": 108466.689
+              }
+            },
+            {
+              "finished": false,
+              "eventType": "BBQ",
+              "catalogSize": 6,
+              "dishes": 396,
+              "possibleMenus": 16454016,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            },
+            {
+              "finished": false,
+              "eventType": "BBQ",
+              "catalogSize": 8,
+              "dishes": 528,
+              "possibleMenus": 94470144,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            }
+          ]
+        },
+        {
+          "eventType": "PICNIC",
+          "points": [
+            {
+              "finished": true,
+              "eventType": "PICNIC",
+              "catalogSize": 1,
+              "dishes": 66,
+              "possibleMenus": 180,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 151.2,
+                "max": 180
+              },
+              "timing": {
+                "medianMs": 5.334,
+                "maxMs": 10.036,
+                "totalMs": 30.355
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "PICNIC",
+              "catalogSize": 2,
+              "dishes": 132,
+              "possibleMenus": 12960,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 10800,
+                "max": 12960
+              },
+              "timing": {
+                "medianMs": 103.651,
+                "maxMs": 274.756,
+                "totalMs": 724.541
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "PICNIC",
+              "catalogSize": 3,
+              "dishes": 198,
+              "possibleMenus": 151632,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 125971.2,
+                "max": 151632
+              },
+              "timing": {
+                "medianMs": 1180.57,
+                "maxMs": 2477.774,
+                "totalMs": 7789.772
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "PICNIC",
+              "catalogSize": 4,
+              "dishes": 264,
+              "possibleMenus": 861696,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 714700.8,
+                "max": 861696
+              },
+              "timing": {
+                "medianMs": 8235.45,
+                "maxMs": 16388.793,
+                "totalMs": 50462.846
+              }
+            },
+            {
+              "finished": false,
+              "eventType": "PICNIC",
+              "catalogSize": 6,
+              "dishes": 396,
+              "possibleMenus": 9914400,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            },
+            {
+              "finished": false,
+              "eventType": "PICNIC",
+              "catalogSize": 8,
+              "dishes": 528,
+              "possibleMenus": 55959552,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            }
+          ]
+        },
+        {
+          "eventType": "BRUNCH",
+          "points": [
+            {
+              "finished": true,
+              "eventType": "BRUNCH",
+              "catalogSize": 1,
+              "dishes": 66,
+              "possibleMenus": 120,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 103.2,
+                "max": 120
+              },
+              "timing": {
+                "medianMs": 6.398,
+                "maxMs": 7.793,
+                "totalMs": 33.738
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BRUNCH",
+              "catalogSize": 2,
+              "dishes": 132,
+              "possibleMenus": 3456,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 2966.4,
+                "max": 3456
+              },
+              "timing": {
+                "medianMs": 65.598,
+                "maxMs": 101.729,
+                "totalMs": 327.336
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BRUNCH",
+              "catalogSize": 3,
+              "dishes": 198,
+              "possibleMenus": 25272,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 21675.6,
+                "max": 25272
+              },
+              "timing": {
+                "medianMs": 438.344,
+                "maxMs": 594.878,
+                "totalMs": 2027.146
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BRUNCH",
+              "catalogSize": 4,
+              "dishes": 264,
+              "possibleMenus": 104448,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 89548.8,
+                "max": 104448
+              },
+              "timing": {
+                "medianMs": 1747.815,
+                "maxMs": 2059.824,
+                "totalMs": 7882.246
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BRUNCH",
+              "catalogSize": 6,
+              "dishes": 396,
+              "possibleMenus": 777600,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 666403.2,
+                "max": 777600
+              },
+              "timing": {
+                "medianMs": 15456.924,
+                "maxMs": 17109.271,
+                "totalMs": 65014.768
+              }
+            },
+            {
+              "finished": false,
+              "eventType": "BRUNCH",
+              "catalogSize": 8,
+              "dishes": 528,
+              "possibleMenus": 3244032,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            }
+          ]
+        },
+        {
+          "eventType": "OTHER",
+          "points": [
+            {
+              "finished": true,
+              "eventType": "OTHER",
+              "catalogSize": 1,
+              "dishes": 66,
+              "possibleMenus": 180,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 151.2,
+                "max": 180
+              },
+              "timing": {
+                "medianMs": 10.275,
+                "maxMs": 12.231,
+                "totalMs": 48.38
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "OTHER",
+              "catalogSize": 2,
+              "dishes": 132,
+              "possibleMenus": 5184,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 4320,
+                "max": 5184
+              },
+              "timing": {
+                "medianMs": 69.411,
+                "maxMs": 90.881,
+                "totalMs": 343.521
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "OTHER",
+              "catalogSize": 3,
+              "dishes": 198,
+              "possibleMenus": 37908,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 31492.8,
+                "max": 37908
+              },
+              "timing": {
+                "medianMs": 426.926,
+                "maxMs": 642.893,
+                "totalMs": 2259.457
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "OTHER",
+              "catalogSize": 4,
+              "dishes": 264,
+              "possibleMenus": 156672,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 129945.6,
+                "max": 156672
+              },
+              "timing": {
+                "medianMs": 1698.239,
+                "maxMs": 3562.781,
+                "totalMs": 9931.702
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "OTHER",
+              "catalogSize": 6,
+              "dishes": 396,
+              "possibleMenus": 1166400,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 965779.2,
+                "max": 1166400
+              },
+              "timing": {
+                "medianMs": 13835.262,
+                "maxMs": 28989.868,
+                "totalMs": 80395.25
+              }
+            },
+            {
+              "finished": false,
+              "eventType": "OTHER",
+              "catalogSize": 8,
+              "dishes": 528,
+              "possibleMenus": 4866048,
+              "reason": "not run: above the limit of 2,000,000 possible menus"
+            }
+          ]
+        }
+      ]
+    },
+    "branch-and-bound": {
+      "label": "branch and bound (the app's engine; ranks by the least satisfied guest)",
+      "formats": [
+        {
+          "eventType": "DINNER",
+          "rooms": 300,
+          "results": {
+            "plansFound": 235,
+            "plansFoundPercent": 78.33,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 32,
+              "GUEST_COVERAGE": 33
+            },
+            "plansPerSolvedRoom": 2.99,
+            "combinationsChecked": {
+              "mean": 32.6,
+              "median": 21,
+              "max": 538,
+              "total": 9777
+            },
+            "branchesCutPerRoom": {
+              "budget": 51.7,
+              "coverage": 26.2,
+              "score": 15.4,
+              "similar": 33.2
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 63.78,
+              "worstRoom": 37.5
+            },
+            "averageCourseSatisfaction": {
+              "mean": 69.97
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 58.23,
+              "worstRoom": 38.89
+            },
+            "averageGuestSatisfaction": {
+              "mean": 67.11
+            },
+            "budgetUsePercent": {
+              "mean": 82.6,
+              "rooms": 190
+            },
+            "variety": {
+              "rooms": 232,
+              "threeSetsOfMains": {
+                "rooms": 216,
+                "percent": 93.1
+              },
+              "sameMainsEveryTime": {
+                "rooms": 6,
+                "percent": 2.6
+              },
+              "noMainTwice": {
+                "rooms": 87,
+                "percent": 37.5
+              },
+              "threeDrinks": {
+                "rooms": 184,
+                "percent": 79.3
+              },
+              "dishes": 11.66
+            },
+            "outputDigest": "f4825d1096aa611fc59b58e0bda0abcf818ae55fad58a2087fca81134f0bc5fb"
+          },
+          "timing": {
+            "medianMs": 2.71,
+            "p95Ms": 6.431,
+            "maxMs": 10.161,
+            "totalMs": 917.453
+          }
+        },
+        {
+          "eventType": "HOTPOT",
+          "rooms": 300,
+          "results": {
+            "plansFound": 131,
+            "plansFoundPercent": 43.67,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 74,
+              "GUEST_COVERAGE": 33,
+              "MISSING_REQUIRED_DISH": 95,
+              "UNSAFE_SHARED_BROTH": 6
+            },
+            "plansPerSolvedRoom": 2.98,
+            "combinationsChecked": {
+              "mean": 3,
+              "median": 2,
+              "max": 11,
+              "total": 899
+            },
+            "branchesCutPerRoom": {
+              "budget": 1.7,
+              "coverage": 2.4,
+              "score": 1.1,
+              "similar": 5.4
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 62.85,
+              "worstRoom": 38.89
+            },
+            "averageCourseSatisfaction": {
+              "mean": 68.52
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 58.57,
+              "worstRoom": 33.33
+            },
+            "averageGuestSatisfaction": {
+              "mean": 66.37
+            },
+            "budgetUsePercent": {
+              "mean": 77.02,
+              "rooms": 82
+            },
+            "variety": {
+              "rooms": 128,
+              "threeSetsOfMains": {
+                "rooms": 98,
+                "percent": 76.6
+              },
+              "sameMainsEveryTime": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "noMainTwice": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "threeDrinks": {
+                "rooms": 127,
+                "percent": 99.2
+              },
+              "dishes": 12.72
+            },
+            "outputDigest": "589be91a045cfc59f39ecd2f73a9583ad42dba5f0ccdf4cffc2b6becae5e748a"
+          },
+          "timing": {
+            "medianMs": 1.123,
+            "p95Ms": 2.478,
+            "maxMs": 8.648,
+            "totalMs": 366.352
+          }
+        },
+        {
+          "eventType": "POTLUCK",
+          "rooms": 300,
+          "results": {
+            "plansFound": 211,
+            "plansFoundPercent": 70.33,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 54,
+              "GUEST_COVERAGE": 26,
+              "MISSING_REQUIRED_DISH": 35
+            },
+            "plansPerSolvedRoom": 3,
+            "combinationsChecked": {
+              "mean": 4.3,
+              "median": 4,
+              "max": 19,
+              "total": 1299
+            },
+            "branchesCutPerRoom": {
+              "budget": 0.9,
+              "coverage": 0.3,
+              "score": 4.8,
+              "similar": 11.4
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 65.84,
+              "worstRoom": 58.33
+            },
+            "averageCourseSatisfaction": {
+              "mean": 70.73
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 60.4,
+              "worstRoom": 44.44
+            },
+            "averageGuestSatisfaction": {
+              "mean": 68.02
+            },
+            "budgetUsePercent": {
+              "mean": 66.47,
+              "rooms": 156
+            },
+            "variety": {
+              "rooms": 211,
+              "threeSetsOfMains": {
+                "rooms": 208,
+                "percent": 98.6
+              },
+              "sameMainsEveryTime": {
+                "rooms": 3,
+                "percent": 1.4
+              },
+              "noMainTwice": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "threeDrinks": {
+                "rooms": 202,
+                "percent": 95.7
+              },
+              "dishes": 10.89
+            },
+            "outputDigest": "88d989b6be9bb429b07582adf6692abca7213f9461ba25465b273b46aa9afb66"
+          },
+          "timing": {
+            "medianMs": 1.18,
+            "p95Ms": 2.823,
+            "maxMs": 3.513,
+            "totalMs": 398.859
+          }
+        },
+        {
+          "eventType": "BBQ",
+          "rooms": 300,
+          "results": {
+            "plansFound": 256,
+            "plansFoundPercent": 85.33,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 44
+            },
+            "plansPerSolvedRoom": 3,
+            "combinationsChecked": {
+              "mean": 6.1,
+              "median": 5,
+              "max": 27,
+              "total": 1832
+            },
+            "branchesCutPerRoom": {
+              "budget": 2.3,
+              "coverage": 0,
+              "score": 8.2,
+              "similar": 14.9
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 66.57,
+              "worstRoom": 58.33
+            },
+            "averageCourseSatisfaction": {
+              "mean": 71.27
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 62.67,
+              "worstRoom": 50
+            },
+            "averageGuestSatisfaction": {
+              "mean": 69.06
+            },
+            "budgetUsePercent": {
+              "mean": 67.25,
+              "rooms": 206
+            },
+            "variety": {
+              "rooms": 256,
+              "threeSetsOfMains": {
+                "rooms": 245,
+                "percent": 95.7
+              },
+              "sameMainsEveryTime": {
+                "rooms": 6,
+                "percent": 2.3
+              },
+              "noMainTwice": {
+                "rooms": 0,
+                "percent": 0
+              },
+              "threeDrinks": {
+                "rooms": 227,
+                "percent": 88.7
+              },
+              "dishes": 11.04
+            },
+            "outputDigest": "fcab570aa7a0e9efb9d90e6e91df4a7b6b36f9f5e00ce015d0656f857998d0ae"
+          },
+          "timing": {
+            "medianMs": 1.245,
+            "p95Ms": 3.086,
+            "maxMs": 4.957,
+            "totalMs": 444.905
+          }
+        },
+        {
+          "eventType": "PICNIC",
+          "rooms": 300,
+          "results": {
+            "plansFound": 252,
+            "plansFoundPercent": 84,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 48
+            },
+            "plansPerSolvedRoom": 3,
+            "combinationsChecked": {
+              "mean": 5.9,
+              "median": 5,
+              "max": 30,
+              "total": 1776
+            },
+            "branchesCutPerRoom": {
+              "budget": 2.1,
+              "coverage": 2.5,
+              "score": 7.8,
+              "similar": 16.8
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 66.04,
+              "worstRoom": 58.33
+            },
+            "averageCourseSatisfaction": {
+              "mean": 70.75
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 62.39,
+              "worstRoom": 50
+            },
+            "averageGuestSatisfaction": {
+              "mean": 68.54
+            },
+            "budgetUsePercent": {
+              "mean": 67.88,
+              "rooms": 189
+            },
+            "variety": {
+              "rooms": 252,
+              "threeSetsOfMains": {
+                "rooms": 246,
+                "percent": 97.6
+              },
+              "sameMainsEveryTime": {
+                "rooms": 2,
+                "percent": 0.8
+              },
+              "noMainTwice": {
+                "rooms": 72,
+                "percent": 28.6
+              },
+              "threeDrinks": {
+                "rooms": 226,
+                "percent": 89.7
+              },
+              "dishes": 10.65
+            },
+            "outputDigest": "397fed90cba6c269f0043ef3348cefa23d606c31bf3cfb785ec42e151a78caa5"
+          },
+          "timing": {
+            "medianMs": 1.216,
+            "p95Ms": 3.16,
+            "maxMs": 6.793,
+            "totalMs": 428.394
+          }
+        },
+        {
+          "eventType": "BRUNCH",
+          "rooms": 300,
+          "results": {
+            "plansFound": 258,
+            "plansFoundPercent": 86,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 42
+            },
+            "plansPerSolvedRoom": 3,
+            "combinationsChecked": {
+              "mean": 6.8,
+              "median": 6,
+              "max": 22,
+              "total": 2031
+            },
+            "branchesCutPerRoom": {
+              "budget": 1.2,
+              "coverage": 1.6,
+              "score": 4.2,
+              "similar": 14.8
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 66.11,
+              "worstRoom": 55.56
+            },
+            "averageCourseSatisfaction": {
+              "mean": 71.3
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 61.82,
+              "worstRoom": 46.67
+            },
+            "averageGuestSatisfaction": {
+              "mean": 68.67
+            },
+            "budgetUsePercent": {
+              "mean": 60.27,
+              "rooms": 194
+            },
+            "variety": {
+              "rooms": 258,
+              "threeSetsOfMains": {
+                "rooms": 242,
+                "percent": 93.8
+              },
+              "sameMainsEveryTime": {
+                "rooms": 4,
+                "percent": 1.6
+              },
+              "noMainTwice": {
+                "rooms": 90,
+                "percent": 34.9
+              },
+              "threeDrinks": {
+                "rooms": 246,
+                "percent": 95.3
+              },
+              "dishes": 9.18
+            },
+            "outputDigest": "f4d8121356dea75844f1260d3113f3c1e9b10d38582ecdf2619d38fada32ebad"
+          },
+          "timing": {
+            "medianMs": 1.149,
+            "p95Ms": 2.468,
+            "maxMs": 4.495,
+            "totalMs": 368.541
+          }
+        },
+        {
+          "eventType": "OTHER",
+          "rooms": 300,
+          "results": {
+            "plansFound": 238,
+            "plansFoundPercent": 79.33,
+            "noSolutionReasons": {
+              "BUDGET_LIMIT": 37,
+              "GUEST_COVERAGE": 25
+            },
+            "plansPerSolvedRoom": 2.98,
+            "combinationsChecked": {
+              "mean": 6.4,
+              "median": 6,
+              "max": 22,
+              "total": 1919
+            },
+            "branchesCutPerRoom": {
+              "budget": 2.6,
+              "coverage": 2.6,
+              "score": 7.5,
+              "similar": 16.1
+            },
+            "lowestCourseSatisfaction": {
+              "mean": 64.81,
+              "worstRoom": 50
+            },
+            "averageCourseSatisfaction": {
+              "mean": 71.19
+            },
+            "lowestGuestSatisfaction": {
+              "mean": 60.95,
+              "worstRoom": 40
+            },
+            "averageGuestSatisfaction": {
+              "mean": 69.25
+            },
+            "budgetUsePercent": {
+              "mean": 61.43,
+              "rooms": 177
+            },
+            "variety": {
+              "rooms": 233,
+              "threeSetsOfMains": {
+                "rooms": 229,
+                "percent": 98.3
+              },
+              "sameMainsEveryTime": {
+                "rooms": 2,
+                "percent": 0.9
+              },
+              "noMainTwice": {
+                "rooms": 42,
+                "percent": 18
+              },
+              "threeDrinks": {
+                "rooms": 216,
+                "percent": 92.7
+              },
+              "dishes": 9.65
+            },
+            "outputDigest": "5e12364cef343acc43bcc692598320b8916c917b21c077248044da9d2eb4d0fa"
+          },
+          "timing": {
+            "medianMs": 1.248,
+            "p95Ms": 2.878,
+            "maxMs": 5.373,
+            "totalMs": 411.866
+          }
+        }
+      ],
+      "catalogGrowth": [
+        {
+          "eventType": "DINNER",
+          "points": [
+            {
+              "finished": true,
+              "eventType": "DINNER",
+              "catalogSize": 1,
+              "dishes": 66,
+              "possibleMenus": 24948,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 36,
+                "max": 75
+              },
+              "timing": {
+                "medianMs": 5.6,
+                "maxMs": 12.176,
+                "totalMs": 28.537
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "DINNER",
+              "catalogSize": 2,
+              "dishes": 132,
+              "possibleMenus": 1519518,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 35.8,
+                "max": 91
+              },
+              "timing": {
+                "medianMs": 14.506,
+                "maxMs": 32.21,
+                "totalMs": 80.469
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "DINNER",
+              "catalogSize": 3,
+              "dishes": 198,
+              "possibleMenus": 16964640,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 32.4,
+                "max": 80
+              },
+              "timing": {
+                "medianMs": 26.08,
+                "maxMs": 35.473,
+                "totalMs": 120.656
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "DINNER",
+              "catalogSize": 4,
+              "dishes": 264,
+              "possibleMenus": 94303440,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 74.6,
+                "max": 148
+              },
+              "timing": {
+                "medianMs": 20.398,
+                "maxMs": 43.549,
+                "totalMs": 119.019
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "DINNER",
+              "catalogSize": 6,
+              "dishes": 396,
+              "possibleMenus": 1062248418,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 77.6,
+                "max": 174
+              },
+              "timing": {
+                "medianMs": 34.442,
+                "maxMs": 71.658,
+                "totalMs": 208.258
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "DINNER",
+              "catalogSize": 8,
+              "dishes": 528,
+              "possibleMenus": 5934149760,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 50,
+                "max": 96
+              },
+              "timing": {
+                "medianMs": 29.458,
+                "maxMs": 76.286,
+                "totalMs": 209.032
+              }
+            }
+          ]
+        },
+        {
+          "eventType": "HOTPOT",
+          "points": [
+            {
+              "finished": true,
+              "eventType": "HOTPOT",
+              "catalogSize": 1,
+              "dishes": 66,
+              "possibleMenus": 18,
+              "rooms": 5,
+              "plansFound": 2,
+              "combinationsChecked": {
+                "mean": 3.6,
+                "max": 11
+              },
+              "timing": {
+                "medianMs": 1.447,
+                "maxMs": 4.314,
+                "totalMs": 8.886
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "HOTPOT",
+              "catalogSize": 2,
+              "dishes": 132,
+              "possibleMenus": 25920,
+              "rooms": 5,
+              "plansFound": 2,
+              "combinationsChecked": {
+                "mean": 12.2,
+                "max": 39
+              },
+              "timing": {
+                "medianMs": 5.325,
+                "maxMs": 7.013,
+                "totalMs": 21.626
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "HOTPOT",
+              "catalogSize": 3,
+              "dishes": 198,
+              "possibleMenus": 1312200,
+              "rooms": 5,
+              "plansFound": 2,
+              "combinationsChecked": {
+                "mean": 21.6,
+                "max": 65
+              },
+              "timing": {
+                "medianMs": 8.005,
+                "maxMs": 13.844,
+                "totalMs": 41.621
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "HOTPOT",
+              "catalogSize": 4,
+              "dishes": 264,
+              "possibleMenus": 19869696,
+              "rooms": 5,
+              "plansFound": 2,
+              "combinationsChecked": {
+                "mean": 47.8,
+                "max": 135
+              },
+              "timing": {
+                "medianMs": 7.634,
+                "maxMs": 20.816,
+                "totalMs": 48.157
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "HOTPOT",
+              "catalogSize": 6,
+              "dishes": 396,
+              "possibleMenus": 863742528,
+              "rooms": 5,
+              "plansFound": 2,
+              "combinationsChecked": {
+                "mean": 46.4,
+                "max": 205
+              },
+              "timing": {
+                "medianMs": 12.185,
+                "maxMs": 37.737,
+                "totalMs": 73.774
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "HOTPOT",
+              "catalogSize": 8,
+              "dishes": 528,
+              "possibleMenus": 12209356800,
+              "rooms": 5,
+              "plansFound": 2,
+              "combinationsChecked": {
+                "mean": 87.4,
+                "max": 359
+              },
+              "timing": {
+                "medianMs": 15.009,
+                "maxMs": 41.164,
+                "totalMs": 85.802
+              }
+            }
+          ]
+        },
+        {
+          "eventType": "POTLUCK",
+          "points": [
+            {
+              "finished": true,
+              "eventType": "POTLUCK",
+              "catalogSize": 1,
+              "dishes": 66,
+              "possibleMenus": 108,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 4.6,
+                "max": 6
+              },
+              "timing": {
+                "medianMs": 2.561,
+                "maxMs": 5.952,
+                "totalMs": 14.861
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "POTLUCK",
+              "catalogSize": 2,
+              "dishes": 132,
+              "possibleMenus": 10080,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 9.8,
+                "max": 15
+              },
+              "timing": {
+                "medianMs": 7.164,
+                "maxMs": 14.848,
+                "totalMs": 40.341
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "POTLUCK",
+              "catalogSize": 3,
+              "dishes": 198,
+              "possibleMenus": 128304,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 13.8,
+                "max": 23
+              },
+              "timing": {
+                "medianMs": 9.023,
+                "maxMs": 17.531,
+                "totalMs": 50.626
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "POTLUCK",
+              "catalogSize": 4,
+              "dishes": 264,
+              "possibleMenus": 760320,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 13.2,
+                "max": 21
+              },
+              "timing": {
+                "medianMs": 10.725,
+                "maxMs": 22.619,
+                "totalMs": 58.68
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "POTLUCK",
+              "catalogSize": 6,
+              "dishes": 396,
+              "possibleMenus": 9121248,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 13.8,
+                "max": 27
+              },
+              "timing": {
+                "medianMs": 17.571,
+                "maxMs": 41.086,
+                "totalMs": 96.074
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "POTLUCK",
+              "catalogSize": 8,
+              "dishes": 528,
+              "possibleMenus": 52568064,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 8.6,
+                "max": 15
+              },
+              "timing": {
+                "medianMs": 17.033,
+                "maxMs": 46.206,
+                "totalMs": 120.986
+              }
+            }
+          ]
+        },
+        {
+          "eventType": "BBQ",
+          "points": [
+            {
+              "finished": true,
+              "eventType": "BBQ",
+              "catalogSize": 1,
+              "dishes": 66,
+              "possibleMenus": 216,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 8.8,
+                "max": 15
+              },
+              "timing": {
+                "medianMs": 2.376,
+                "maxMs": 5.878,
+                "totalMs": 15.428
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BBQ",
+              "catalogSize": 2,
+              "dishes": 132,
+              "possibleMenus": 18816,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 17.6,
+                "max": 24
+              },
+              "timing": {
+                "medianMs": 9.854,
+                "maxMs": 17.543,
+                "totalMs": 52.032
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BBQ",
+              "catalogSize": 3,
+              "dishes": 198,
+              "possibleMenus": 235224,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 14.8,
+                "max": 23
+              },
+              "timing": {
+                "medianMs": 9.829,
+                "maxMs": 33.054,
+                "totalMs": 66.458
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BBQ",
+              "catalogSize": 4,
+              "dishes": 264,
+              "possibleMenus": 1382400,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 13.6,
+                "max": 22
+              },
+              "timing": {
+                "medianMs": 12.208,
+                "maxMs": 23.718,
+                "totalMs": 65.053
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BBQ",
+              "catalogSize": 6,
+              "dishes": 396,
+              "possibleMenus": 16454016,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 16.2,
+                "max": 22
+              },
+              "timing": {
+                "medianMs": 10.845,
+                "maxMs": 51.516,
+                "totalMs": 112.214
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BBQ",
+              "catalogSize": 8,
+              "dishes": 528,
+              "possibleMenus": 94470144,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 21.8,
+                "max": 30
+              },
+              "timing": {
+                "medianMs": 14.803,
+                "maxMs": 49.563,
+                "totalMs": 134.025
+              }
+            }
+          ]
+        },
+        {
+          "eventType": "PICNIC",
+          "points": [
+            {
+              "finished": true,
+              "eventType": "PICNIC",
+              "catalogSize": 1,
+              "dishes": 66,
+              "possibleMenus": 180,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 4.6,
+                "max": 8
+              },
+              "timing": {
+                "medianMs": 5.655,
+                "maxMs": 7.022,
+                "totalMs": 25.713
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "PICNIC",
+              "catalogSize": 2,
+              "dishes": 132,
+              "possibleMenus": 12960,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 12.4,
+                "max": 24
+              },
+              "timing": {
+                "medianMs": 9.357,
+                "maxMs": 11.152,
+                "totalMs": 44.04
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "PICNIC",
+              "catalogSize": 3,
+              "dishes": 198,
+              "possibleMenus": 151632,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 20.4,
+                "max": 40
+              },
+              "timing": {
+                "medianMs": 14.729,
+                "maxMs": 31.955,
+                "totalMs": 79.397
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "PICNIC",
+              "catalogSize": 4,
+              "dishes": 264,
+              "possibleMenus": 861696,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 22.8,
+                "max": 45
+              },
+              "timing": {
+                "medianMs": 20.885,
+                "maxMs": 26.637,
+                "totalMs": 105.427
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "PICNIC",
+              "catalogSize": 6,
+              "dishes": 396,
+              "possibleMenus": 9914400,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 18.2,
+                "max": 35
+              },
+              "timing": {
+                "medianMs": 19.991,
+                "maxMs": 37.418,
+                "totalMs": 100.744
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "PICNIC",
+              "catalogSize": 8,
+              "dishes": 528,
+              "possibleMenus": 55959552,
+              "rooms": 5,
+              "plansFound": 3,
+              "combinationsChecked": {
+                "mean": 19.8,
+                "max": 59
+              },
+              "timing": {
+                "medianMs": 25.199,
+                "maxMs": 44.266,
+                "totalMs": 145.733
+              }
+            }
+          ]
+        },
+        {
+          "eventType": "BRUNCH",
+          "points": [
+            {
+              "finished": true,
+              "eventType": "BRUNCH",
+              "catalogSize": 1,
+              "dishes": 66,
+              "possibleMenus": 120,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 8.8,
+                "max": 11
+              },
+              "timing": {
+                "medianMs": 1.18,
+                "maxMs": 7.859,
+                "totalMs": 14.331
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BRUNCH",
+              "catalogSize": 2,
+              "dishes": 132,
+              "possibleMenus": 3456,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 12.6,
+                "max": 18
+              },
+              "timing": {
+                "medianMs": 3.873,
+                "maxMs": 7.15,
+                "totalMs": 18.77
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BRUNCH",
+              "catalogSize": 3,
+              "dishes": 198,
+              "possibleMenus": 25272,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 15.4,
+                "max": 27
+              },
+              "timing": {
+                "medianMs": 7.224,
+                "maxMs": 17.907,
+                "totalMs": 47.274
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BRUNCH",
+              "catalogSize": 4,
+              "dishes": 264,
+              "possibleMenus": 104448,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 14,
+                "max": 21
+              },
+              "timing": {
+                "medianMs": 7.799,
+                "maxMs": 30.092,
+                "totalMs": 56.543
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BRUNCH",
+              "catalogSize": 6,
+              "dishes": 396,
+              "possibleMenus": 777600,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 11.6,
+                "max": 21
+              },
+              "timing": {
+                "medianMs": 10.235,
+                "maxMs": 31.42,
+                "totalMs": 83.379
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "BRUNCH",
+              "catalogSize": 8,
+              "dishes": 528,
+              "possibleMenus": 3244032,
+              "rooms": 5,
+              "plansFound": 5,
+              "combinationsChecked": {
+                "mean": 13.4,
+                "max": 27
+              },
+              "timing": {
+                "medianMs": 24.495,
+                "maxMs": 28.692,
+                "totalMs": 100.308
+              }
+            }
+          ]
+        },
+        {
+          "eventType": "OTHER",
+          "points": [
+            {
+              "finished": true,
+              "eventType": "OTHER",
+              "catalogSize": 1,
+              "dishes": 66,
+              "possibleMenus": 180,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 6.4,
+                "max": 10
+              },
+              "timing": {
+                "medianMs": 6.25,
+                "maxMs": 6.961,
+                "totalMs": 27.309
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "OTHER",
+              "catalogSize": 2,
+              "dishes": 132,
+              "possibleMenus": 5184,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 18.6,
+                "max": 28
+              },
+              "timing": {
+                "medianMs": 9.066,
+                "maxMs": 25.211,
+                "totalMs": 58.657
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "OTHER",
+              "catalogSize": 3,
+              "dishes": 198,
+              "possibleMenus": 37908,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 10.2,
+                "max": 16
+              },
+              "timing": {
+                "medianMs": 13.719,
+                "maxMs": 15.394,
+                "totalMs": 65.716
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "OTHER",
+              "catalogSize": 4,
+              "dishes": 264,
+              "possibleMenus": 156672,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 12.8,
+                "max": 21
+              },
+              "timing": {
+                "medianMs": 16.101,
+                "maxMs": 36.004,
+                "totalMs": 95.08
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "OTHER",
+              "catalogSize": 6,
+              "dishes": 396,
+              "possibleMenus": 1166400,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 17.4,
+                "max": 27
+              },
+              "timing": {
+                "medianMs": 20.217,
+                "maxMs": 24.019,
+                "totalMs": 97.766
+              }
+            },
+            {
+              "finished": true,
+              "eventType": "OTHER",
+              "catalogSize": 8,
+              "dishes": 528,
+              "possibleMenus": 4866048,
+              "rooms": 5,
+              "plansFound": 4,
+              "combinationsChecked": {
+                "mean": 14.4,
+                "max": 21
+              },
+              "timing": {
+                "medianMs": 25.519,
+                "maxMs": 37.622,
+                "totalMs": 127.97
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "comparison": {
+    "search": {
+      "reference": "exhaustive",
+      "candidate": "branch-and-bound",
+      "formats": [
+        {
+          "eventType": "DINNER",
+          "rooms": 300,
+          "identicalAnswers": true,
+          "combinationsChecked": {
+            "reference": 2666634,
+            "candidate": 9777,
+            "timesFewer": 272.7
+          },
+          "totalMs": {
+            "reference": 14442.112,
+            "candidate": 917.453,
+            "timesFaster": 15.7
+          },
+          "medianMs": {
+            "reference": 30.775,
+            "candidate": 2.71,
+            "timesFaster": 11.4
+          }
+        },
+        {
+          "eventType": "HOTPOT",
+          "rooms": 300,
+          "identicalAnswers": true,
+          "combinationsChecked": {
+            "reference": 3474,
+            "candidate": 899,
+            "timesFewer": 3.9
+          },
+          "totalMs": {
+            "reference": 377.249,
+            "candidate": 366.352,
+            "timesFaster": 1
+          },
+          "medianMs": {
+            "reference": 1.196,
+            "candidate": 1.123,
+            "timesFaster": 1.1
+          }
+        },
+        {
+          "eventType": "POTLUCK",
+          "rooms": 300,
+          "identicalAnswers": true,
+          "combinationsChecked": {
+            "reference": 23760,
+            "candidate": 1299,
+            "timesFewer": 18.3
+          },
+          "totalMs": {
+            "reference": 686.678,
+            "candidate": 398.859,
+            "timesFaster": 1.7
+          },
+          "medianMs": {
+            "reference": 2.179,
+            "candidate": 1.18,
+            "timesFaster": 1.8
+          }
+        },
+        {
+          "eventType": "BBQ",
+          "rooms": 300,
+          "identicalAnswers": true,
+          "combinationsChecked": {
+            "reference": 54648,
+            "candidate": 1832,
+            "timesFewer": 29.8
+          },
+          "totalMs": {
+            "reference": 1304.688,
+            "candidate": 444.905,
+            "timesFaster": 2.9
+          },
+          "medianMs": {
+            "reference": 4.167,
+            "candidate": 1.245,
+            "timesFaster": 3.3
+          }
+        },
+        {
+          "eventType": "PICNIC",
+          "rooms": 300,
+          "identicalAnswers": true,
+          "combinationsChecked": {
+            "reference": 49824,
+            "candidate": 1776,
+            "timesFewer": 28.1
+          },
+          "totalMs": {
+            "reference": 1012.759,
+            "candidate": 428.394,
+            "timesFaster": 2.4
+          },
+          "medianMs": {
+            "reference": 3.257,
+            "candidate": 1.216,
+            "timesFaster": 2.7
+          }
+        },
+        {
+          "eventType": "BRUNCH",
+          "rooms": 300,
+          "identicalAnswers": true,
+          "combinationsChecked": {
+            "reference": 25980,
+            "candidate": 2031,
+            "timesFewer": 12.8
+          },
+          "totalMs": {
+            "reference": 627.562,
+            "candidate": 368.541,
+            "timesFaster": 1.7
+          },
+          "medianMs": {
+            "reference": 2.021,
+            "candidate": 1.149,
+            "timesFaster": 1.8
+          }
+        },
+        {
+          "eventType": "OTHER",
+          "rooms": 300,
+          "identicalAnswers": true,
+          "combinationsChecked": {
+            "reference": 42345,
+            "candidate": 1919,
+            "timesFewer": 22.1
+          },
+          "totalMs": {
+            "reference": 876.463,
+            "candidate": 411.866,
+            "timesFaster": 2.1
+          },
+          "medianMs": {
+            "reference": 2.797,
+            "candidate": 1.248,
+            "timesFaster": 2.2
+          }
+        }
+      ],
+      "catalogGrowth": [
+        {
+          "eventType": "DINNER",
+          "catalogSize": 1,
+          "possibleMenus": 24948,
+          "samePlansFound": true,
+          "timesFewerCombinations": 358.4,
+          "timesFasterMedian": 31.4,
+          "timesFasterTotal": 26.4
+        },
+        {
+          "eventType": "DINNER",
+          "catalogSize": 2,
+          "possibleMenus": 1519518,
+          "samePlansFound": true,
+          "timesFewerCombinations": 22060.2,
+          "timesFasterMedian": 946.4,
+          "timesFasterTotal": 695
+        },
+        {
+          "eventType": "HOTPOT",
+          "catalogSize": 1,
+          "possibleMenus": 18,
+          "samePlansFound": true,
+          "timesFewerCombinations": 3,
+          "timesFasterMedian": 2,
+          "timesFasterTotal": 1.5
+        },
+        {
+          "eventType": "HOTPOT",
+          "catalogSize": 2,
+          "possibleMenus": 25920,
+          "samePlansFound": true,
+          "timesFewerCombinations": 1274.8,
+          "timesFasterMedian": 19.3,
+          "timesFasterTotal": 51.5
+        },
+        {
+          "eventType": "HOTPOT",
+          "catalogSize": 3,
+          "possibleMenus": 1312200,
+          "samePlansFound": true,
+          "timesFewerCombinations": 36450,
+          "timesFasterMedian": 824.2,
+          "timesFasterTotal": 1219.3
+        },
+        {
+          "eventType": "POTLUCK",
+          "catalogSize": 1,
+          "possibleMenus": 108,
+          "samePlansFound": true,
+          "timesFewerCombinations": 16.4,
+          "timesFasterMedian": 2.5,
+          "timesFasterTotal": 2.1
+        },
+        {
+          "eventType": "POTLUCK",
+          "catalogSize": 2,
+          "possibleMenus": 10080,
+          "samePlansFound": true,
+          "timesFewerCombinations": 734.7,
+          "timesFasterMedian": 9.1,
+          "timesFasterTotal": 13.1
+        },
+        {
+          "eventType": "POTLUCK",
+          "catalogSize": 3,
+          "possibleMenus": 128304,
+          "samePlansFound": true,
+          "timesFewerCombinations": 6677.2,
+          "timesFasterMedian": 72.6,
+          "timesFasterTotal": 96.2
+        },
+        {
+          "eventType": "POTLUCK",
+          "catalogSize": 4,
+          "possibleMenus": 760320,
+          "samePlansFound": true,
+          "timesFewerCombinations": 41472,
+          "timesFasterMedian": 425.8,
+          "timesFasterTotal": 525.4
+        },
+        {
+          "eventType": "BBQ",
+          "catalogSize": 1,
+          "possibleMenus": 216,
+          "samePlansFound": true,
+          "timesFewerCombinations": 17.2,
+          "timesFasterMedian": 4.1,
+          "timesFasterTotal": 3.9
+        },
+        {
+          "eventType": "BBQ",
+          "catalogSize": 2,
+          "possibleMenus": 18816,
+          "samePlansFound": true,
+          "timesFewerCombinations": 771.3,
+          "timesFasterMedian": 24.1,
+          "timesFasterTotal": 26.5
+        },
+        {
+          "eventType": "BBQ",
+          "catalogSize": 3,
+          "possibleMenus": 235224,
+          "samePlansFound": true,
+          "timesFewerCombinations": 11558.9,
+          "timesFasterMedian": 277.4,
+          "timesFasterTotal": 244.7
+        },
+        {
+          "eventType": "BBQ",
+          "catalogSize": 4,
+          "possibleMenus": 1382400,
+          "samePlansFound": true,
+          "timesFewerCombinations": 74202.4,
+          "timesFasterMedian": 1496.1,
+          "timesFasterTotal": 1667.4
+        },
+        {
+          "eventType": "PICNIC",
+          "catalogSize": 1,
+          "possibleMenus": 180,
+          "samePlansFound": true,
+          "timesFewerCombinations": 32.9,
+          "timesFasterMedian": 0.9,
+          "timesFasterTotal": 1.2
+        },
+        {
+          "eventType": "PICNIC",
+          "catalogSize": 2,
+          "possibleMenus": 12960,
+          "samePlansFound": true,
+          "timesFewerCombinations": 871,
+          "timesFasterMedian": 11.1,
+          "timesFasterTotal": 16.5
+        },
+        {
+          "eventType": "PICNIC",
+          "catalogSize": 3,
+          "possibleMenus": 151632,
+          "samePlansFound": true,
+          "timesFewerCombinations": 6175.1,
+          "timesFasterMedian": 80.2,
+          "timesFasterTotal": 98.1
+        },
+        {
+          "eventType": "PICNIC",
+          "catalogSize": 4,
+          "possibleMenus": 861696,
+          "samePlansFound": true,
+          "timesFewerCombinations": 31346.5,
+          "timesFasterMedian": 394.3,
+          "timesFasterTotal": 478.7
+        },
+        {
+          "eventType": "BRUNCH",
+          "catalogSize": 1,
+          "possibleMenus": 120,
+          "samePlansFound": true,
+          "timesFewerCombinations": 11.7,
+          "timesFasterMedian": 5.4,
+          "timesFasterTotal": 2.4
+        },
+        {
+          "eventType": "BRUNCH",
+          "catalogSize": 2,
+          "possibleMenus": 3456,
+          "samePlansFound": true,
+          "timesFewerCombinations": 235.4,
+          "timesFasterMedian": 16.9,
+          "timesFasterTotal": 17.4
+        },
+        {
+          "eventType": "BRUNCH",
+          "catalogSize": 3,
+          "possibleMenus": 25272,
+          "samePlansFound": true,
+          "timesFewerCombinations": 1407.5,
+          "timesFasterMedian": 60.7,
+          "timesFasterTotal": 42.9
+        },
+        {
+          "eventType": "BRUNCH",
+          "catalogSize": 4,
+          "possibleMenus": 104448,
+          "samePlansFound": true,
+          "timesFewerCombinations": 6396.3,
+          "timesFasterMedian": 224.1,
+          "timesFasterTotal": 139.4
+        },
+        {
+          "eventType": "BRUNCH",
+          "catalogSize": 6,
+          "possibleMenus": 777600,
+          "samePlansFound": true,
+          "timesFewerCombinations": 57448.6,
+          "timesFasterMedian": 1510.2,
+          "timesFasterTotal": 779.7
+        },
+        {
+          "eventType": "OTHER",
+          "catalogSize": 1,
+          "possibleMenus": 180,
+          "samePlansFound": true,
+          "timesFewerCombinations": 23.6,
+          "timesFasterMedian": 1.6,
+          "timesFasterTotal": 1.8
+        },
+        {
+          "eventType": "OTHER",
+          "catalogSize": 2,
+          "possibleMenus": 5184,
+          "samePlansFound": true,
+          "timesFewerCombinations": 232.3,
+          "timesFasterMedian": 7.7,
+          "timesFasterTotal": 5.9
+        },
+        {
+          "eventType": "OTHER",
+          "catalogSize": 3,
+          "possibleMenus": 37908,
+          "samePlansFound": true,
+          "timesFewerCombinations": 3087.5,
+          "timesFasterMedian": 31.1,
+          "timesFasterTotal": 34.4
+        },
+        {
+          "eventType": "OTHER",
+          "catalogSize": 4,
+          "possibleMenus": 156672,
+          "samePlansFound": true,
+          "timesFewerCombinations": 10152,
+          "timesFasterMedian": 105.5,
+          "timesFasterTotal": 104.5
+        },
+        {
+          "eventType": "OTHER",
+          "catalogSize": 6,
+          "possibleMenus": 1166400,
+          "samePlansFound": true,
+          "timesFewerCombinations": 55504.6,
+          "timesFasterMedian": 684.3,
+          "timesFasterTotal": 822.3
+        }
+      ]
+    },
+    "ranking": {
+      "before": "original",
+      "after": "branch-and-bound",
+      "formats": [
+        {
+          "eventType": "DINNER",
+          "rooms": 300,
+          "samePlanFound": true,
+          "roomsWithPlans": 235,
+          "firstPlanDiffers": {
+            "rooms": 199,
+            "percent": 84.7
+          },
+          "leastSatisfiedGuest": {
+            "before": 61.17,
+            "after": 63.78,
+            "betterRooms": 75,
+            "sameRooms": 160,
+            "worseRooms": 0,
+            "gainWhereBetter": 8.17
+          },
+          "averageGuest": {
+            "before": 68.61,
+            "after": 69.97
+          },
+          "wholeTable": {
+            "lowest": {
+              "before": 53.5,
+              "after": 58.23
+            },
+            "average": {
+              "before": 63.58,
+              "after": 67.11
+            }
+          },
+          "withDishSomeoneCannotEatPercent": {
+            "before": 77.4,
+            "after": 59.1
+          },
+          "dishesPerPlan": {
+            "before": 5.64,
+            "after": 5.64
+          },
+          "costCents": {
+            "before": 8642,
+            "after": 8311
+          },
+          "budgetUsePercent": {
+            "before": 86.15,
+            "after": 82.6,
+            "rooms": 190
+          }
+        },
+        {
+          "eventType": "HOTPOT",
+          "rooms": 300,
+          "samePlanFound": true,
+          "roomsWithPlans": 131,
+          "firstPlanDiffers": {
+            "rooms": 86,
+            "percent": 65.6
+          },
+          "leastSatisfiedGuest": {
+            "before": 62.53,
+            "after": 62.85,
+            "betterRooms": 11,
+            "sameRooms": 120,
+            "worseRooms": 0,
+            "gainWhereBetter": 3.79
+          },
+          "averageGuest": {
+            "before": 68.54,
+            "after": 68.52
+          },
+          "wholeTable": {
+            "lowest": {
+              "before": 58.4,
+              "after": 58.57
+            },
+            "average": {
+              "before": 66.38,
+              "after": 66.37
+            }
+          },
+          "withDishSomeoneCannotEatPercent": {
+            "before": 70.2,
+            "after": 70.2
+          },
+          "dishesPerPlan": {
+            "before": 9,
+            "after": 9
+          },
+          "costCents": {
+            "before": 9713,
+            "after": 9451
+          },
+          "budgetUsePercent": {
+            "before": 79.66,
+            "after": 77.02,
+            "rooms": 82
+          }
+        },
+        {
+          "eventType": "POTLUCK",
+          "rooms": 300,
+          "samePlanFound": true,
+          "roomsWithPlans": 211,
+          "firstPlanDiffers": {
+            "rooms": 186,
+            "percent": 88.2
+          },
+          "leastSatisfiedGuest": {
+            "before": 65.32,
+            "after": 65.84,
+            "betterRooms": 13,
+            "sameRooms": 198,
+            "worseRooms": 0,
+            "gainWhereBetter": 8.33
+          },
+          "averageGuest": {
+            "before": 70.62,
+            "after": 70.73
+          },
+          "wholeTable": {
+            "lowest": {
+              "before": 58.64,
+              "after": 60.4
+            },
+            "average": {
+              "before": 67.42,
+              "after": 68.02
+            }
+          },
+          "withDishSomeoneCannotEatPercent": {
+            "before": 50.7,
+            "after": 32.2
+          },
+          "dishesPerPlan": {
+            "before": 6,
+            "after": 6
+          },
+          "costCents": {
+            "before": 7416,
+            "after": 7181
+          },
+          "budgetUsePercent": {
+            "before": 68.51,
+            "after": 66.47,
+            "rooms": 156
+          }
+        },
+        {
+          "eventType": "BBQ",
+          "rooms": 300,
+          "samePlanFound": true,
+          "roomsWithPlans": 256,
+          "firstPlanDiffers": {
+            "rooms": 156,
+            "percent": 60.9
+          },
+          "leastSatisfiedGuest": {
+            "before": 65.46,
+            "after": 66.57,
+            "betterRooms": 34,
+            "sameRooms": 222,
+            "worseRooms": 0,
+            "gainWhereBetter": 8.33
+          },
+          "averageGuest": {
+            "before": 71.07,
+            "after": 71.27
+          },
+          "wholeTable": {
+            "lowest": {
+              "before": 60.7,
+              "after": 62.67
+            },
+            "average": {
+              "before": 68.03,
+              "after": 69.06
+            }
+          },
+          "withDishSomeoneCannotEatPercent": {
+            "before": 32,
+            "after": 9.4
+          },
+          "dishesPerPlan": {
+            "before": 6,
+            "after": 6
+          },
+          "costCents": {
+            "before": 7596,
+            "after": 7362
+          },
+          "budgetUsePercent": {
+            "before": 69.1,
+            "after": 67.25,
+            "rooms": 206
+          }
+        },
+        {
+          "eventType": "PICNIC",
+          "rooms": 300,
+          "samePlanFound": true,
+          "roomsWithPlans": 252,
+          "firstPlanDiffers": {
+            "rooms": 223,
+            "percent": 88.5
+          },
+          "leastSatisfiedGuest": {
+            "before": 64.52,
+            "after": 66.04,
+            "betterRooms": 45,
+            "sameRooms": 207,
+            "worseRooms": 0,
+            "gainWhereBetter": 8.52
+          },
+          "averageGuest": {
+            "before": 70.3,
+            "after": 70.75
+          },
+          "wholeTable": {
+            "lowest": {
+              "before": 61.02,
+              "after": 62.39
+            },
+            "average": {
+              "before": 68.12,
+              "after": 68.54
+            }
+          },
+          "withDishSomeoneCannotEatPercent": {
+            "before": 26.2,
+            "after": 10.7
+          },
+          "dishesPerPlan": {
+            "before": 5.53,
+            "after": 5.63
+          },
+          "costCents": {
+            "before": 7255,
+            "after": 7150
+          },
+          "budgetUsePercent": {
+            "before": 69.27,
+            "after": 67.88,
+            "rooms": 189
+          }
+        },
+        {
+          "eventType": "BRUNCH",
+          "rooms": 300,
+          "samePlanFound": true,
+          "roomsWithPlans": 258,
+          "firstPlanDiffers": {
+            "rooms": 126,
+            "percent": 48.8
+          },
+          "leastSatisfiedGuest": {
+            "before": 64.9,
+            "after": 66.11,
+            "betterRooms": 28,
+            "sameRooms": 230,
+            "worseRooms": 0,
+            "gainWhereBetter": 11.11
+          },
+          "averageGuest": {
+            "before": 70.97,
+            "after": 71.3
+          },
+          "wholeTable": {
+            "lowest": {
+              "before": 60.45,
+              "after": 61.82
+            },
+            "average": {
+              "before": 68.37,
+              "after": 68.67
+            }
+          },
+          "withDishSomeoneCannotEatPercent": {
+            "before": 27.1,
+            "after": 14.7
+          },
+          "dishesPerPlan": {
+            "before": 4.59,
+            "after": 4.62
+          },
+          "costCents": {
+            "before": 6006,
+            "after": 6002
+          },
+          "budgetUsePercent": {
+            "before": 60.45,
+            "after": 60.27,
+            "rooms": 194
+          }
+        },
+        {
+          "eventType": "OTHER",
+          "rooms": 300,
+          "samePlanFound": true,
+          "roomsWithPlans": 238,
+          "firstPlanDiffers": {
+            "rooms": 193,
+            "percent": 81.1
+          },
+          "leastSatisfiedGuest": {
+            "before": 62.71,
+            "after": 64.81,
+            "betterRooms": 46,
+            "sameRooms": 192,
+            "worseRooms": 0,
+            "gainWhereBetter": 10.87
+          },
+          "averageGuest": {
+            "before": 70.94,
+            "after": 71.19
+          },
+          "wholeTable": {
+            "lowest": {
+              "before": 58.97,
+              "after": 60.95
+            },
+            "average": {
+              "before": 69.17,
+              "after": 69.25
+            }
+          },
+          "withDishSomeoneCannotEatPercent": {
+            "before": 30.7,
+            "after": 26.9
+          },
+          "dishesPerPlan": {
+            "before": 4.54,
+            "after": 4.75
+          },
+          "costCents": {
+            "before": 6556,
+            "after": 6313
+          },
+          "budgetUsePercent": {
+            "before": 63.46,
+            "after": 61.43,
+            "rooms": 177
+          }
+        }
+      ]
+    }
+  }
+}
