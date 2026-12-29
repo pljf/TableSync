@@ -13,6 +13,7 @@ import { eventFormatLabel, eventFormats } from "@/lib/event-formats";
 import { dietViolation, evaluateDishConstraints, evaluateDishForGuest } from "@/lib/menu-engine/constraints";
 import { rateDishForGuest } from "@/lib/menu-engine/guest-satisfaction";
 import { searchMenus, type MenuSearch } from "@/lib/menu-engine/menu-search";
+import { menuTitle, nameInText, withDistinctTitles } from "@/lib/menu-engine/menu-titles";
 import type { RankedCandidate } from "@/lib/menu-engine/plan-ranking";
 import { createSearchStats, type MenuSearchStats } from "@/lib/menu-engine/search-stats";
 
@@ -177,11 +178,10 @@ function generateDinnerPlans(
         const [mainServingCounts, sideServingCounts, drinkServingCounts, dessertServingCounts] = details.servings;
         const dishesForPlan = [...selectedMains, ...selectedSides, ...selectedDesserts, ...selectedDrinks];
         const servingsForPlan = [...mainServingCounts, ...sideServingCounts, ...dessertServingCounts, ...drinkServingCounts];
-        const cuisines = [...new Set(selectedMains.map((dish) => dish.cuisine))];
         return {
           key: details.key,
-          title: cuisines.length === 1 ? `${cuisines[0]} Dinner Plan` : "Shared Dinner Plan",
-          summary: `Pairs ${selectedMains.map((dish) => dish.name.toLowerCase()).join(" and ")} with two shared sides.`,
+          title: menuTitle("Dinner", selectedMains),
+          summary: `Pairs ${selectedMains.map(nameInText).join(" and ")} with two shared sides.`,
           score: details.score,
           rank: details.rank,
           estimatedCostCents: details.estimatedCostCents,
@@ -194,7 +194,7 @@ function generateDinnerPlans(
   );
 
   if (offers.length > 0) {
-    return { kind: "success", plans: offers.map(toPlan) };
+    return { kind: "success", plans: withDistinctTitles(offers.map(toPlan)) };
   }
 
   const allGuestNames = guests.map((guest) => guest.name);
@@ -312,8 +312,8 @@ function generateStructuredPlans(
         const mains = dishesForPlan.filter((dish) => dish.category === "MAIN");
         return {
           key: details.key,
-          title: `${format.label === "Other" ? "Shared buffet" : format.label}: ${mains.map((dish) => dish.name.toLowerCase()).join(" + ")}`,
-          summary: `${format.structure} Features ${mains.map((dish) => dish.name.toLowerCase()).join(" and ")}.`,
+          title: menuTitle(format.label === "Other" ? "Shared buffet" : format.label, mains),
+          summary: `${format.structure} Features ${mains.map(nameInText).join(" and ")}.`,
           score: details.score,
           rank: details.rank,
           estimatedCostCents: details.estimatedCostCents,
@@ -325,20 +325,7 @@ function generateStructuredPlans(
     stats
   );
   if (offers.length > 0) {
-    // When the mains match, name the differing accompaniments so options remain easy to compare.
-    const plans = offers.map(toPlan);
-    const titledPlans = plans.map((plan) => {
-      const peers = plans.filter((other) => other.title === plan.title);
-      if (peers.length === 1) return plan;
-      const differences = plan.dishes.filter(({ dish }) =>
-        !peers.every((peer) => peer.dishes.some((item) => item.dish.id === dish.id))
-      );
-      return {
-        ...plan,
-        title: `${format.label === "Other" ? "Shared buffet" : format.label}: ${differences.map(({ dish }) => dish.name.toLowerCase()).join(" + ")}`
-      };
-    });
-    return { kind: "success", plans: titledPlans };
+    return { kind: "success", plans: withDistinctTitles(offers.map(toPlan)) };
   }
 
   const allGuestNames = guests.map((guest) => guest.name);
@@ -464,7 +451,7 @@ function generateHotpotPlans(
               .join(" + ")}`
           ),
           summary: `Pairs ${selectedProteins
-            .map((dish) => dish.name.toLowerCase())
+            .map(nameInText)
             .join(" and ")} with two vegetables, a staple, and shared dipping sauces.`,
           score: details.score,
           rank: details.rank,
@@ -478,7 +465,7 @@ function generateHotpotPlans(
   );
 
   if (offers.length > 0) {
-    return { kind: "success", plans: offers.map(toPlan) };
+    return { kind: "success", plans: withDistinctTitles(offers.map(toPlan), " + ") };
   }
 
   const allGuestNames = guests.map((guest) => guest.name);
