@@ -12,6 +12,11 @@ export function formatMoney(cents?: number): string {
   }).format(cents / 100);
 }
 
+/** "1 veto", "2 vetoes". */
+export function formatCount(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
 export function formatDate(value?: string): string {
   if (!value) {
     return "Date TBD";

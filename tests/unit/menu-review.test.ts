@@ -69,6 +69,14 @@ describe("selected menu focus", () => {
   const menus = [plan("one", [dish("beans", "Bean stew")]), plan("two", [dish("rice", "Rice")])];
   const props = { plans: menus, eventType: "DINNER" as const, guests: [], plannedGuestCount: 6, canFinalize: true, canVote: true, votingOpen: true };
 
+  it("writes one vote of a kind as one, not as several", () => {
+    const votes = [{ id: "like", value: "LIKE" }, { id: "veto", value: "VETO", reason: "Too spicy." }] as Vote[];
+    const html = renderToStaticMarkup(createElement(MenuPlanReview, { ...props, plans: [plan("one", [dish("beans", "Bean stew")], 4000, votes)] }));
+    expect(html).toContain("1 like<");
+    expect(html).toContain("1 veto<");
+    expect(html).toContain("1 dish<");
+  });
+
   it("keeps each menu and its voting and host choice controls available before finalization", () => {
     const html = renderToStaticMarkup(createElement(MenuPlanReview, props));
     expect(html).toContain("Compare menus");
