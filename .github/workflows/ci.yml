@@ -44,19 +44,54 @@ jobs:
       - run: npm run security:secrets
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run build
-      - name: Install Playwright browsers and dependencies
+
+  browser-tests:
+    name: browser tests (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    strategy:
+      # Let the other browsers finish, so one failure does not hide another.
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/tablesync
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: tablesync
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run db:deploy
+      - run: npm run db:seed
+      - run: npm run build
+      - name: Install the browser
         run: |
           # Playwright downloads its own browsers; the runner's Chrome feed is unused.
           sudo rm -f -- /etc/apt/sources.list.d/google-chrome.list /etc/apt/sources.list.d/google-chrome.sources
-          npx playwright install --with-deps chromium firefox webkit
+          npx playwright install --with-deps ${{ matrix.browser }}
       - name: Run browser tests
         id: browser_tests
-        run: npm run test:e2e
+        run: npm run test:e2e -- --project=${{ matrix.browser }}
       - name: Upload browser test evidence
         if: ${{ failure() && steps.browser_tests.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
         with:
-          name: browser-test-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          name: browser-test-evidence-${{ matrix.browser }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: test-results
           if-no-files-found: warn
           retention-days: 14
