@@ -1,6 +1,6 @@
 import type { Dish, EventType, Guest } from "@/lib/domain";
 import { eventFormats } from "@/lib/event-formats";
-import { dishMatchesTerms, evaluateDishForGuest } from "@/lib/menu-engine/constraints";
+import { dishMatchesTerms, evaluateDishForGuest, type DishGuestSafety } from "@/lib/menu-engine/constraints";
 
 /**
  * How one guest rates one dish, in points.
@@ -47,9 +47,14 @@ export type PlanSatisfaction = {
 /**
  * Whether one guest can eat one dish, and the points from 0 to 6 they give it.
  * `mayObject` says that their votes point at this dish; it then counts as disliked.
+ * `safety` can be passed in when it is already known.
  */
-export function rateDishForGuest(dish: Dish, guest: Guest, mayObject = false): { safe: boolean; points: number } {
-  const safety = evaluateDishForGuest(dish, guest);
+export function rateDishForGuest(
+  dish: Dish,
+  guest: Guest,
+  mayObject = false,
+  safety: DishGuestSafety = evaluateDishForGuest(dish, guest)
+): { safe: boolean; points: number } {
   if (!safety.safe) {
     // Liking an ingredient does not help if the guest cannot eat the dish.
     return { safe: false, points: satisfactionScale.cannotEat };
