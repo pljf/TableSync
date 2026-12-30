@@ -179,7 +179,7 @@
 .shopping-progress-summary progress::-webkit-progress-value{transition:width .55s var(--ease-out)}
 .shopping-table-row{transition:background .35s}
 .shopping-table-row.purchased{background:#f0f4e7}
-.shopping-table-row strong{position:relative}
+.shopping-table-row strong{position:relative;justify-self:start}
 .shopping-table-row.purchased strong{text-decoration:none}
 .shopping-table-row strong::after{content:"";position:absolute;left:0;right:0;top:52%;height:1px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .35s var(--ease-out)}
 .shopping-table-row.purchased strong::after{transform:scaleX(1)}
