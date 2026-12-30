@@ -560,7 +560,7 @@ test.describe("fresh-room core workflows", () => {
         );
         await expect(page.getByRole("heading", { name: /no safe plan is ready yet/i })).toBeVisible();
         await expect(page.locator("article.plan-card")).toHaveCount(0);
-        await expect(page.getByText(`No accepted ${format.label} plan`, { exact: false })).toBeVisible();
+        await expect(page.getByText("There are menus for this group, but none within the budget.", { exact: true })).toBeVisible();
         await page.reload();
         await expect(page.getByRole("heading", { name: /no safe plan is ready yet/i })).toBeVisible();
         if (quality) await captureQualityEvidence(page, `${format.type.toLowerCase()}-no-solution`);
