@@ -41,6 +41,20 @@ async function focusAppearance(control: Locator) {
   });
 }
 
+// The page scrolls smoothly, also when Playwright brings a control into view to
+// point at it. Then the control can move on after the pointer has arrived, and a
+// press lands beside it. So point at it again until it stands still.
+async function restPointerOn(control: Locator) {
+  await expect(async () => {
+    await control.hover();
+    const moved = await control.evaluate((element) => new Promise<number>((resolve) => {
+      const before = element.getBoundingClientRect().top;
+      setTimeout(() => resolve(element.getBoundingClientRect().top - before), 250);
+    }));
+    expect(moved).toBe(0);
+  }).toPass({ timeout: 10_000 });
+}
+
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`guest action gives keyboard and pending feedback with motion set to ${reducedMotion}`, async ({ page }) => {
     test.setTimeout(45_000);
@@ -177,7 +191,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
 
       // Pointer input restores native pressed feedback after keyboard use.
       // Release outside the button so this check does not start another action.
-      await idleButton.hover();
+      await restPointerOn(idleButton);
       await expect.poll(() => idleButton.evaluate((element) =>
         element.getAnimations().some((animation) => animation.playState === "running")
       )).toBe(false);

@@ -5,7 +5,7 @@ Start with the [project overview](../README.md), then choose the guide for your 
 | Guide | Contents |
 | --- | --- |
 | [Development](development.md) | Local setup, environment variables, commands, and architecture |
-| [Algorithms](algorithms.md) | The menu search, the ranking by the least satisfied guest and the fair shopping split, with their measurements |
+| [Algorithms](algorithms.md) | The menu search, the ranking by the least satisfied guest, learning from votes, finding out why no menu fits, and the fair shopping split, with their measurements |
 | [User guide](user-guide.md) | Guest access, rooms, menus, voting, shopping, and room expiry |
 | [Interactive example](interactive-example.md) | What a visitor can try without an account, and how it runs the real menu search in the browser |
 | [Interface design](design/editorial-ui.md) | Current layouts, motion, accessibility, and photography |

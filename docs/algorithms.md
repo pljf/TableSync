@@ -4,15 +4,18 @@ TableSync solves two optimization problems for a group that plans a meal togethe
 
 Every measured number below comes from a result file saved in [`docs/evidence/`](evidence/), measured at the commit named with it. The test rooms are made up from a fixed seed; they are not real usage. [Section 6](#6-how-it-was-measured) says how the numbers were produced, and [section 8](#8-limits) says what they do not show.
 
+To watch the search work, open the [interactive example](https://table-sync.app/preview?tab=menu&room=supper). It runs the same code in the browser, and says how many menus were possible and how many the search had to build.
+
 ## At a glance
 
 | Part | Before | Now | Measured |
 | --- | --- | --- | --- |
-| Menu search | Builds every possible menu | Branch and bound on each slot's Pareto front | The same plans in all 2,100 test rooms, with 146.8× fewer complete menus built |
-| Menu ranking | Average of hand-weighted dish scores | The least satisfied guest first | That guest is better off in 252 rooms, equally well off in 1,329 and worse off in none |
-| The three options | Often one meal in three variations | Three different meals | Three different sets of main dishes in 94.5% of the rooms with three options, 21.0% before |
-| After a veto | The same three menus again | New menus that learn from the votes | With made-up votes, 84.4% of the groups get a menu nobody vetoes within two rounds, 72.6% before |
-| Shopping split | Greedy pass with one retry | Improvement steps with exact sub-searches | Equal to the best possible split on about 85% of small lists, and never worse than greedy |
+| Menu search | Builds every possible menu | Branch and bound on each slot's Pareto front | The same plans in all 2,100 test rooms, with 146.4× fewer complete menus built |
+| Menu ranking | Average of hand-weighted dish scores | The least satisfied guest first | That guest is better off in 292 rooms, equally well off in 1,442 and worse off in none |
+| The three options | Often one meal in three variations | Three different meals | Three different sets of main dishes in 94.0% of the rooms with three options, 18.2% before |
+| After a veto | The same three menus again | New menus that learn from the votes | With made-up votes, 80.0% of the groups get a menu nobody vetoes within two rounds, 67.9% before |
+| When no menu fits | A general report | The smallest set of needs that rules out every menu, and the other formats that have one | What the guests need rules out every menu in none of the 2,100 rooms, and in 188 without eight dishes that were added |
+| Shopping split | Greedy pass with one retry | Improvement steps with exact sub-searches | Equal to the best possible split on about 84% of small lists, and never worse than greedy |
 
 ## 1. The menu problem
 
@@ -36,7 +39,7 @@ If slot `s` takes between `min_s` and `max_s` dishes from a pool of `n_s` dishes
 \prod_{s} \; \sum_{k=\min_s}^{\max_s} \binom{n_s}{k}
 ```
 
-This is the number of possible menus (a structure rule, such as the plant-based main at a BBQ, removes a few of them). With the app's catalog it is 24,948 for Dinner when no guest rules out a dish, and between 18 and 216 for the other formats. It grows fast with the catalog: with eight times as many dishes it is 5.9 billion for Dinner and 12.2 billion for Hotpot.
+This is the number of possible menus (a structure rule, such as the plant-based main at a BBQ, removes a few of them). With the app's catalog it is 29,484 for Dinner when no guest rules out a dish, 1,620 for Hotpot and between 120 and 540 for the other formats. It grows fast with the catalog: with eight times as many dishes it is 7.1 billion for Dinner and 492 billion for Hotpot.
 
 **Hard rules.** A menu is allowed only if all of these hold.
 
@@ -80,7 +83,7 @@ When no menu is allowed, the app reports why: how far the cheapest menu is over 
 
 The original engine built every combination of slot choices, dropped the ones that broke a hard rule, scored the rest and sorted them. It is correct by construction, so it is kept unchanged in [`tests/reference/exhaustive-menu-plans.ts`](../tests/reference/exhaustive-menu-plans.ts) as the yardstick for everything that follows.
 
-Its work is the size of the search space. Over the 2,100 test rooms it built 2,866,665 complete menus, 2,666,634 of them for Dinner (`fair-ranking.json`). On larger catalogs it stops being usable: the measuring script does not run it above 2,000,000 possible menus, a line Dinner crosses at three times the catalog (16,964,640 possible menus).
+Its work is the size of the search space. Over the 2,100 test rooms it builds 3,869,547 complete menus, 3,232,434 of them for Dinner (`engine/larger-catalog.json`). On larger catalogs it stops being usable: the measuring script does not run it above 2,000,000 possible menus, a line Dinner and Hotpot cross at three times the catalog (20,139,840 and 60,623,640 possible menus).
 
 ## 3. Branch and bound
 
@@ -99,36 +102,38 @@ Code: [`src/lib/menu-engine/menu-search.ts`](../src/lib/menu-engine/menu-search.
 
 **What is worked out once.** For every possible choice of every slot, the search works out its cost, each guest's best rating in it, its table appeal and the guests it covers. Covered guests are kept as bit sets, so "is everyone covered" takes a few machine operations.
 
-**Measured in three steps.** First the search changed and the ranking did not (`branch-and-bound.json`, commit `8939693`). Both engines returned identical plans in all 2,100 rooms, and the complete menus built went from 2,866,665 to 87,780 (32.7× fewer; 93× fewer for Dinner). That step also showed a weak spot. The old score was a rounded number that many menus shared, and a branch that can still tie could not be dropped. On a Hotpot catalog six times the real size, the search did not finish within the 120-second limit.
+**Measured after every step.** First the search changed and the ranking did not (`branch-and-bound.json`, commit `8939693`). Both engines returned identical plans in all 2,100 rooms, and the complete menus built went from 2,866,665 to 87,780 (32.7× fewer; 93× fewer for Dinner). That step also showed a weak spot. The old score was a rounded number that many menus shared, and a branch that can still tie could not be dropped. On a Hotpot catalog six times the real size, the search did not finish within the 120-second limit.
 
 Then the ranking changed (section 4), and the search was rebuilt for it, with one bound for each rank number and the strict rule for ties (`fair-ranking.json`, commit `fc15204`). Against building every menu under the same new ranking, the plans were again identical in all 2,100 rooms, with 63,012 complete menus built (45.5× fewer).
 
-Last, the second and third menu became different meals, and the search learned to leave out choices that another one can replace (`different-meals.json`, commit `8c14118`). The plans are identical to building everything under the same rule in all 2,100 rooms, and all searches for the three menus together build this many complete menus:
+After that, the second and third menu became different meals, and the search learned to leave out choices that another one can replace (`different-meals.json`, commit `8c14118`). The plans were identical once more, with 19,533 complete menus built (146.8× fewer).
+
+The app as it is now has eight more dishes (`engine/larger-catalog.json`, commit `a7d9ec4`). The plans are identical to building everything under the same rule in all 2,100 rooms. All searches for the three menus together build this many complete menus:
 
 | Format | Complete menus built | Fewer | Time for 300 rooms | Faster |
 | --- | --- | --- | --- | --- |
-| Dinner | 2,666,634 → 9,777 | 272.7× | 14.4 s → 0.9 s | 15.7× |
-| BBQ | 54,648 → 1,832 | 29.8× | 1.3 s → 0.4 s | 2.9× |
-| Picnic | 49,824 → 1,776 | 28.1× | 1.0 s → 0.4 s | 2.4× |
-| Other | 42,345 → 1,919 | 22.1× | 0.9 s → 0.4 s | 2.1× |
-| Brunch | 25,980 → 2,031 | 12.8× | 0.6 s → 0.4 s | 1.7× |
-| Potluck | 23,760 → 1,299 | 18.3× | 0.7 s → 0.4 s | 1.7× |
-| Hotpot | 3,474 → 899 | 3.9× | 0.4 s → 0.4 s | 1× |
-| All | 2,866,665 → 19,533 | 146.8× | 19.3 s → 3.3 s | 5.8× |
+| Dinner | 3,232,434 → 14,105 | 229.2× | 21.4 s → 0.6 s | 33.5× |
+| Hotpot | 339,828 → 2,388 | 142.3× | 5.4 s → 0.4 s | 12.4× |
+| Other | 124,983 → 2,495 | 50.1× | 1.6 s → 0.3 s | 6.2× |
+| BBQ | 54,648 → 1,894 | 28.9× | 1.2 s → 0.3 s | 4.1× |
+| Picnic | 49,824 → 1,907 | 26.1× | 0.8 s → 0.2 s | 3.3× |
+| Potluck | 41,850 → 1,609 | 26.0× | 0.8 s → 0.3 s | 3.1× |
+| Brunch | 25,980 → 2,033 | 12.8× | 0.5 s → 0.2 s | 2.2× |
+| All | 3,869,547 → 26,431 | 146.4× | 31.6 s → 2.3 s | 13.6× |
 
-At the real catalog size only Dinner has a search space worth cutting. For the small formats the time barely moves, because a call also checks every dish against every guest before the search starts, and that part is the same for both engines.
+At the real catalog size, Dinner and Hotpot have a search space worth cutting. For the other formats the time shrinks less than the number of menus, because a call also checks every dish against every guest before the search starts, and that part is the same for both engines.
 
-**Larger catalogs.** To see how the search behaves as the space grows, the measuring script builds catalogs several times the real size and runs five rooms on each (`different-meals.json`). The search finishes every format at eight times the catalog:
+**Larger catalogs.** To see how the search behaves as the space grows, the measuring script builds catalogs several times the real size and runs five rooms on each (`engine/larger-catalog.json`). The search finishes every format at eight times the catalog:
 
 | Format | Possible menus at 8× | Branch and bound at 8×, median per room | Slowest room | Largest size where building everything ran, median per room |
 | --- | --- | --- | --- | --- |
-| Dinner | 5,934,149,760 | 29.5 ms | 76.3 ms | 2×: 13,729 ms |
-| Hotpot | 12,209,356,800 | 15.0 ms | 41.2 ms | 3×: 6,598 ms |
-| Potluck | 52,568,064 | 17.0 ms | 46.2 ms | 4×: 4,566 ms |
-| BBQ | 94,470,144 | 14.8 ms | 49.6 ms | 4×: 18,264 ms |
-| Picnic | 55,959,552 | 25.2 ms | 44.3 ms | 4×: 8,235 ms |
-| Brunch | 3,244,032 | 24.5 ms | 28.7 ms | 6×: 15,457 ms |
-| Other | 4,866,048 | 25.5 ms | 37.6 ms | 6×: 13,835 ms |
+| Dinner | 7,055,516,160 | 48.0 ms | 59.9 ms | 2×: 15,691 ms |
+| Hotpot | 492,037,079,040 | 11.0 ms | 71.2 ms | 2×: 8,008 ms |
+| Potluck | 82,667,520 | 23.1 ms | 31.8 ms | 4×: 7,815 ms |
+| BBQ | 94,470,144 | 11.7 ms | 35.1 ms | 4×: 16,417 ms |
+| Picnic | 55,959,552 | 23.0 ms | 27.9 ms | 4×: 7,804 ms |
+| Brunch | 3,244,032 | 12.5 ms | 24.2 ms | 6×: 11,453 ms |
+| Other | 15,114,240 | 21.9 ms | 29.0 ms | 4×: 4,232 ms |
 
 Read this table with care. The larger catalogs are copies of the real dishes with a different price and preparation time, so they hold many menus that are equally good for the guests. A search that drops ties, and dishes that a cheaper copy can replace, is at its best on exactly such a catalog. The table shows that the size of the space alone is no longer the obstacle. It does not show how the search would do on a large catalog of truly different dishes.
 
@@ -142,19 +147,19 @@ Code: [`guest-satisfaction.ts`](../src/lib/menu-engine/guest-satisfaction.ts) an
 
 **Why "the best dish in each course".** The other natural measure counts every dish for every guest. Then a dish that a guest would never pick lowers their number, and ranking by the least satisfied guest shrinks the menu to what the most restricted guest can eat. Counting the best dish per course only counts what a guest would actually have.
 
-**Measured against the original ranking** (`fair-ranking.json`). The hard rules are the same for both, so the same 1,581 of the 2,100 rooms get a plan. In the first plan of each of those rooms, the least satisfied guest is better off in 252, equally well off in 1,329 and worse off in none. Satisfaction is a guest's points as a share of the most they could have, from 0 to 100.
+**Measured against the original ranking** (`engine/larger-catalog.json`). The hard rules are the same for both, so the same 1,734 of the 2,100 rooms get a plan. In the first plan of each of those rooms, the least satisfied guest is better off in 292, equally well off in 1,442 and worse off in none. Satisfaction is a guest's points as a share of the most they could have, from 0 to 100.
 
 | Format | Rooms with a plan | Least satisfied guest | Better / same / worse | First plans with a dish someone cannot eat | Budget used |
 | --- | --- | --- | --- | --- | --- |
-| Dinner | 235 | 61.2 → 63.8 | 75 / 160 / 0 | 77.4% → 59.1% | 86.2% → 82.6% |
-| Hotpot | 131 | 62.5 → 62.9 | 11 / 120 / 0 | 70.2% → 70.2% | 79.7% → 77.0% |
-| Potluck | 211 | 65.3 → 65.8 | 13 / 198 / 0 | 50.7% → 32.2% | 68.5% → 66.5% |
+| Dinner | 267 | 62.8 → 65.7 | 87 / 180 / 0 | 78.3% → 48.7% | 85.0% → 80.1% |
+| Hotpot | 203 | 64.7 → 65.1 | 17 / 186 / 0 | 61.1% → 22.2% | 75.4% → 72.6% |
+| Potluck | 236 | 65.6 → 66.2 | 16 / 220 / 0 | 40.7% → 25.4% | 67.8% → 65.9% |
 | BBQ | 256 | 65.5 → 66.6 | 34 / 222 / 0 | 32.0% → 9.4% | 69.1% → 67.3% |
 | Picnic | 252 | 64.5 → 66.0 | 45 / 207 / 0 | 26.2% → 10.7% | 69.3% → 67.9% |
 | Brunch | 258 | 64.9 → 66.1 | 28 / 230 / 0 | 27.1% → 14.7% | 60.5% → 60.3% |
-| Other | 238 | 62.7 → 64.8 | 46 / 192 / 0 | 30.7% → 26.9% | 63.5% → 61.4% |
+| Other | 262 | 62.2 → 65.2 | 65 / 197 / 0 | 30.2% → 16.0% | 62.9% → 60.9% |
 
-"Worse off in none" is a check, not a finding: the new ranking maximizes exactly this number over the same allowed menus. The finding is the 252 rooms, and the 1,329 say that the original ranking was already as good for that guest in most rooms. Where the new ranking is better, the gain averages 8 to 11 points out of 100 (about 4 for Hotpot).
+"Worse off in none" is a check, not a finding: the new ranking maximizes exactly this number over the same allowed menus. The finding is the 292 rooms, and the 1,442 say that the original ranking was already as good for that guest in most rooms. Where the new ranking is better, the gain averages 8 to 12 points out of 100 (about 5 for Hotpot).
 
 Three other things changed with the ranking. Price now only breaks ties. Preparation time plays no part. The fixed bonus for vegan or gluten-free dishes is gone, because a dish is now rated by the guests who are actually in the room.
 
@@ -162,22 +167,22 @@ Three other things changed with the ranking. Price now only breaks ties. Prepara
 
 Code: [`menu-difference.ts`](../src/lib/menu-engine/menu-difference.ts). The steps are listed under *Output* in section 1.
 
-A ranking alone gives poor choices. The menus closest to the best one are nearly the same menu: in 39.6% of the test rooms the original engine offered the same main dishes three times and changed a side or a dessert. So the second and third menu are not the second and third best. They are the best menus among those that are different enough, and the 2-point window makes sure that being different never costs the least satisfied guest much.
+A ranking alone gives poor choices. The menus closest to the best one are nearly the same menu: in 45.3% of the test rooms with three menus the original engine offers the same main dishes three times and changes a side or a dessert. So the second and third menu are not the second and third best. They are the best menus among those that are different enough, and the 2-point window makes sure that being different never costs the least satisfied guest much.
 
-Measured on the 1,570 test rooms that get three menus, the original engine against the app (`different-meals.json`):
+Measured on the 1,729 test rooms that get three menus, the original engine against the app (`engine/larger-catalog.json`):
 
 | Format | Rooms | Three different sets of mains | Same mains in all three | No main twice | Three different drinks | Different dishes in the three menus |
 | --- | --- | --- | --- | --- | --- | --- |
-| Dinner | 232 | 6.5% → 93.1% | 63.8% → 2.6% | 0.4% → 37.5% | 0.0% → 79.3% | 7.6 → 11.7 |
-| Hotpot | 128 | 78.1% → 76.6% | 0.0% → 0.0% | 0.0% → 0.0% | 0.0% → 99.2% | 10.9 → 12.7 |
-| Potluck | 211 | 5.7% → 98.6% | 48.3% → 1.4% | 0.0% → 0.0% | 0.0% → 95.7% | 7.8 → 10.9 |
+| Dinner | 267 | 9.4% → 94.0% | 59.6% → 2.6% | 0.4% → 39.7% | 0.0% → 77.9% | 7.6 → 11.7 |
+| Hotpot | 203 | 31.0% → 97.5% | 36.9% → 0.0% | 0.0% → 0.0% | 0.0% → 91.1% | 10.7 → 16.2 |
+| Potluck | 236 | 10.2% → 89.4% | 55.1% → 10.6% | 0.0% → 0.0% | 0.0% → 97.5% | 7.8 → 11.7 |
 | BBQ | 256 | 12.9% → 95.7% | 57.8% → 2.3% | 0.0% → 0.0% | 0.0% → 88.7% | 7.9 → 11.0 |
 | Picnic | 252 | 26.6% → 97.6% | 32.1% → 0.8% | 1.2% → 28.6% | 0.0% → 89.7% | 7.2 → 10.7 |
-| Brunch | 258 | 25.2% → 93.8% | 23.6% → 1.6% | 3.5% → 34.9% | 0.0% → 95.3% | 6.3 → 9.2 |
-| Other | 233 | 15.9% → 98.3% | 34.8% → 0.9% | 1.7% → 18.0% | 0.0% → 92.7% | 6.3 → 9.7 |
-| All | 1,570 | 21.0% → 94.5% | 39.6% → 1.5% | 1.1% → 18.5% | 0.0% → 91.0% | 7.5 → 10.7 |
+| Brunch | 258 | 25.2% → 93.8% | 23.6% → 1.6% | 3.5% → 34.9% | 0.0% → 95.0% | 6.3 → 9.2 |
+| Other | 257 | 14.8% → 90.7% | 50.2% → 0.4% | 1.9% → 47.5% | 0.0% → 93.4% | 6.4 → 10.6 |
+| All | 1,729 | 18.2% → 94.0% | 45.3% → 2.6% | 1.0% → 22.6% | 0.0% → 90.3% | 7.6 → 11.4 |
 
-Hotpot does not gain in main dishes, because its catalog is small: the broth and the proteins count as mains, and there are two broths and three proteins. A Potluck or a BBQ can never have three menus without a main in common: each menu takes two mains, and the catalog has four for each of these formats.
+At a Hotpot, a Potluck or a BBQ, some main has to be in more than one of the three menus. Each menu takes two proteins or two mains, so three menus without a repeat would need six, and the catalog has five, five and four. The 25 Potluck rooms that keep the same mains in all three menus have a guest with a tomato allergy, which leaves only two mains to choose from. Without the eight added dishes they had no Potluck menu at all.
 
 ### Later rounds: learning from vetoes
 
@@ -193,16 +198,16 @@ O_g = \bigcup_{M \in V} M \;\setminus\; \bigcup_{M \in A} M
 
 A dish in `O_g` is rated by `g` as if they had written it under dislikes: 2 points less. It is only a hint, so it changes the ranking and never the hard rules.
 
-**Measured with made-up votes** (`votes/second-round.json`, commit `d7b5b34`). Every guest secretly dislikes one food and vetoes every menu that has it in a main dish or a side. In 1,042 test rooms a menu exists that nobody would veto. The share of these rooms that was offered one:
+**Measured with made-up votes** (`votes/larger-catalog.json`, commit `3408d58`). Every guest secretly dislikes one food and vetoes every menu that has it in a main dish or a side. In 1,288 test rooms a menu exists that nobody would veto. The share of these rooms that was offered one:
 
 | After | The same menus again (before) | New menus, votes ignored | The app |
 | --- | --- | --- | --- |
-| 1 round | 72.6% | 72.6% | 72.6% |
-| 2 rounds | 72.6% | 81.1% | 84.4% |
-| 3 rounds | 72.6% | 85.0% | 88.3% |
-| 5 rounds | 72.6% | 89.3% | 92.6% |
+| 1 round | 67.9% | 67.9% | 67.9% |
+| 2 rounds | 67.9% | 76.4% | 80.0% |
+| 3 rounds | 67.9% | 81.7% | 85.5% |
+| 5 rounds | 67.9% | 87.0% | 90.8% |
 
-Most of the gain comes from showing new menus at all. Learning adds 3.3 points on top, because the votes only speak about dishes the group has already seen.
+Most of the gain comes from showing new menus at all. After two rounds, learning adds 3.6 points on top, because the votes only speak about dishes the group has already seen.
 
 ### When no menu fits
 
@@ -222,6 +227,17 @@ Two facts keep this quick:
 The report then runs the menu search for the other six formats, with the same guests and the same budget, and lists the ones that have a menu.
 
 **What the form can never cause.** [`dish-catalog.test.ts`](../tests/unit/dish-catalog.test.ts) looks for menus for the strictest guest the form allows: vegan, no spice, and all ten listed allergies. This guest gets three menus in every format, and every dish on them suits all other diets, spice limits and listed allergies as well. By the first fact above, no group can lose all its menus to needs like these. Only the budget, or an allergy that a guest types in, can still leave a group without one.
+
+**Measured** (`no-menu/reasons.json`, commit `3408d58`). Eight dishes were added to make that true: six for a Hotpot, one for a Potluck or a buffet, and one for a Dinner. The test rooms with and without them:
+
+| Of the 2,100 rooms | Without the eight dishes | The app |
+| --- | --- | --- |
+| Get a menu | 1,581 | 1,734 |
+| No menu, only because of the budget | 331 | 366 |
+| No menu at any price | 188 | 0 |
+| No menu, but another format has one | 276 of 519 | 143 of 366 |
+
+In 129 of the 188 rooms a single need was enough. Working out a report takes 5.4 ms at the median and 14.5 ms at most, with the search through the other formats included.
 
 ## 5. The shopping split
 
@@ -262,20 +278,20 @@ Every step makes the split strictly better by the goal, and with whole cents eve
 
 **The exact yardstick.** For lists of at most 16 priced items, [`tests/reference/shopping-exact.ts`](../tests/reference/shopping-exact.ts) finds the best possible split by dynamic programming over sets of items. It takes about 3^n steps per volunteer for n items, and 3^16 is about 43 million. The app never uses it; tests and measurements do.
 
-**Measured** (`fair-split.json`, commit `22fd8ac`). The 2,100 test rooms go through the menu engine and the list builder. 1,554 of them become a shopping list, with 19,107 priced items in all. Two workloads share those lists: the guests as generated, where half of them give no limit, and every volunteer with a limit.
+**Measured** (`shopping/larger-catalog.json`, commit `3408d58`). The 2,100 test rooms go through the menu engine and the list builder. 1,705 of them become a shopping list, with 21,931 priced items in all. Two workloads share those lists: the guests as generated, where half of them give no limit, and every volunteer with a limit.
 
 | | Guests as generated | Every volunteer limited |
 | --- | --- | --- |
-| Items placed, greedy → new | 18,830 → 18,963 (98.55% → 99.25%) | 18,276 → 18,714 (95.65% → 97.94%) |
-| New against greedy, list by list: more items / more cents / only fairer / same / worse | 41 / 0 / 1,228 / 285 / 0 | 142 / 4 / 1,184 / 224 / 0 |
-| Mean fairness gap where both place the same | $0.89 → $0.62 | $0.93 → $0.62 |
-| Greedy equal to the exact best (1,516 small lists) | 269 (17.74%) | 210 (13.85%) |
-| New equal to the exact best | 1,291 (85.16%) | 1,292 (85.22%) |
-| New short of exact: fewer items / fewer cents / only less fair | 0 / 0 / 225 | 1 / 14 / 209 |
-| Extra gap when only less fair, median / largest | $0.03 / $0.42 | $0.03 / $0.67 |
-| Time per list at the median: greedy / new / exact | 0.008 ms / 0.293 ms / 2.8 ms | 0.007 ms / 0.294 ms / 4.7 ms |
+| Items placed, greedy → new | 21,598 → 21,767 (98.48% → 99.25%) | 20,986 → 21,518 (95.69% → 98.12%) |
+| New against greedy, list by list: more items / more cents / only fairer / same / worse | 44 / 0 / 1,391 / 270 / 0 | 144 / 3 / 1,348 / 210 / 0 |
+| Mean fairness gap where both place the same | $0.82 → $0.57 | $0.87 → $0.58 |
+| Greedy equal to the exact best (1,520 small lists) | 251 (16.51%) | 193 (12.70%) |
+| New equal to the exact best | 1,280 (84.21%) | 1,294 (85.13%) |
+| New short of exact: fewer items / fewer cents / only less fair | 0 / 0 / 240 | 0 / 10 / 216 |
+| Extra gap when only less fair, median / largest | $0.02 / $0.69 | $0.03 / $0.67 |
+| Time per list at the median: greedy / new / exact | 0.010 ms / 0.481 ms / 4.4 ms | 0.010 ms / 0.490 ms / 7.0 ms |
 
-With guests as generated, greedy already places almost everything, because most lists have a volunteer without a limit; the gain there is fairness. With every volunteer limited, the new method also places 438 more items. Items come before cents in the goal, so when limits are tight it places cheap items first and an expensive one can stay unassigned. Even the exact best split has a fairness gap ($0.61 on average where all three methods place the same), because items cannot be cut.
+With guests as generated, greedy already places almost everything, because most lists have a volunteer without a limit; the gain there is fairness. With every volunteer limited, the new method also places 532 more items. Items come before cents in the goal, so when limits are tight it places cheap items first and an expensive one can stay unassigned. Even the exact best split has a fairness gap ($0.60 on average where all three methods place the same), because items cannot be cut.
 
 ## 6. How it was measured
 
@@ -290,29 +306,34 @@ With guests as generated, greedy already places almost everything, because most 
 | [`engine/branch-and-bound.json`](evidence/engine/branch-and-bound.json) | The first branch and bound against the original engine, same ranking | `8939693` |
 | [`engine/fair-ranking.json`](evidence/engine/fair-ranking.json) | The new ranking: the app's search, building everything, and the original engine | `fc15204` |
 | [`engine/different-meals.json`](evidence/engine/different-meals.json) | The app after the second and third menu became different meals, against the same two engines | `8c14118` |
+| [`engine/larger-catalog.json`](evidence/engine/larger-catalog.json) | **The app as it is now**, with 74 dishes instead of 66, against the same two engines | `a7d9ec4` |
 | [`votes/second-round.json`](evidence/votes/second-round.json) | Rounds of menus with made-up votes: the same menus again, new menus, and new menus that learn from vetoes | `d7b5b34` |
+| [`votes/larger-catalog.json`](evidence/votes/larger-catalog.json) | The same for **the app as it is now** | `3408d58` |
+| [`no-menu/reasons.json`](evidence/no-menu/reasons.json) | Groups without a menu and why, with and without the eight added dishes | `3408d58` |
 | [`shopping/fair-split.json`](evidence/shopping/fair-split.json) | The shopping split: greedy, the app's method and the exact solver | `22fd8ac` |
+| [`shopping/larger-catalog.json`](evidence/shopping/larger-catalog.json) | The same for **the app as it is now** | `3408d58` |
 
-Two notes on these files. `baseline.json` was measured before a correction to allergy matching, so its Dinner numbers differ from the later files; every comparison in this document uses numbers from inside one file. `branch-and-bound.json` measured a search that was later replaced, so it can only be reproduced at its commit. The guides in [`evidence/engine/`](evidence/engine/README.md), [`evidence/votes/`](evidence/votes/README.md) and [`evidence/shopping/`](evidence/shopping/README.md) explain every field.
+The older files stay as the record of how each step was measured. More notes on two of them: `baseline.json` was measured before a correction to allergy matching, so its Dinner numbers differ from the later files; every comparison in this document uses numbers from inside one file. `branch-and-bound.json` measured a search that was later replaced, so it can only be reproduced at its commit. The guides in [`evidence/engine/`](evidence/engine/README.md), [`evidence/votes/`](evidence/votes/README.md), [`evidence/no-menu/`](evidence/no-menu/README.md) and [`evidence/shopping/`](evidence/shopping/README.md) explain every field.
 
 ## 7. How correctness was checked
 
 - **Reference implementations** are kept, unchanged, in [`tests/reference/`](../tests/reference): the original engine, a build-everything search for the new ranking, the old greedy split and the exact split solver. The app uses none of them.
 - **Search.** Branch and bound must return exactly the plans that building everything returns. The unit tests compare the two on seeded rooms, and the measurement compares a fingerprint of every answer in all 2,100 rooms.
 - **Ranking.** Against the original engine, the same rooms get a plan and the least satisfied guest is never worse off. The plans do not depend on the order of the dishes or of the guests.
+- **Groups without a menu.** The needs that the report names are put to the real menu search, for 560 made-up groups: together they leave no menu, and without any one of them there is one.
 - **Shopping.** On seeded lists every rule is kept, checked by code that shares nothing with the split. The split is the same for any order of the guests, never worse than greedy and never better than the exact solver, and the exact solver agrees with trying every assignment on small lists. The measuring script stops if any of this fails.
-- **Every pull request and every merge** runs the unit tests (more than 1,100 of them), the database tests and the browser tests on GitHub.
+- **Every pull request and every merge** runs the unit tests (more than 1,200 of them), the database tests and the browser tests on GitHub.
 
 ## 8. Limits
 
 - **The workload is made up.** It mixes easy rooms, tight budgets and rooms where no menu is possible, but it is not data about real groups.
 - **The satisfaction scale is a model.** Its steps were chosen, not learned from people. Votes cannot be used to tune it: a vote is deleted together with its plan, and rooms expire, so no history of choices is kept.
-- **The ranking gain is modest.** In 1,329 of 1,581 rooms the original ranking already gave the least satisfied guest as much as any allowed menu can.
+- **The ranking gain is modest.** In 1,442 of 1,734 rooms the original ranking already gave the least satisfied guest as much as any allowed menu can.
 - **Larger catalogs are variants** of the real dishes, as section 3 says, and each size was run on only five rooms.
-- **The shopping split is a heuristic.** It equals the exact best on about 85% of small lists. With every volunteer limited it places one item fewer than possible on 1 list and fewer cents on 14. The 38 lists with more than 16 priced items have no exact answer to compare with.
+- **The shopping split is a heuristic.** It equals the exact best on 84 to 85% of small lists. With every volunteer limited it places fewer cents than possible on 10 of them. The 185 lists with more than 16 priced items have no exact answer to compare with.
 - **Timings are rough.** Each file's timings come from one run on a shared 2-core machine.
 - **Room sizes.** The workload has at most 10 guests per room; the app accepts up to 50.
-- **Hotpot often has no plan.** Only 131 of the 300 Hotpot rooms get one, most often because a kind of dish that the format needs is ruled out for the group (95 rooms). That comes from the small catalog, not from the search.
+- **A Hotpot often costs too much.** 97 of the 300 Hotpot rooms get no plan, more than for any other format, and always because of the made-up budget.
 
 ## 9. Reproduce
 
@@ -320,6 +341,7 @@ Two notes on these files. `baseline.json` was measured before a correction to al
 npm run test
 npm run measure -- --out docs/evidence/engine/<name>.json --label <name>
 npm run measure:votes -- --out docs/evidence/votes/<name>.json --label <name>
+npm run measure:no-menu -- --out docs/evidence/no-menu/<name>.json --label <name>
 npm run measure:shopping -- --out docs/evidence/shopping/<name>.json --label <name>
 ```
 

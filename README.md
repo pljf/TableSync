@@ -23,7 +23,7 @@ Supports **Dinner, Hotpot, Potluck, BBQ, Picnic, Brunch, and Other** for a share
 | --- | --- |
 | **Guest access and private rooms** | Create a room without a GitHub account. Optionally connect GitHub to return to your rooms across devices. |
 | **Shared meal preferences** | Collect diets, allergies, likes, dislikes, spice tolerance, and willingness to bring groceries through a room invite. |
-| **Constraint-based menu planning** | Build menus from a curated recipe catalog using guest coverage, meal-format rules, preferences, and the room's estimated budget. Explain conflicts when no suitable plan can be found. |
+| **Constraint-based menu planning** | Build menus from a curated recipe catalog using guest coverage, meal-format rules, preferences, and the room's estimated budget. When no menu fits, say whose needs are the reason and which other formats would work. |
 | **Menu comparison and voting** | See which dishes change and how each menu suits every guest, compare total and per-person estimates, and collect votes. Vetoes require a reason so the host can understand objections. |
 | **A second round of menus** | If no menu works for everyone, the host asks for three new ones that take the vetoes into account. |
 | **Preparation and shopping** | Review finalized portions, ingredient quantities, estimated preparation times, and adjustment notes. Consolidate groceries, assign shoppers, and track purchases. |
@@ -45,32 +45,33 @@ Try the [interactive example](https://table-sync.app/preview). The guests are ma
   </tr>
   <tr>
     <td valign="top">
-      <a href="docs/images/menu-planning.jpg"><img src="docs/images/menu-planning.jpg" alt="Three sample menus with real food photography, dish lists, estimated costs, and voting controls" width="100%"></a>
+      <a href="docs/images/menu-planning.jpg"><img src="docs/images/menu-planning.jpg" alt="Three different Dinner menus with photos, dish lists, estimated costs, and how many guests get a dish they like, below controls for the format and the budget" width="100%"></a>
     </td>
     <td valign="top">
-      <a href="docs/images/shared-shopping.jpg"><img src="docs/images/shared-shopping.jpg" alt="Sample shopping list with purchase progress, ingredient quantities, shopper assignments, and filters" width="100%"></a>
+      <a href="docs/images/shared-shopping.jpg"><img src="docs/images/shared-shopping.jpg" alt="Shopping list with purchase progress, what each of four volunteers pays, ingredient quantities, and shopper assignments" width="100%"></a>
     </td>
   </tr>
   <tr>
-    <td>Compare complete menus and estimated costs, then give everyone a say.</td>
-    <td>Assign ingredients, filter the list, and see what is already purchased.</td>
+    <td>Change the format or the budget, compare complete menus and their costs, and give everyone a say.</td>
+    <td>See who buys what, how evenly the cost is shared, and what is already purchased.</td>
   </tr>
 </table>
 
-These screenshots come from a local production build. Menu and shopping screens use the interactive example and illustrative data; select an image to view it at full size.
+These screenshots come from a local production build. The guests of the interactive example are made up, but its menus, costs, and shares are worked out by the app's own code. Select an image to view it at full size.
 
 Photos offer serving inspiration and may differ from the selected menu's ingredients. See the [screenshot credits](docs/images/README.md#photography-credits), [full photo credits](https://table-sync.app/photo-credits), and [interface design notes](docs/design/editorial-ui.md) for sources, licenses, and design details.
 
 ## Engineering
 
-The application separates meal-planning logic from presentation and persistence so its rules can be tested independently. Its two planning algorithms are described, with their measurements, in [Algorithms in TableSync](docs/algorithms.md).
+The application separates meal-planning logic from presentation and persistence so its rules can be tested independently. The planning algorithms are described, with their measurements, in [Algorithms in TableSync](docs/algorithms.md).
 
-- **Exact menu search by branch and bound.** The [menu engine](src/lib/menu-engine/) treats allergies, diets, meal-format structure and the budget as hard rules. It thins every slot out to the dishes no other dish beats, then builds menus slot by slot and drops every branch that cannot fit the budget, cover every guest, or outrank the best menu found so far. On 2,100 seeded test rooms it returns exactly the plans that building every menu returns, with 146.8× fewer complete menus built (272.7× fewer for Dinner). Results are deterministic and use no external AI API.
-- **Ranking by the least satisfied guest.** Menus are ordered by the guest who gets the least from them, and the group as a whole only breaks ties. Compared with the earlier average-score ranking on the same rooms, that guest is better off in 252 rooms, equally well off in 1,329 and worse off in none.
-- **Three options that are different meals.** The second and third menu are the best menus that share no main dish with the ones already offered, or as few as the catalog allows, while the least satisfied guest loses at most two points. In the test rooms with three options, 94.5% now get three different sets of main dishes; the original engine managed 21.0%.
-- **A fair shopping split, measured against the best possible one.** The [shopping engine](src/lib/shopping-engine/) scales and merges ingredients, then assigns groceries within each volunteer's budget comfort: the most items first, then the most cost, then shares as equal as possible. It equals an exact solver on about 85% of small lists and is never worse than the greedy pass it replaced. Covered purchases are preserved after Potluck changes, and increased quantities require a fresh purchase check.
-- **Votes that change the next menus.** A veto does not say which dish is the problem, so the app compares a guest's vetoed menus with the ones they accepted. What is left counts as disliked when the host asks for three new menus. In a test with made-up votes, 84.4% of the groups get a menu nobody vetoes within two rounds; generating the same menus again stayed at 72.6%.
-- **Reproducible measurements.** `npm run measure`, `npm run measure:votes` and `npm run measure:shopping` repeat every comparison on seeded, made-up test rooms. The results are saved in [docs/evidence](docs/evidence/) with the commit they were measured at.
+- **Exact menu search by branch and bound.** The [menu engine](src/lib/menu-engine/) treats allergies, diets, meal-format structure and the budget as hard rules. It thins every slot out to the dishes no other dish beats, then builds menus slot by slot and drops every branch that cannot fit the budget, cover every guest, or outrank the best menu found so far. On 2,100 seeded test rooms it returns exactly the plans that building every menu returns, with 146.4× fewer complete menus built (229.2× fewer for Dinner). Results are deterministic and use no external AI API.
+- **Ranking by the least satisfied guest.** Menus are ordered by the guest who gets the least from them, and the group as a whole only breaks ties. Compared with the earlier average-score ranking on the same rooms, that guest is better off in 292 rooms, equally well off in 1,442 and worse off in none.
+- **Three options that are different meals.** The second and third menu are the best menus that share no main dish with the ones already offered, or as few as the catalog allows, while the least satisfied guest loses at most two points. In the test rooms with three options, 94.0% now get three different sets of main dishes; the original engine managed 18.2%.
+- **A fair shopping split, measured against the best possible one.** The [shopping engine](src/lib/shopping-engine/) scales and merges ingredients, then assigns groceries within each volunteer's budget comfort: the most items first, then the most cost, then shares as equal as possible. It equals an exact solver on about 84% of small lists and is never worse than the greedy pass it replaced. Covered purchases are preserved after Potluck changes, and increased quantities require a fresh purchase check.
+- **Votes that change the next menus.** A veto does not say which dish is the problem, so the app compares a guest's vetoed menus with the ones they accepted. What is left counts as disliked when the host asks for three new menus. In a test with made-up votes, 80.0% of the groups get a menu nobody vetoes within two rounds; generating the same menus again stays at 67.9%.
+- **The smallest reason when no menu fits.** The app looks for the smallest set of needs that rules out every menu and names whose they are to the host. It also lists the other formats that have a menu for the same guests and budget. The strictest guest the form allows gets three menus in every format, so no diet, spice limit or listed allergy can leave a group without one.
+- **Reproducible measurements.** `npm run measure`, `npm run measure:votes`, `npm run measure:no-menu` and `npm run measure:shopping` repeat every comparison on seeded, made-up test rooms. The results are saved in [docs/evidence](docs/evidence/) with the commit they were measured at.
 - **Consistent workflow transitions.** A [state machine](src/lib/workflow/state-machine.ts) defines when preferences, voting, finalization, and shopping are available. [Database transactions and room locks](src/lib/store.ts) coordinate concurrent mutations.
 - **Room-scoped authorization.** Better Auth manages host accounts. Separate [guest sessions](src/lib/guest-session.ts) use hashed tokens and HttpOnly cookies, with expiry and revocation, to scope participant access to each room.
 - **Updates that preserve input.** Visible pages [poll room revisions](src/components/rooms/room-sync.tsx) every eight seconds. Refreshes account for drafts and pending submissions, with backoff and retry after failures.
@@ -146,7 +147,7 @@ Complete religious-diet certification is not implemented. See the [user guide](d
 - [Documentation index](docs/README.md) — all guides and supporting material.
 - [User guide](docs/user-guide.md) — preferences, voting, shopping, and Potluck contributions.
 - [Development guide](docs/development.md) — setup, environment variables, commands, and architecture.
-- [Algorithms](docs/algorithms.md) — the menu search, the ranking, and the shopping split, with their measurements.
+- [Algorithms](docs/algorithms.md) — the menu search, the ranking, the rounds of voting, the reasons when no menu fits, and the shopping split, with their measurements.
 - [Interface design](docs/design/editorial-ui.md) — layouts, motion, accessibility, and photography.
 - [Deployment operations](docs/deployment/STAGING_OPERATIONS_RUNBOOK.md) — managed database configuration, staging acceptance, and recovery.
 - [Meal-format specification](docs/product/EVENT_FORMAT_EXPANSION.md) — menu structures and contribution rules.

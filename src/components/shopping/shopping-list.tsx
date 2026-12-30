@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, Circle } from "lucide-react";
 import type { ShoppingItem } from "@/lib/domain";
 import { summarizeShoppingBudgets, type ShoppingBudgetGuest } from "@/lib/shopping-engine/budget-summary";
-import { formatAmount, formatMoney, humanize } from "@/lib/format";
+import { formatAmount, formatMoney, groceryCategoryLabel } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { ShoppingItemControls } from "@/components/shopping/shopping-item-controls";
 
@@ -116,7 +116,7 @@ export function ShoppingList({
                 <p className="eyebrow">
                   {categoryItems.length} {categoryItems.length === 1 ? "item" : "items"}
                 </p>
-                <h2>{humanize(category)}</h2>
+                <h2>{groceryCategoryLabel(category)}</h2>
               </div>
               <Badge tone="info">
                 {formatMoney(categoryItems.reduce((sum, item) => sum + (item.estimatedCostCents ?? 0), 0))}

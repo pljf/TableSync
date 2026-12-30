@@ -1,0 +1,415 @@
+{
+  "meta": {
+    "schema": 1,
+    "label": "reasons",
+    "generatedAt": "2026-12-30T02:32:42.548Z",
+    "commit": "3408d58102bae69392c7e7e0dd48d98dc1b98c5d",
+    "uncommittedChanges": false,
+    "machine": {
+      "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+      "node": "v22.24.0",
+      "platform": "linux x64"
+    },
+    "settings": {
+      "baseSeed": 20261224,
+      "roomsPerFormat": 300
+    },
+    "addedDishes": [
+      "ginger-hotpot-broth",
+      "hotpot-lentil-balls",
+      "hotpot-chickpea-cakes",
+      "hotpot-corn-carrots",
+      "hotpot-garlic-parsley-sauce",
+      "hotpot-ginger-onion-sauce",
+      "bean-rice-bake",
+      "lentil-potato-pie"
+    ],
+    "howToRead": [
+      "Rooms and guests are made up from a fixed seed, with tight budgets and many allergies on purpose. They describe this test, not real groups.",
+      "'before' and 'now' run the same code on the same rooms. Only the dishes in 'addedDishes' are left out of 'before'.",
+      "'onlyTheBudgetIsTooLow' and 'needsLeaveNoMenuAtAnyPrice' add up to 'withoutMenu'. 'needsInTheReason' says how many needs the reason has: 'one' when a single need of the group is enough on its own.",
+      "'anotherFormatHasAMenu' counts the rooms without a menu whose guests would get one in another format, with the same budget.",
+      "'results' are the same on every machine for the same commit, seed and settings. 'timing' depends on the machine."
+    ]
+  },
+  "catalogs": {
+    "before": {
+      "label": "without the 8 added dishes",
+      "dishes": 66,
+      "all": {
+        "results": {
+          "rooms": 2100,
+          "withMenu": 1581,
+          "withoutMenu": 519,
+          "onlyTheBudgetIsTooLow": 331,
+          "needsLeaveNoMenuAtAnyPrice": 188,
+          "needsInTheReason": {
+            "one": 129,
+            "two": 26,
+            "three": 27,
+            "more": 6
+          },
+          "anotherFormatHasAMenu": 276
+        },
+        "timing": {
+          "reports": 519,
+          "medianMs": 5.66,
+          "p95Ms": 11.08,
+          "maxMs": 39.39
+        }
+      },
+      "formats": [
+        {
+          "eventType": "DINNER",
+          "results": {
+            "rooms": 300,
+            "withMenu": 235,
+            "withoutMenu": 65,
+            "onlyTheBudgetIsTooLow": 32,
+            "needsLeaveNoMenuAtAnyPrice": 33,
+            "needsInTheReason": {
+              "one": 0,
+              "two": 0,
+              "three": 27,
+              "more": 6
+            },
+            "anotherFormatHasAMenu": 34
+          },
+          "timing": {
+            "reports": 65,
+            "medianMs": 8.2,
+            "p95Ms": 20.14,
+            "maxMs": 39.39
+          }
+        },
+        {
+          "eventType": "HOTPOT",
+          "results": {
+            "rooms": 300,
+            "withMenu": 131,
+            "withoutMenu": 169,
+            "onlyTheBudgetIsTooLow": 74,
+            "needsLeaveNoMenuAtAnyPrice": 95,
+            "needsInTheReason": {
+              "one": 94,
+              "two": 1,
+              "three": 0,
+              "more": 0
+            },
+            "anotherFormatHasAMenu": 136
+          },
+          "timing": {
+            "reports": 169,
+            "medianMs": 5.86,
+            "p95Ms": 10.08,
+            "maxMs": 13.33
+          }
+        },
+        {
+          "eventType": "POTLUCK",
+          "results": {
+            "rooms": 300,
+            "withMenu": 211,
+            "withoutMenu": 89,
+            "onlyTheBudgetIsTooLow": 54,
+            "needsLeaveNoMenuAtAnyPrice": 35,
+            "needsInTheReason": {
+              "one": 35,
+              "two": 0,
+              "three": 0,
+              "more": 0
+            },
+            "anotherFormatHasAMenu": 48
+          },
+          "timing": {
+            "reports": 89,
+            "medianMs": 5.36,
+            "p95Ms": 9.42,
+            "maxMs": 12.46
+          }
+        },
+        {
+          "eventType": "BBQ",
+          "results": {
+            "rooms": 300,
+            "withMenu": 256,
+            "withoutMenu": 44,
+            "onlyTheBudgetIsTooLow": 44,
+            "needsLeaveNoMenuAtAnyPrice": 0,
+            "needsInTheReason": {
+              "one": 0,
+              "two": 0,
+              "three": 0,
+              "more": 0
+            },
+            "anotherFormatHasAMenu": 19
+          },
+          "timing": {
+            "reports": 44,
+            "medianMs": 4.69,
+            "p95Ms": 10.15,
+            "maxMs": 11.25
+          }
+        },
+        {
+          "eventType": "PICNIC",
+          "results": {
+            "rooms": 300,
+            "withMenu": 252,
+            "withoutMenu": 48,
+            "onlyTheBudgetIsTooLow": 48,
+            "needsLeaveNoMenuAtAnyPrice": 0,
+            "needsInTheReason": {
+              "one": 0,
+              "two": 0,
+              "three": 0,
+              "more": 0
+            },
+            "anotherFormatHasAMenu": 13
+          },
+          "timing": {
+            "reports": 48,
+            "medianMs": 4.27,
+            "p95Ms": 10.43,
+            "maxMs": 11.14
+          }
+        },
+        {
+          "eventType": "BRUNCH",
+          "results": {
+            "rooms": 300,
+            "withMenu": 258,
+            "withoutMenu": 42,
+            "onlyTheBudgetIsTooLow": 42,
+            "needsLeaveNoMenuAtAnyPrice": 0,
+            "needsInTheReason": {
+              "one": 0,
+              "two": 0,
+              "three": 0,
+              "more": 0
+            },
+            "anotherFormatHasAMenu": 2
+          },
+          "timing": {
+            "reports": 42,
+            "medianMs": 5.45,
+            "p95Ms": 8.98,
+            "maxMs": 10.5
+          }
+        },
+        {
+          "eventType": "OTHER",
+          "results": {
+            "rooms": 300,
+            "withMenu": 238,
+            "withoutMenu": 62,
+            "onlyTheBudgetIsTooLow": 37,
+            "needsLeaveNoMenuAtAnyPrice": 25,
+            "needsInTheReason": {
+              "one": 0,
+              "two": 25,
+              "three": 0,
+              "more": 0
+            },
+            "anotherFormatHasAMenu": 24
+          },
+          "timing": {
+            "reports": 62,
+            "medianMs": 5.28,
+            "p95Ms": 10.09,
+            "maxMs": 12.45
+          }
+        }
+      ]
+    },
+    "now": {
+      "label": "all dishes (the app)",
+      "dishes": 74,
+      "all": {
+        "results": {
+          "rooms": 2100,
+          "withMenu": 1734,
+          "withoutMenu": 366,
+          "onlyTheBudgetIsTooLow": 366,
+          "needsLeaveNoMenuAtAnyPrice": 0,
+          "needsInTheReason": {
+            "one": 0,
+            "two": 0,
+            "three": 0,
+            "more": 0
+          },
+          "anotherFormatHasAMenu": 143
+        },
+        "timing": {
+          "reports": 366,
+          "medianMs": 5.43,
+          "p95Ms": 9.93,
+          "maxMs": 14.54
+        }
+      },
+      "formats": [
+        {
+          "eventType": "DINNER",
+          "results": {
+            "rooms": 300,
+            "withMenu": 267,
+            "withoutMenu": 33,
+            "onlyTheBudgetIsTooLow": 33,
+            "needsLeaveNoMenuAtAnyPrice": 0,
+            "needsInTheReason": {
+              "one": 0,
+              "two": 0,
+              "three": 0,
+              "more": 0
+            },
+            "anotherFormatHasAMenu": 3
+          },
+          "timing": {
+            "reports": 33,
+            "medianMs": 4.64,
+            "p95Ms": 7.92,
+            "maxMs": 9.81
+          }
+        },
+        {
+          "eventType": "HOTPOT",
+          "results": {
+            "rooms": 300,
+            "withMenu": 203,
+            "withoutMenu": 97,
+            "onlyTheBudgetIsTooLow": 97,
+            "needsLeaveNoMenuAtAnyPrice": 0,
+            "needsInTheReason": {
+              "one": 0,
+              "two": 0,
+              "three": 0,
+              "more": 0
+            },
+            "anotherFormatHasAMenu": 68
+          },
+          "timing": {
+            "reports": 97,
+            "medianMs": 5.32,
+            "p95Ms": 9.6,
+            "maxMs": 11.69
+          }
+        },
+        {
+          "eventType": "POTLUCK",
+          "results": {
+            "rooms": 300,
+            "withMenu": 236,
+            "withoutMenu": 64,
+            "onlyTheBudgetIsTooLow": 64,
+            "needsLeaveNoMenuAtAnyPrice": 0,
+            "needsInTheReason": {
+              "one": 0,
+              "two": 0,
+              "three": 0,
+              "more": 0
+            },
+            "anotherFormatHasAMenu": 26
+          },
+          "timing": {
+            "reports": 64,
+            "medianMs": 5.4,
+            "p95Ms": 9.66,
+            "maxMs": 11.36
+          }
+        },
+        {
+          "eventType": "BBQ",
+          "results": {
+            "rooms": 300,
+            "withMenu": 256,
+            "withoutMenu": 44,
+            "onlyTheBudgetIsTooLow": 44,
+            "needsLeaveNoMenuAtAnyPrice": 0,
+            "needsInTheReason": {
+              "one": 0,
+              "two": 0,
+              "three": 0,
+              "more": 0
+            },
+            "anotherFormatHasAMenu": 20
+          },
+          "timing": {
+            "reports": 44,
+            "medianMs": 5.16,
+            "p95Ms": 10.98,
+            "maxMs": 12.96
+          }
+        },
+        {
+          "eventType": "PICNIC",
+          "results": {
+            "rooms": 300,
+            "withMenu": 252,
+            "withoutMenu": 48,
+            "onlyTheBudgetIsTooLow": 48,
+            "needsLeaveNoMenuAtAnyPrice": 0,
+            "needsInTheReason": {
+              "one": 0,
+              "two": 0,
+              "three": 0,
+              "more": 0
+            },
+            "anotherFormatHasAMenu": 14
+          },
+          "timing": {
+            "reports": 48,
+            "medianMs": 5.09,
+            "p95Ms": 11.24,
+            "maxMs": 12.45
+          }
+        },
+        {
+          "eventType": "BRUNCH",
+          "results": {
+            "rooms": 300,
+            "withMenu": 258,
+            "withoutMenu": 42,
+            "onlyTheBudgetIsTooLow": 42,
+            "needsLeaveNoMenuAtAnyPrice": 0,
+            "needsInTheReason": {
+              "one": 0,
+              "two": 0,
+              "three": 0,
+              "more": 0
+            },
+            "anotherFormatHasAMenu": 8
+          },
+          "timing": {
+            "reports": 42,
+            "medianMs": 6.18,
+            "p95Ms": 9.96,
+            "maxMs": 14.54
+          }
+        },
+        {
+          "eventType": "OTHER",
+          "results": {
+            "rooms": 300,
+            "withMenu": 262,
+            "withoutMenu": 38,
+            "onlyTheBudgetIsTooLow": 38,
+            "needsLeaveNoMenuAtAnyPrice": 0,
+            "needsInTheReason": {
+              "one": 0,
+              "two": 0,
+              "three": 0,
+              "more": 0
+            },
+            "anotherFormatHasAMenu": 4
+          },
+          "timing": {
+            "reports": 38,
+            "medianMs": 5.73,
+            "p95Ms": 11.46,
+            "maxMs": 11.67
+          }
+        }
+      ]
+    }
+  }
+}

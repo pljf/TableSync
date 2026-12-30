@@ -57,6 +57,11 @@ export function humanize(value: string): string {
     .join(" ");
 }
 
+/** The name of a section of the grocery list. */
+export function groceryCategoryLabel(category: string): string {
+  return category === "MEAT_SEAFOOD" ? "Meat and seafood" : humanize(category);
+}
+
 export function statusTone(status: RoomStatus): "neutral" | "info" | "success" | "warning" {
   if (status === "FINALIZED") {
     return "success";
