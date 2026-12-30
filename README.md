@@ -45,19 +45,19 @@ Try the [interactive example](https://table-sync.app/preview). The guests are ma
   </tr>
   <tr>
     <td valign="top">
-      <a href="docs/images/menu-planning.jpg"><img src="docs/images/menu-planning.jpg" alt="Three sample menus with real food photography, dish lists, estimated costs, and voting controls" width="100%"></a>
+      <a href="docs/images/menu-planning.jpg"><img src="docs/images/menu-planning.jpg" alt="Three different Dinner menus with photos, dish lists, estimated costs, and how many guests get a dish they like, below controls for the format and the budget" width="100%"></a>
     </td>
     <td valign="top">
-      <a href="docs/images/shared-shopping.jpg"><img src="docs/images/shared-shopping.jpg" alt="Sample shopping list with purchase progress, ingredient quantities, shopper assignments, and filters" width="100%"></a>
+      <a href="docs/images/shared-shopping.jpg"><img src="docs/images/shared-shopping.jpg" alt="Shopping list with purchase progress, what each of four volunteers pays, ingredient quantities, and shopper assignments" width="100%"></a>
     </td>
   </tr>
   <tr>
-    <td>Compare complete menus and estimated costs, then give everyone a say.</td>
-    <td>Assign ingredients, filter the list, and see what is already purchased.</td>
+    <td>Change the format or the budget, compare complete menus and their costs, and give everyone a say.</td>
+    <td>See who buys what, how evenly the cost is shared, and what is already purchased.</td>
   </tr>
 </table>
 
-These screenshots come from a local production build. Menu and shopping screens use the interactive example and illustrative data; select an image to view it at full size.
+These screenshots come from a local production build. The guests of the interactive example are made up, but its menus, costs, and shares are worked out by the app's own code. Select an image to view it at full size.
 
 Photos offer serving inspiration and may differ from the selected menu's ingredients. See the [screenshot credits](docs/images/README.md#photography-credits), [full photo credits](https://table-sync.app/photo-credits), and [interface design notes](docs/design/editorial-ui.md) for sources, licenses, and design details.
 
