@@ -1,5 +1,5 @@
-import type { Dish, DishCategory, EventType, HotpotRole } from "../../../src/lib/domain";
-import { eventFormats } from "../../../src/lib/event-formats";
+import type { Dish, DishCategory, EventType, HotpotRole } from "@/lib/domain";
+import { eventFormats } from "@/lib/event-formats";
 
 /** How many ways there are to pick `picked` items out of `total`. */
 export function choose(total: number, picked: number): number {
