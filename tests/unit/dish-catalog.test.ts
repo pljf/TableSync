@@ -63,3 +63,17 @@ describe("the text of a dish", () => {
     }
   });
 });
+
+describe("what a vegan is served", () => {
+  it("always says that it is vegan, also when only a hidden ingredient would tell", () => {
+    const vegan = guest({ dietType: "VEGAN" });
+    const served = dishCatalog.filter((dish) => evaluateDishForGuest(dish, vegan).safe);
+    expect(served.filter((dish) => !dish.tags.includes("vegan")).map((dish) => dish.id)).toEqual([]);
+    // Brownie mix needs eggs, mochi is often filled with ice cream, and kimchi is often made with fish sauce.
+    for (const id of ["brownies", "mochi-dessert", "kimchi-side", "peanut-sesame-noodles"]) {
+      const dish = dishCatalog.find((item) => item.id === id)!;
+      expect(evaluateDishForGuest(dish, vegan)).toMatchObject({ safe: false, dietIssue: "is not marked as vegan" });
+      expect(evaluateDishForGuest(dish, guest({ dietType: "VEGETARIAN" })).safe).toBe(true);
+    }
+  });
+});

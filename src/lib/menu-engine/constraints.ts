@@ -96,8 +96,14 @@ export function dietViolation(dish: Dish, dietType: DietType): string | null {
     return "contains meat or seafood";
   }
 
-  if (dietType === "VEGAN" && hasAnyTag(dish, animalProductTags)) {
-    return "contains animal products";
+  if (dietType === "VEGAN") {
+    if (hasAnyTag(dish, animalProductTags)) {
+      return "contains animal products";
+    }
+    // What is only vegetarian can hide them: a brownie mix needs eggs, and kimchi is often made with fish sauce.
+    if (!dish.tags.includes("vegan")) {
+      return "is not marked as vegan";
+    }
   }
 
   if (dietType === "PESCATARIAN" && hasAnyTag(dish, meatTags)) {
