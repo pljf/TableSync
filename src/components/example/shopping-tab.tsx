@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CheckCheck, CircleCheck, Search, ShoppingBag } from "lucide-react";
 import { changeGrocery, chosenMenu, type ExampleGrocery, type Gathering } from "@/lib/example/gathering";
-import { formatAmount, formatMoney, humanize } from "@/lib/format";
+import { formatAmount, formatMoney, groceryCategoryLabel } from "@/lib/format";
 import { summarizeShoppingBudgets } from "@/lib/shopping-engine/budget-summary";
 
 const filters = { all: "Everything", mine: "My items", unassigned: "Unassigned" };
@@ -100,7 +100,7 @@ function GroceryRow({ item, gathering, onSave }: { item: ExampleGrocery; gatheri
     <div className={checked ? "shopping-table-row purchased" : "shopping-table-row"}>
       <label>
         <input type="checkbox" checked={checked} onChange={() => onSave(changeGrocery(gathering, item.id, { checked: !checked }))} />
-        <span><strong>{name}</strong> <small>{humanize(ingredient.category)}</small></span>
+        <span><strong>{name}</strong> <small>{groceryCategoryLabel(ingredient.category)}</small></span>
       </label>
       <span className="shopping-quantity">{formatAmount(quantity, unit)}</span>
       <select aria-label={`Assign ${name}`} value={assignedToGuestId ?? ""} onChange={(event) => onSave(changeGrocery(gathering, item.id, { assignedToGuestId: event.target.value || undefined }))}>

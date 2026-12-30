@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAmount, formatCount } from "@/lib/format";
+import { formatAmount, formatCount, groceryCategoryLabel } from "@/lib/format";
 import { dishCatalog } from "@/lib/seed-data";
 
 describe("formatCount", () => {
@@ -27,5 +27,13 @@ describe("formatAmount", () => {
     const units = new Set(dishCatalog.flatMap((dish) => dish.ingredients.map((item) => item.unit)));
     const unchanged = [...units].filter((unit) => formatAmount(2, unit) === `2 ${unit}`);
     expect(unchanged.sort()).toEqual(["lb", "oz", "tbsp"]);
+  });
+});
+
+describe("groceryCategoryLabel", () => {
+  it("names the sections of the grocery list", () => {
+    expect(["PRODUCE", "MEAT_SEAFOOD", "DAIRY", "PANTRY", "FROZEN", "DRINKS", "SUPPLIES", "OTHER"].map(groceryCategoryLabel)).toEqual([
+      "Produce", "Meat and seafood", "Dairy", "Pantry", "Frozen", "Drinks", "Supplies", "Other"
+    ]);
   });
 });

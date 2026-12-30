@@ -1,7 +1,7 @@
 import { CalendarDays, MapPin, ShoppingCart, Utensils } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
-import { eventTypeLabels, formatMoney, humanize } from "@/lib/format";
+import { eventTypeLabels, formatMoney, groceryCategoryLabel } from "@/lib/format";
 import { EventDateTime } from "@/components/ui/event-date-time";
 import { compareMenuDishes, formatServings, menuDishRole } from "@/lib/menu-presentation";
 import { eventFormats } from "@/lib/event-formats";
@@ -85,7 +85,7 @@ export default async function SharePage({ params }: PageProps) {
             <div className="tag-list">
               {view.shoppingCategories.map(({ category, count }) => (
                 <Badge key={category} tone="info">
-                  {humanize(category)}: {count}
+                  {groceryCategoryLabel(category)}: {count}
                 </Badge>
               ))}
             </div>
