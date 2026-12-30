@@ -87,6 +87,7 @@ Follow the [operations runbook](deployment/STAGING_OPERATIONS_RUNBOOK.md) for ma
 | `npm run audit:performance` | Run Lighthouse performance gates. |
 | `npm run measure` | Measure the menu engine on seeded, made-up rooms and larger catalogs. Add `-- --help` for options. |
 | `npm run measure:shopping` | Measure the shopping split against the earlier greedy pass and an exact solver on seeded, made-up lists. Add `-- --help` for options. |
+| `npm run measure:votes` | Measure how many rounds of menus a group with made-up votes needs until nobody vetoes a menu. Add `-- --help` for options. |
 | `npm run security:secrets` | Scan for committed secrets. |
 | `npm run db:studio` | Inspect the local database with Prisma Studio. |
 

@@ -22,6 +22,7 @@
     "audit:performance": "tsx scripts/run-lighthouse.ts",
     "measure": "tsx scripts/measure-engines.ts",
     "measure:shopping": "tsx scripts/measure-shopping.ts",
+    "measure:votes": "tsx scripts/measure-votes.ts",
     "security:secrets": "tsx scripts/scan-secrets.ts",
     "security:evidence": "tsx scripts/assert-evidence-redacted.ts",
     "deployment:validate": "tsx scripts/validate-deployment-environment.ts",
