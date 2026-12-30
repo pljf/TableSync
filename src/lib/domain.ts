@@ -270,6 +270,33 @@ export type ClosestOverBudgetPlan = {
   dishNames: string[];
 };
 
+/** One need of one or more guests that can rule dishes out. */
+export type GuestNeed = {
+  /** Empty for readers who may not know whose need it is. */
+  guestNames: string[];
+} & (
+  | { kind: "ALLERGY"; allergy: string }
+  | { kind: "DIET"; diet: DietType }
+  | { kind: "SPICE"; spiceLevel: SpiceLevel }
+);
+
+/** Needs that together rule out every menu of a format, whatever the budget. None of them can be left out of the set. */
+export type MenuBlocker = {
+  needs: GuestNeed[];
+  /**
+   * TOO_FEW: fewer dishes are left for a part of the menu than it takes.
+   * NOT_SHARED: no dish suits everyone, and this part is one dish for the whole table.
+   * NOT_FOR_EVERYONE: whatever is chosen, someone has nothing to eat from this part.
+   */
+  problem: "TOO_FEW" | "NOT_SHARED" | "NOT_FOR_EVERYONE";
+  /** The part of the menu it is about, for example "sauce". */
+  part: string;
+  /** Dishes the menu takes for this part, dishes that may still be served, and dishes there are in all. */
+  needed: number;
+  left: number;
+  available: number;
+};
+
 export type NoSolutionReport = {
   eventType: EventType;
   summary: string;
