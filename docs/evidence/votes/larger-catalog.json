@@ -1,0 +1,771 @@
+{
+  "meta": {
+    "schema": 1,
+    "label": "larger-catalog",
+    "methods": {
+      "same-again": "generating again, which brings the same menus",
+      "new-menus": "new menus every round, ignoring the votes",
+      "votes-count": "new menus every round, learning from the vetoes (the app)"
+    },
+    "generatedAt": "2026-12-30T02:29:56.667Z",
+    "commit": "3408d58102bae69392c7e7e0dd48d98dc1b98c5d",
+    "uncommittedChanges": false,
+    "settings": {
+      "baseSeed": 20261224,
+      "roomsPerFormat": 300,
+      "rounds": 5,
+      "menusPerRound": 3
+    },
+    "catalogDishes": 74,
+    "foodWords": [
+      "rice",
+      "chicken",
+      "beef",
+      "tofu",
+      "mushrooms",
+      "pasta",
+      "curry",
+      "beans",
+      "chickpeas",
+      "lentils",
+      "salmon",
+      "shrimp",
+      "seafood",
+      "cheese",
+      "avocado",
+      "potatoes",
+      "spinach",
+      "broccoli",
+      "tomato",
+      "cucumber",
+      "corn",
+      "fruit",
+      "apples",
+      "taco",
+      "spicy",
+      "garlic",
+      "noodles",
+      "bread",
+      "coconut",
+      "italian",
+      "mexican",
+      "korean",
+      "chinese",
+      "mediterranean"
+    ],
+    "howToRead": [
+      "Rooms, guests and votes are made up from a fixed seed. They describe this test, not real groups.",
+      "Every guest secretly dislikes one of the food words, one they did not write in their preferences. They veto every menu that serves it in a main dish or a side they could eat, and answer Neutral to every other menu.",
+      "'roomsWhereItIsPossible' counts the rooms where at least one menu that fits the group would be vetoed by nobody. The percentages are of these rooms.",
+      "'found' says in how many of them such a menu was among the menus offered after 1, 2, ... rounds. All methods share the first round.",
+      "All results are the same on every machine for the same commit, seed and settings."
+    ]
+  },
+  "results": {
+    "all": {
+      "roomsWithMenus": 1734,
+      "roomsWhereItIsPossible": 1288,
+      "found": {
+        "same-again": [
+          {
+            "rounds": 1,
+            "rooms": 875,
+            "percent": 67.9
+          },
+          {
+            "rounds": 2,
+            "rooms": 875,
+            "percent": 67.9
+          },
+          {
+            "rounds": 3,
+            "rooms": 875,
+            "percent": 67.9
+          },
+          {
+            "rounds": 4,
+            "rooms": 875,
+            "percent": 67.9
+          },
+          {
+            "rounds": 5,
+            "rooms": 875,
+            "percent": 67.9
+          }
+        ],
+        "new-menus": [
+          {
+            "rounds": 1,
+            "rooms": 875,
+            "percent": 67.9
+          },
+          {
+            "rounds": 2,
+            "rooms": 984,
+            "percent": 76.4
+          },
+          {
+            "rounds": 3,
+            "rooms": 1052,
+            "percent": 81.7
+          },
+          {
+            "rounds": 4,
+            "rooms": 1091,
+            "percent": 84.7
+          },
+          {
+            "rounds": 5,
+            "rooms": 1120,
+            "percent": 87
+          }
+        ],
+        "votes-count": [
+          {
+            "rounds": 1,
+            "rooms": 875,
+            "percent": 67.9
+          },
+          {
+            "rounds": 2,
+            "rooms": 1030,
+            "percent": 80
+          },
+          {
+            "rounds": 3,
+            "rooms": 1101,
+            "percent": 85.5
+          },
+          {
+            "rounds": 4,
+            "rooms": 1144,
+            "percent": 88.8
+          },
+          {
+            "rounds": 5,
+            "rooms": 1169,
+            "percent": 90.8
+          }
+        ]
+      }
+    },
+    "formats": [
+      {
+        "eventType": "DINNER",
+        "roomsWithMenus": 267,
+        "roomsWhereItIsPossible": 217,
+        "found": {
+          "same-again": [
+            {
+              "rounds": 1,
+              "rooms": 121,
+              "percent": 55.8
+            },
+            {
+              "rounds": 2,
+              "rooms": 121,
+              "percent": 55.8
+            },
+            {
+              "rounds": 3,
+              "rooms": 121,
+              "percent": 55.8
+            },
+            {
+              "rounds": 4,
+              "rooms": 121,
+              "percent": 55.8
+            },
+            {
+              "rounds": 5,
+              "rooms": 121,
+              "percent": 55.8
+            }
+          ],
+          "new-menus": [
+            {
+              "rounds": 1,
+              "rooms": 121,
+              "percent": 55.8
+            },
+            {
+              "rounds": 2,
+              "rooms": 145,
+              "percent": 66.8
+            },
+            {
+              "rounds": 3,
+              "rooms": 149,
+              "percent": 68.7
+            },
+            {
+              "rounds": 4,
+              "rooms": 157,
+              "percent": 72.4
+            },
+            {
+              "rounds": 5,
+              "rooms": 160,
+              "percent": 73.7
+            }
+          ],
+          "votes-count": [
+            {
+              "rounds": 1,
+              "rooms": 121,
+              "percent": 55.8
+            },
+            {
+              "rounds": 2,
+              "rooms": 148,
+              "percent": 68.2
+            },
+            {
+              "rounds": 3,
+              "rooms": 153,
+              "percent": 70.5
+            },
+            {
+              "rounds": 4,
+              "rooms": 168,
+              "percent": 77.4
+            },
+            {
+              "rounds": 5,
+              "rooms": 176,
+              "percent": 81.1
+            }
+          ]
+        }
+      },
+      {
+        "eventType": "HOTPOT",
+        "roomsWithMenus": 203,
+        "roomsWhereItIsPossible": 149,
+        "found": {
+          "same-again": [
+            {
+              "rounds": 1,
+              "rooms": 110,
+              "percent": 73.8
+            },
+            {
+              "rounds": 2,
+              "rooms": 110,
+              "percent": 73.8
+            },
+            {
+              "rounds": 3,
+              "rooms": 110,
+              "percent": 73.8
+            },
+            {
+              "rounds": 4,
+              "rooms": 110,
+              "percent": 73.8
+            },
+            {
+              "rounds": 5,
+              "rooms": 110,
+              "percent": 73.8
+            }
+          ],
+          "new-menus": [
+            {
+              "rounds": 1,
+              "rooms": 110,
+              "percent": 73.8
+            },
+            {
+              "rounds": 2,
+              "rooms": 119,
+              "percent": 79.9
+            },
+            {
+              "rounds": 3,
+              "rooms": 127,
+              "percent": 85.2
+            },
+            {
+              "rounds": 4,
+              "rooms": 132,
+              "percent": 88.6
+            },
+            {
+              "rounds": 5,
+              "rooms": 138,
+              "percent": 92.6
+            }
+          ],
+          "votes-count": [
+            {
+              "rounds": 1,
+              "rooms": 110,
+              "percent": 73.8
+            },
+            {
+              "rounds": 2,
+              "rooms": 127,
+              "percent": 85.2
+            },
+            {
+              "rounds": 3,
+              "rooms": 137,
+              "percent": 91.9
+            },
+            {
+              "rounds": 4,
+              "rooms": 139,
+              "percent": 93.3
+            },
+            {
+              "rounds": 5,
+              "rooms": 141,
+              "percent": 94.6
+            }
+          ]
+        }
+      },
+      {
+        "eventType": "POTLUCK",
+        "roomsWithMenus": 236,
+        "roomsWhereItIsPossible": 149,
+        "found": {
+          "same-again": [
+            {
+              "rounds": 1,
+              "rooms": 102,
+              "percent": 68.5
+            },
+            {
+              "rounds": 2,
+              "rooms": 102,
+              "percent": 68.5
+            },
+            {
+              "rounds": 3,
+              "rooms": 102,
+              "percent": 68.5
+            },
+            {
+              "rounds": 4,
+              "rooms": 102,
+              "percent": 68.5
+            },
+            {
+              "rounds": 5,
+              "rooms": 102,
+              "percent": 68.5
+            }
+          ],
+          "new-menus": [
+            {
+              "rounds": 1,
+              "rooms": 102,
+              "percent": 68.5
+            },
+            {
+              "rounds": 2,
+              "rooms": 115,
+              "percent": 77.2
+            },
+            {
+              "rounds": 3,
+              "rooms": 128,
+              "percent": 85.9
+            },
+            {
+              "rounds": 4,
+              "rooms": 135,
+              "percent": 90.6
+            },
+            {
+              "rounds": 5,
+              "rooms": 138,
+              "percent": 92.6
+            }
+          ],
+          "votes-count": [
+            {
+              "rounds": 1,
+              "rooms": 102,
+              "percent": 68.5
+            },
+            {
+              "rounds": 2,
+              "rooms": 121,
+              "percent": 81.2
+            },
+            {
+              "rounds": 3,
+              "rooms": 133,
+              "percent": 89.3
+            },
+            {
+              "rounds": 4,
+              "rooms": 139,
+              "percent": 93.3
+            },
+            {
+              "rounds": 5,
+              "rooms": 140,
+              "percent": 94
+            }
+          ]
+        }
+      },
+      {
+        "eventType": "BBQ",
+        "roomsWithMenus": 256,
+        "roomsWhereItIsPossible": 202,
+        "found": {
+          "same-again": [
+            {
+              "rounds": 1,
+              "rooms": 127,
+              "percent": 62.9
+            },
+            {
+              "rounds": 2,
+              "rooms": 127,
+              "percent": 62.9
+            },
+            {
+              "rounds": 3,
+              "rooms": 127,
+              "percent": 62.9
+            },
+            {
+              "rounds": 4,
+              "rooms": 127,
+              "percent": 62.9
+            },
+            {
+              "rounds": 5,
+              "rooms": 127,
+              "percent": 62.9
+            }
+          ],
+          "new-menus": [
+            {
+              "rounds": 1,
+              "rooms": 127,
+              "percent": 62.9
+            },
+            {
+              "rounds": 2,
+              "rooms": 150,
+              "percent": 74.3
+            },
+            {
+              "rounds": 3,
+              "rooms": 164,
+              "percent": 81.2
+            },
+            {
+              "rounds": 4,
+              "rooms": 170,
+              "percent": 84.2
+            },
+            {
+              "rounds": 5,
+              "rooms": 178,
+              "percent": 88.1
+            }
+          ],
+          "votes-count": [
+            {
+              "rounds": 1,
+              "rooms": 127,
+              "percent": 62.9
+            },
+            {
+              "rounds": 2,
+              "rooms": 156,
+              "percent": 77.2
+            },
+            {
+              "rounds": 3,
+              "rooms": 168,
+              "percent": 83.2
+            },
+            {
+              "rounds": 4,
+              "rooms": 174,
+              "percent": 86.1
+            },
+            {
+              "rounds": 5,
+              "rooms": 183,
+              "percent": 90.6
+            }
+          ]
+        }
+      },
+      {
+        "eventType": "PICNIC",
+        "roomsWithMenus": 252,
+        "roomsWhereItIsPossible": 182,
+        "found": {
+          "same-again": [
+            {
+              "rounds": 1,
+              "rooms": 134,
+              "percent": 73.6
+            },
+            {
+              "rounds": 2,
+              "rooms": 134,
+              "percent": 73.6
+            },
+            {
+              "rounds": 3,
+              "rooms": 134,
+              "percent": 73.6
+            },
+            {
+              "rounds": 4,
+              "rooms": 134,
+              "percent": 73.6
+            },
+            {
+              "rounds": 5,
+              "rooms": 134,
+              "percent": 73.6
+            }
+          ],
+          "new-menus": [
+            {
+              "rounds": 1,
+              "rooms": 134,
+              "percent": 73.6
+            },
+            {
+              "rounds": 2,
+              "rooms": 148,
+              "percent": 81.3
+            },
+            {
+              "rounds": 3,
+              "rooms": 152,
+              "percent": 83.5
+            },
+            {
+              "rounds": 4,
+              "rooms": 156,
+              "percent": 85.7
+            },
+            {
+              "rounds": 5,
+              "rooms": 160,
+              "percent": 87.9
+            }
+          ],
+          "votes-count": [
+            {
+              "rounds": 1,
+              "rooms": 134,
+              "percent": 73.6
+            },
+            {
+              "rounds": 2,
+              "rooms": 156,
+              "percent": 85.7
+            },
+            {
+              "rounds": 3,
+              "rooms": 160,
+              "percent": 87.9
+            },
+            {
+              "rounds": 4,
+              "rooms": 162,
+              "percent": 89
+            },
+            {
+              "rounds": 5,
+              "rooms": 165,
+              "percent": 90.7
+            }
+          ]
+        }
+      },
+      {
+        "eventType": "BRUNCH",
+        "roomsWithMenus": 258,
+        "roomsWhereItIsPossible": 166,
+        "found": {
+          "same-again": [
+            {
+              "rounds": 1,
+              "rooms": 131,
+              "percent": 78.9
+            },
+            {
+              "rounds": 2,
+              "rooms": 131,
+              "percent": 78.9
+            },
+            {
+              "rounds": 3,
+              "rooms": 131,
+              "percent": 78.9
+            },
+            {
+              "rounds": 4,
+              "rooms": 131,
+              "percent": 78.9
+            },
+            {
+              "rounds": 5,
+              "rooms": 131,
+              "percent": 78.9
+            }
+          ],
+          "new-menus": [
+            {
+              "rounds": 1,
+              "rooms": 131,
+              "percent": 78.9
+            },
+            {
+              "rounds": 2,
+              "rooms": 144,
+              "percent": 86.7
+            },
+            {
+              "rounds": 3,
+              "rooms": 150,
+              "percent": 90.4
+            },
+            {
+              "rounds": 4,
+              "rooms": 153,
+              "percent": 92.2
+            },
+            {
+              "rounds": 5,
+              "rooms": 154,
+              "percent": 92.8
+            }
+          ],
+          "votes-count": [
+            {
+              "rounds": 1,
+              "rooms": 131,
+              "percent": 78.9
+            },
+            {
+              "rounds": 2,
+              "rooms": 146,
+              "percent": 88
+            },
+            {
+              "rounds": 3,
+              "rooms": 154,
+              "percent": 92.8
+            },
+            {
+              "rounds": 4,
+              "rooms": 158,
+              "percent": 95.2
+            },
+            {
+              "rounds": 5,
+              "rooms": 159,
+              "percent": 95.8
+            }
+          ]
+        }
+      },
+      {
+        "eventType": "OTHER",
+        "roomsWithMenus": 262,
+        "roomsWhereItIsPossible": 223,
+        "found": {
+          "same-again": [
+            {
+              "rounds": 1,
+              "rooms": 150,
+              "percent": 67.3
+            },
+            {
+              "rounds": 2,
+              "rooms": 150,
+              "percent": 67.3
+            },
+            {
+              "rounds": 3,
+              "rooms": 150,
+              "percent": 67.3
+            },
+            {
+              "rounds": 4,
+              "rooms": 150,
+              "percent": 67.3
+            },
+            {
+              "rounds": 5,
+              "rooms": 150,
+              "percent": 67.3
+            }
+          ],
+          "new-menus": [
+            {
+              "rounds": 1,
+              "rooms": 150,
+              "percent": 67.3
+            },
+            {
+              "rounds": 2,
+              "rooms": 163,
+              "percent": 73.1
+            },
+            {
+              "rounds": 3,
+              "rooms": 182,
+              "percent": 81.6
+            },
+            {
+              "rounds": 4,
+              "rooms": 188,
+              "percent": 84.3
+            },
+            {
+              "rounds": 5,
+              "rooms": 192,
+              "percent": 86.1
+            }
+          ],
+          "votes-count": [
+            {
+              "rounds": 1,
+              "rooms": 150,
+              "percent": 67.3
+            },
+            {
+              "rounds": 2,
+              "rooms": 176,
+              "percent": 78.9
+            },
+            {
+              "rounds": 3,
+              "rooms": 196,
+              "percent": 87.9
+            },
+            {
+              "rounds": 4,
+              "rooms": 204,
+              "percent": 91.5
+            },
+            {
+              "rounds": 5,
+              "rooms": 205,
+              "percent": 91.9
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

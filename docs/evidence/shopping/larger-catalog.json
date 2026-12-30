@@ -1,0 +1,2652 @@
+{
+  "meta": {
+    "schema": 1,
+    "label": "larger-catalog",
+    "methods": {
+      "greedy": "greedy: the split the app used before (most expensive item first, one retry; tests/reference)",
+      "fair-split": "fair split: the app's split (four starting points, improved step by step)",
+      "exact": "exact: the best possible split, only for lists of at most 16 priced items (tests/reference)"
+    },
+    "goal": [
+      "1. the most items placed",
+      "2. then the most cents placed",
+      "3. then the smallest distance from the fair shares: equal dollars per volunteer, within each volunteer's limit"
+    ],
+    "generatedAt": "2026-12-30T02:29:57.171Z",
+    "commit": "3408d58102bae69392c7e7e0dd48d98dc1b98c5d",
+    "uncommittedChanges": false,
+    "machine": {
+      "node": "v22.24.0",
+      "platform": "linux x64",
+      "cpu": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+      "cpuCount": 2,
+      "memoryGb": 8
+    },
+    "settings": {
+      "baseSeed": 20261224,
+      "roomsPerFormat": 300,
+      "timedRunsPerList": 5,
+      "exactSolverTimedRunsPerList": 1,
+      "exactItemLimit": 16,
+      "fairSplitPoolLimit": 16
+    },
+    "catalogDishes": 74,
+    "howToRead": [
+      "Rooms, guests, limits and claimed Potluck dishes are made up from a fixed seed. They describe this test workload, not real usage.",
+      "A seeded room becomes a shopping list when the menu engine finds a plan for it, at least one guest can bring groceries and the list is not empty. 'rooms' says how many rooms did not.",
+      "Everything under 'results' is the same on any machine for the same commit, seed and settings. Everything under 'timing' depends on the machine.",
+      "All methods ran in the same process on the same lists. Greedy and the fair split took turns going first, list by list, and each was timed several times (the median is kept). The exact solver was timed once per list.",
+      "'itemsPlaced' and 'centsPlaced' are totals over the lists; the percentages are of all items with a usable cost.",
+      "'fairnessGapCents' is the distance from the fair shares for one list: the root mean square, in cents, of what each volunteer pays minus their fair share. 0 is perfectly fair. A fair share is the equal amount, but never above a volunteer's limit and never below what their claimed Potluck dishes already cost.",
+      "A fairness gap only compares two methods directly where they placed the same items and cents; 'whereBothPlaceTheSame' and 'whereAllThreePlaceTheSame' give the gaps for exactly those lists.",
+      "'fairSplitAgainstGreedy' counts lists by the first level of the goal on which the fair split is better.",
+      "'againstExact' covers only lists with at most 'itemLimit' priced items. 'equal' means as good as the best possible split on all three levels of the goal; the other counts say on which level a method first falls short.",
+      "'outputDigest' is one fingerprint of every split a method returned. Equal digests in two files mean exactly the same splits.",
+      "'fairSplitSearch' counts the work of the fair split: rounds of improvement and searches for the closest set of costs, summed over its four starting points."
+    ],
+    "workloadProfile": {
+      "guestCount": {
+        "min": 2,
+        "max": 10
+      },
+      "extraExpectedGuests": {
+        "probability": 0.3,
+        "min": 1,
+        "max": 3
+      },
+      "dietWeights": [
+        [
+          "OMNIVORE",
+          55
+        ],
+        [
+          "VEGETARIAN",
+          12
+        ],
+        [
+          "VEGAN",
+          8
+        ],
+        [
+          "PESCATARIAN",
+          6
+        ],
+        [
+          "HALAL",
+          7
+        ],
+        [
+          "KOSHER",
+          4
+        ],
+        [
+          "GLUTEN_FREE",
+          8
+        ]
+      ],
+      "spiceWeights": [
+        [
+          "NONE",
+          15
+        ],
+        [
+          "MILD",
+          35
+        ],
+        [
+          "MEDIUM",
+          35
+        ],
+        [
+          "HOT",
+          15
+        ]
+      ],
+      "allergy": {
+        "probability": 0.2,
+        "secondProbability": 0.25,
+        "terms": [
+          "peanut",
+          "nuts",
+          "milk",
+          "egg",
+          "soy",
+          "sesame",
+          "shellfish",
+          "fish",
+          "wheat",
+          "gluten",
+          "mushrooms",
+          "tomato"
+        ]
+      },
+      "likes": {
+        "min": 0,
+        "max": 3
+      },
+      "dislikes": {
+        "min": 0,
+        "max": 2
+      },
+      "foodWords": [
+        "rice",
+        "chicken",
+        "beef",
+        "tofu",
+        "mushrooms",
+        "pasta",
+        "curry",
+        "beans",
+        "chickpeas",
+        "lentils",
+        "salmon",
+        "shrimp",
+        "seafood",
+        "cheese",
+        "avocado",
+        "potatoes",
+        "spinach",
+        "broccoli",
+        "tomato",
+        "cucumber",
+        "corn",
+        "fruit",
+        "apples",
+        "taco",
+        "spicy",
+        "garlic",
+        "noodles",
+        "bread",
+        "coconut",
+        "italian",
+        "mexican",
+        "korean",
+        "chinese",
+        "mediterranean"
+      ],
+      "roomBudget": {
+        "noBudgetProbability": 0.2,
+        "perGuestCents": {
+          "min": 600,
+          "max": 2400,
+          "step": 50
+        }
+      },
+      "guestBudget": {
+        "noLimitProbability": 0.5,
+        "cents": {
+          "min": 1000,
+          "max": 6000,
+          "step": 500
+        }
+      },
+      "canBringProbability": 0.7
+    },
+    "shoppingWorkloadProfile": {
+      "potluckClaimProbability": 0.5,
+      "addedLimitCents": {
+        "min": 1000,
+        "max": 6000,
+        "step": 500
+      }
+    }
+  },
+  "workloads": {
+    "as-generated": {
+      "description": "guests as the room generator made them: half of them gave no limit",
+      "all": {
+        "rooms": {
+          "rooms": 2100,
+          "roomsWithoutPlan": 366,
+          "roomsWithoutVolunteer": 24,
+          "roomsWithoutGroceries": 5,
+          "lists": 1705
+        },
+        "results": {
+          "lists": 1705,
+          "pricedItems": 21931,
+          "pricedCents": 11765420,
+          "itemsPerList": {
+            "mean": 12.86,
+            "median": 13,
+            "max": 20,
+            "min": 1
+          },
+          "volunteersPerList": {
+            "mean": 4.3,
+            "median": 4,
+            "max": 10,
+            "min": 1
+          },
+          "listsWhereAVolunteerHasNoLimit": 1520,
+          "greedy": {
+            "itemsPlaced": 21598,
+            "itemsPlacedPercent": 98.48,
+            "centsPlaced": 11679045,
+            "centsPlacedPercent": 99.27,
+            "listsWithEverythingPlaced": 1657,
+            "fairnessGapCents": {
+              "mean": 80.49,
+              "median": 47,
+              "max": 679.64
+            },
+            "outputDigest": "fc39e2d171c758b38d31106e345967fc973f64f8af35bddafb50330ad07713f1"
+          },
+          "fairSplit": {
+            "itemsPlaced": 21767,
+            "itemsPlacedPercent": 99.25,
+            "centsPlaced": 11679343,
+            "centsPlacedPercent": 99.27,
+            "listsWithEverythingPlaced": 1657,
+            "fairnessGapCents": {
+              "mean": 55.88,
+              "median": 11.71,
+              "max": 679.64
+            },
+            "outputDigest": "61ab023c396dd80a765d7f726a4b53d52e684cdacf048688b02dfc6c6a5aa4db"
+          },
+          "fairSplitAgainstGreedy": {
+            "moreItems": 44,
+            "sameItemsMoreCents": 0,
+            "onlyFairer": 1391,
+            "same": 270,
+            "worse": 0,
+            "whereBothPlaceTheSame": {
+              "lists": 1661,
+              "greedyGapCents": 82.4,
+              "fairSplitGapCents": 57.34
+            }
+          },
+          "fairSplitSearch": {
+            "improvementRounds": {
+              "mean": 8.21,
+              "median": 8,
+              "max": 22
+            },
+            "subsetSearches": {
+              "mean": 123.51,
+              "median": 84,
+              "max": 720
+            },
+            "listsStoppedByTheRoundLimit": 0,
+            "bestStartingPoint": {
+              "lowest payment first": 1440,
+              "least room first": 216,
+              "cheapest items first": 4,
+              "toward fair shares": 45
+            }
+          },
+          "againstExact": {
+            "itemLimit": 16,
+            "listsSmallEnough": 1520,
+            "listsTooLong": 185,
+            "exact": {
+              "itemsPlaced": 18518,
+              "itemsPlacedPercent": 99.29,
+              "centsPlaced": 9939191,
+              "centsPlacedPercent": 99.28,
+              "listsWithEverythingPlaced": 1479,
+              "fairnessGapCents": {
+                "mean": 58.55,
+                "median": 12.07,
+                "max": 679.64
+              },
+              "outputDigest": "1634e4590c3f097db65d18d8b7544db0f58e684336d1cd491733629288d7307d"
+            },
+            "greedy": {
+              "equal": 251,
+              "fewerItems": 37,
+              "sameItemsFewerCents": 0,
+              "onlyLessFair": 1232,
+              "equalPercent": 16.51,
+              "extraGapCents": {
+                "mean": 30.92,
+                "median": 22.18,
+                "max": 300
+              }
+            },
+            "fairSplit": {
+              "equal": 1280,
+              "fewerItems": 0,
+              "sameItemsFewerCents": 0,
+              "onlyLessFair": 240,
+              "equalPercent": 84.21,
+              "extraGapCents": {
+                "mean": 5.08,
+                "median": 2.45,
+                "max": 69.34
+              }
+            },
+            "whereAllThreePlaceTheSame": {
+              "lists": 1483,
+              "greedyGapCents": 85.68,
+              "fairSplitGapCents": 60.81,
+              "exactGapCents": 59.99
+            }
+          }
+        },
+        "timing": {
+          "greedy": {
+            "medianMs": 0.0104,
+            "p95Ms": 0.0196,
+            "maxMs": 0.0342,
+            "totalMs": 18.771
+          },
+          "fairSplit": {
+            "medianMs": 0.4814,
+            "p95Ms": 1.2395,
+            "maxMs": 2.2795,
+            "totalMs": 900.415
+          },
+          "exact": {
+            "medianMs": 4.408,
+            "p95Ms": 166.8162,
+            "maxMs": 618.2777,
+            "totalMs": 51308.605
+          }
+        }
+      },
+      "formats": [
+        {
+          "eventType": "DINNER",
+          "rooms": {
+            "rooms": 300,
+            "roomsWithoutPlan": 33,
+            "roomsWithoutVolunteer": 2,
+            "roomsWithoutGroceries": 0,
+            "lists": 265
+          },
+          "results": {
+            "lists": 265,
+            "pricedItems": 3671,
+            "pricedCents": 2202099,
+            "itemsPerList": {
+              "mean": 13.85,
+              "median": 14,
+              "max": 20,
+              "min": 8
+            },
+            "volunteersPerList": {
+              "mean": 4.26,
+              "median": 4,
+              "max": 10,
+              "min": 1
+            },
+            "listsWhereAVolunteerHasNoLimit": 235,
+            "greedy": {
+              "itemsPlaced": 3616,
+              "itemsPlacedPercent": 98.5,
+              "centsPlaced": 2187722,
+              "centsPlacedPercent": 99.35,
+              "listsWithEverythingPlaced": 257,
+              "fairnessGapCents": {
+                "mean": 93.81,
+                "median": 58.25,
+                "max": 672.06
+              },
+              "outputDigest": "e53eb9f846e7a1e376817ceede51a5a22c0630619d39c0ab2d925a851dc82773"
+            },
+            "fairSplit": {
+              "itemsPlaced": 3642,
+              "itemsPlacedPercent": 99.21,
+              "centsPlaced": 2187954,
+              "centsPlacedPercent": 99.36,
+              "listsWithEverythingPlaced": 257,
+              "fairnessGapCents": {
+                "mean": 62.1,
+                "median": 11.77,
+                "max": 660.38
+              },
+              "outputDigest": "8a52167143413804d8a517aae5233d02a7ab2c99050e02c22b54cf1d130b9034"
+            },
+            "fairSplitAgainstGreedy": {
+              "moreItems": 8,
+              "sameItemsMoreCents": 0,
+              "onlyFairer": 225,
+              "same": 32,
+              "worse": 0,
+              "whereBothPlaceTheSame": {
+                "lists": 257,
+                "greedyGapCents": 96.59,
+                "fairSplitGapCents": 64.04
+              }
+            },
+            "fairSplitSearch": {
+              "improvementRounds": {
+                "mean": 8.56,
+                "median": 8,
+                "max": 22
+              },
+              "subsetSearches": {
+                "mean": 130.4,
+                "median": 84,
+                "max": 648
+              },
+              "listsStoppedByTheRoundLimit": 0,
+              "bestStartingPoint": {
+                "lowest payment first": 212,
+                "least room first": 45,
+                "cheapest items first": 1,
+                "toward fair shares": 7
+              }
+            },
+            "againstExact": {
+              "itemLimit": 16,
+              "listsSmallEnough": 228,
+              "listsTooLong": 37,
+              "exact": {
+                "itemsPlaced": 2985,
+                "itemsPlacedPercent": 99.3,
+                "centsPlaced": 1810898,
+                "centsPlacedPercent": 99.42,
+                "listsWithEverythingPlaced": 222,
+                "fairnessGapCents": {
+                  "mean": 60.67,
+                  "median": 12.63,
+                  "max": 613.47
+                },
+                "outputDigest": "14996a213c1d86c01a377c706ee334158b595553d20c6277fa4381ff8e5799cf"
+              },
+              "greedy": {
+                "equal": 29,
+                "fewerItems": 6,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 193,
+                "equalPercent": 12.72,
+                "extraGapCents": {
+                  "mean": 39.09,
+                  "median": 28.46,
+                  "max": 300
+                }
+              },
+              "fairSplit": {
+                "equal": 180,
+                "fewerItems": 0,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 48,
+                "equalPercent": 78.95,
+                "extraGapCents": {
+                  "mean": 5.43,
+                  "median": 2.83,
+                  "max": 50.62
+                }
+              },
+              "whereAllThreePlaceTheSame": {
+                "lists": 222,
+                "greedyGapCents": 96.29,
+                "fairSplitGapCents": 63.48,
+                "exactGapCents": 62.31
+              }
+            }
+          },
+          "timing": {
+            "greedy": {
+              "medianMs": 0.0118,
+              "p95Ms": 0.0222,
+              "maxMs": 0.0328,
+              "totalMs": 3.308
+            },
+            "fairSplit": {
+              "medianMs": 0.552,
+              "p95Ms": 1.5868,
+              "maxMs": 2.2795,
+              "totalMs": 171.209
+            },
+            "exact": {
+              "medianMs": 14.1556,
+              "p95Ms": 407.1479,
+              "maxMs": 610.5043,
+              "totalMs": 16112.864
+            }
+          }
+        },
+        {
+          "eventType": "HOTPOT",
+          "rooms": {
+            "rooms": 300,
+            "roomsWithoutPlan": 97,
+            "roomsWithoutVolunteer": 5,
+            "roomsWithoutGroceries": 0,
+            "lists": 198
+          },
+          "results": {
+            "lists": 198,
+            "pricedItems": 3379,
+            "pricedCents": 1837192,
+            "itemsPerList": {
+              "mean": 17.07,
+              "median": 17,
+              "max": 20,
+              "min": 13
+            },
+            "volunteersPerList": {
+              "mean": 4.47,
+              "median": 5,
+              "max": 10,
+              "min": 1
+            },
+            "listsWhereAVolunteerHasNoLimit": 179,
+            "greedy": {
+              "itemsPlaced": 3310,
+              "itemsPlacedPercent": 97.96,
+              "centsPlaced": 1823029,
+              "centsPlacedPercent": 99.23,
+              "listsWithEverythingPlaced": 191,
+              "fairnessGapCents": {
+                "mean": 49.64,
+                "median": 34.39,
+                "max": 676.15
+              },
+              "outputDigest": "39bd94c42e1519fd144465884483d8eceee758d7706798491262f66124a03f8f"
+            },
+            "fairSplit": {
+              "itemsPlaced": 3348,
+              "itemsPlacedPercent": 99.08,
+              "centsPlaced": 1822804,
+              "centsPlacedPercent": 99.22,
+              "listsWithEverythingPlaced": 191,
+              "fairnessGapCents": {
+                "mean": 25.21,
+                "median": 3.75,
+                "max": 655.83
+              },
+              "outputDigest": "a8cc726f49ff26aaa75a3a010acf66546f1912ce6284821bb279ccd6c3951874"
+            },
+            "fairSplitAgainstGreedy": {
+              "moreItems": 7,
+              "sameItemsMoreCents": 0,
+              "onlyFairer": 176,
+              "same": 15,
+              "worse": 0,
+              "whereBothPlaceTheSame": {
+                "lists": 191,
+                "greedyGapCents": 51.26,
+                "fairSplitGapCents": 26.13
+              }
+            },
+            "fairSplitSearch": {
+              "improvementRounds": {
+                "mean": 9.73,
+                "median": 10,
+                "max": 22
+              },
+              "subsetSearches": {
+                "mean": 154.82,
+                "median": 120,
+                "max": 612
+              },
+              "listsStoppedByTheRoundLimit": 0,
+              "bestStartingPoint": {
+                "lowest payment first": 153,
+                "least room first": 35,
+                "cheapest items first": 3,
+                "toward fair shares": 7
+              }
+            },
+            "againstExact": {
+              "itemLimit": 16,
+              "listsSmallEnough": 54,
+              "listsTooLong": 144,
+              "exact": {
+                "itemsPlaced": 824,
+                "itemsPlacedPercent": 99.16,
+                "centsPlaced": 496773,
+                "centsPlacedPercent": 99.28,
+                "listsWithEverythingPlaced": 52,
+                "fairnessGapCents": {
+                  "mean": 44.34,
+                  "median": 7.48,
+                  "max": 655.83
+                },
+                "outputDigest": "745f252ac8b40b7703c67baff43f82074ab18e31bbf96027790dc3ff81973538"
+              },
+              "greedy": {
+                "equal": 8,
+                "fewerItems": 2,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 44,
+                "equalPercent": 14.81,
+                "extraGapCents": {
+                  "mean": 31.14,
+                  "median": 20.31,
+                  "max": 141.41
+                }
+              },
+              "fairSplit": {
+                "equal": 42,
+                "fewerItems": 0,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 12,
+                "equalPercent": 77.78,
+                "extraGapCents": {
+                  "mean": 9.93,
+                  "median": 1.49,
+                  "max": 69.34
+                }
+              },
+              "whereAllThreePlaceTheSame": {
+                "lists": 52,
+                "greedyGapCents": 72.39,
+                "fairSplitGapCents": 48.33,
+                "exactGapCents": 46.04
+              }
+            }
+          },
+          "timing": {
+            "greedy": {
+              "medianMs": 0.0131,
+              "p95Ms": 0.0238,
+              "maxMs": 0.0317,
+              "totalMs": 2.769
+            },
+            "fairSplit": {
+              "medianMs": 0.8175,
+              "p95Ms": 1.5042,
+              "maxMs": 2.1015,
+              "totalMs": 167.776
+            },
+            "exact": {
+              "medianMs": 124.5164,
+              "p95Ms": 485.7875,
+              "maxMs": 618.2777,
+              "totalMs": 9470.594
+            }
+          }
+        },
+        {
+          "eventType": "POTLUCK",
+          "rooms": {
+            "rooms": 300,
+            "roomsWithoutPlan": 64,
+            "roomsWithoutVolunteer": 5,
+            "roomsWithoutGroceries": 5,
+            "lists": 226
+          },
+          "results": {
+            "lists": 226,
+            "pricedItems": 2132,
+            "pricedCents": 868848,
+            "itemsPerList": {
+              "mean": 9.43,
+              "median": 10,
+              "max": 17,
+              "min": 1
+            },
+            "volunteersPerList": {
+              "mean": 4.27,
+              "median": 4,
+              "max": 9,
+              "min": 1
+            },
+            "listsWhereAVolunteerHasNoLimit": 197,
+            "greedy": {
+              "itemsPlaced": 2104,
+              "itemsPlacedPercent": 98.69,
+              "centsPlaced": 864250,
+              "centsPlacedPercent": 99.47,
+              "listsWithEverythingPlaced": 221,
+              "fairnessGapCents": {
+                "mean": 73.74,
+                "median": 38.96,
+                "max": 532
+              },
+              "outputDigest": "d3882f7770d2dd1242c62620e88a4fcb982c7528ce497b378302e619494b5cee"
+            },
+            "fairSplit": {
+              "itemsPlaced": 2112,
+              "itemsPlacedPercent": 99.06,
+              "centsPlaced": 864120,
+              "centsPlacedPercent": 99.46,
+              "listsWithEverythingPlaced": 221,
+              "fairnessGapCents": {
+                "mean": 57.33,
+                "median": 12.51,
+                "max": 532
+              },
+              "outputDigest": "e7e7a06cbc19f02385162f90c9b6736b7df9068635534c59f983c566ead09b02"
+            },
+            "fairSplitAgainstGreedy": {
+              "moreItems": 2,
+              "sameItemsMoreCents": 0,
+              "onlyFairer": 153,
+              "same": 71,
+              "worse": 0,
+              "whereBothPlaceTheSame": {
+                "lists": 224,
+                "greedyGapCents": 74.4,
+                "fairSplitGapCents": 57.84
+              }
+            },
+            "fairSplitSearch": {
+              "improvementRounds": {
+                "mean": 6.38,
+                "median": 6,
+                "max": 22
+              },
+              "subsetSearches": {
+                "mean": 96.5,
+                "median": 70,
+                "max": 560
+              },
+              "listsStoppedByTheRoundLimit": 0,
+              "bestStartingPoint": {
+                "lowest payment first": 207,
+                "least room first": 16,
+                "cheapest items first": 0,
+                "toward fair shares": 3
+              }
+            },
+            "againstExact": {
+              "itemLimit": 16,
+              "listsSmallEnough": 224,
+              "listsTooLong": 2,
+              "exact": {
+                "itemsPlaced": 2078,
+                "itemsPlacedPercent": 99.05,
+                "centsPlaced": 847669,
+                "centsPlacedPercent": 99.45,
+                "listsWithEverythingPlaced": 219,
+                "fairnessGapCents": {
+                  "mean": 57.14,
+                  "median": 12.36,
+                  "max": 532
+                },
+                "outputDigest": "fe95997181870a4e13c8ee6de305f934a0a9f70cca816fe3dfc2f39b579c4007"
+              },
+              "greedy": {
+                "equal": 71,
+                "fewerItems": 2,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 151,
+                "equalPercent": 31.7,
+                "extraGapCents": {
+                  "mean": 24.59,
+                  "median": 18,
+                  "max": 137.32
+                }
+              },
+              "fairSplit": {
+                "equal": 207,
+                "fewerItems": 0,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 17,
+                "equalPercent": 92.41,
+                "extraGapCents": {
+                  "mean": 5.59,
+                  "median": 1.74,
+                  "max": 32.16
+                }
+              },
+              "whereAllThreePlaceTheSame": {
+                "lists": 222,
+                "greedyGapCents": 74.39,
+                "fairSplitGapCents": 58.09,
+                "exactGapCents": 57.66
+              }
+            }
+          },
+          "timing": {
+            "greedy": {
+              "medianMs": 0.0098,
+              "p95Ms": 0.0186,
+              "maxMs": 0.0342,
+              "totalMs": 2.306
+            },
+            "fairSplit": {
+              "medianMs": 0.2742,
+              "p95Ms": 0.9349,
+              "maxMs": 1.787,
+              "totalMs": 79.399
+            },
+            "exact": {
+              "medianMs": 0.2808,
+              "p95Ms": 20.5592,
+              "maxMs": 418.1537,
+              "totalMs": 1832.687
+            }
+          }
+        },
+        {
+          "eventType": "BBQ",
+          "rooms": {
+            "rooms": 300,
+            "roomsWithoutPlan": 44,
+            "roomsWithoutVolunteer": 5,
+            "roomsWithoutGroceries": 0,
+            "lists": 251
+          },
+          "results": {
+            "lists": 251,
+            "pricedItems": 3464,
+            "pricedCents": 1853849,
+            "itemsPerList": {
+              "mean": 13.8,
+              "median": 14,
+              "max": 17,
+              "min": 12
+            },
+            "volunteersPerList": {
+              "mean": 4.36,
+              "median": 4,
+              "max": 10,
+              "min": 1
+            },
+            "listsWhereAVolunteerHasNoLimit": 221,
+            "greedy": {
+              "itemsPlaced": 3391,
+              "itemsPlacedPercent": 97.89,
+              "centsPlaced": 1834699,
+              "centsPlacedPercent": 98.97,
+              "listsWithEverythingPlaced": 241,
+              "fairnessGapCents": {
+                "mean": 68.21,
+                "median": 45.49,
+                "max": 546.61
+              },
+              "outputDigest": "587bd800777e50a4c3bd955cd449e3a6ca0756338972c68eae6e2cb29704ec2f"
+            },
+            "fairSplit": {
+              "itemsPlaced": 3435,
+              "itemsPlacedPercent": 99.16,
+              "centsPlaced": 1834949,
+              "centsPlacedPercent": 98.98,
+              "listsWithEverythingPlaced": 241,
+              "fairnessGapCents": {
+                "mean": 42.37,
+                "median": 6.69,
+                "max": 545.33
+              },
+              "outputDigest": "40b49e8dcf4deca606b6bcc25ad9d5d72f2b63769c09aaebec1f9c4628e48c33"
+            },
+            "fairSplitAgainstGreedy": {
+              "moreItems": 10,
+              "sameItemsMoreCents": 0,
+              "onlyFairer": 217,
+              "same": 24,
+              "worse": 0,
+              "whereBothPlaceTheSame": {
+                "lists": 241,
+                "greedyGapCents": 70.58,
+                "fairSplitGapCents": 44.11
+              }
+            },
+            "fairSplitSearch": {
+              "improvementRounds": {
+                "mean": 8.82,
+                "median": 10,
+                "max": 20
+              },
+              "subsetSearches": {
+                "mean": 135.23,
+                "median": 96,
+                "max": 720
+              },
+              "listsStoppedByTheRoundLimit": 0,
+              "bestStartingPoint": {
+                "lowest payment first": 203,
+                "least room first": 33,
+                "cheapest items first": 0,
+                "toward fair shares": 15
+              }
+            },
+            "againstExact": {
+              "itemLimit": 16,
+              "listsSmallEnough": 250,
+              "listsTooLong": 1,
+              "exact": {
+                "itemsPlaced": 3418,
+                "itemsPlacedPercent": 99.16,
+                "centsPlaced": 1826549,
+                "centsPlacedPercent": 98.98,
+                "listsWithEverythingPlaced": 240,
+                "fairnessGapCents": {
+                  "mean": 41.59,
+                  "median": 6.11,
+                  "max": 545.33
+                },
+                "outputDigest": "6c5cd7ad845e41936d4ab0f4c7e581e8c2a932a906cfb5fe5f2ffd29f7cb7bf8"
+              },
+              "greedy": {
+                "equal": 22,
+                "fewerItems": 10,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 218,
+                "equalPercent": 8.8,
+                "extraGapCents": {
+                  "mean": 30.22,
+                  "median": 24.05,
+                  "max": 130.07
+                }
+              },
+              "fairSplit": {
+                "equal": 199,
+                "fewerItems": 0,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 51,
+                "equalPercent": 79.6,
+                "extraGapCents": {
+                  "mean": 4.49,
+                  "median": 3.65,
+                  "max": 29.22
+                }
+              },
+              "whereAllThreePlaceTheSame": {
+                "lists": 240,
+                "greedyGapCents": 70.76,
+                "fairSplitGapCents": 44.26,
+                "exactGapCents": 43.3
+              }
+            }
+          },
+          "timing": {
+            "greedy": {
+              "medianMs": 0.0111,
+              "p95Ms": 0.0188,
+              "maxMs": 0.0307,
+              "totalMs": 2.928
+            },
+            "fairSplit": {
+              "medianMs": 0.5528,
+              "p95Ms": 1.1396,
+              "maxMs": 1.9147,
+              "totalMs": 147.311
+            },
+            "exact": {
+              "medianMs": 14.7289,
+              "p95Ms": 181.4075,
+              "maxMs": 541.971,
+              "totalMs": 10534.785
+            }
+          }
+        },
+        {
+          "eventType": "PICNIC",
+          "rooms": {
+            "rooms": 300,
+            "roomsWithoutPlan": 48,
+            "roomsWithoutVolunteer": 0,
+            "roomsWithoutGroceries": 0,
+            "lists": 252
+          },
+          "results": {
+            "lists": 252,
+            "pricedItems": 3394,
+            "pricedCents": 1801770,
+            "itemsPerList": {
+              "mean": 13.47,
+              "median": 14,
+              "max": 17,
+              "min": 10
+            },
+            "volunteersPerList": {
+              "mean": 4.33,
+              "median": 4,
+              "max": 9,
+              "min": 1
+            },
+            "listsWhereAVolunteerHasNoLimit": 228,
+            "greedy": {
+              "itemsPlaced": 3332,
+              "itemsPlacedPercent": 98.17,
+              "centsPlaced": 1782741,
+              "centsPlacedPercent": 98.94,
+              "listsWithEverythingPlaced": 242,
+              "fairnessGapCents": {
+                "mean": 75.02,
+                "median": 59.14,
+                "max": 519.47
+              },
+              "outputDigest": "8bd428bd3017892aa6674e082404c4d6dc7fb7c3bf3dd828e00eb2254a4c8e90"
+            },
+            "fairSplit": {
+              "itemsPlaced": 3364,
+              "itemsPlacedPercent": 99.12,
+              "centsPlaced": 1782981,
+              "centsPlacedPercent": 98.96,
+              "listsWithEverythingPlaced": 242,
+              "fairnessGapCents": {
+                "mean": 39.62,
+                "median": 11.03,
+                "max": 519.47
+              },
+              "outputDigest": "0570faa7d38fae13c2adcb90bfa11b1a046834855eda74cb3134efb17ccfc128"
+            },
+            "fairSplitAgainstGreedy": {
+              "moreItems": 10,
+              "sameItemsMoreCents": 0,
+              "onlyFairer": 214,
+              "same": 28,
+              "worse": 0,
+              "whereBothPlaceTheSame": {
+                "lists": 242,
+                "greedyGapCents": 77.38,
+                "fairSplitGapCents": 41.13
+              }
+            },
+            "fairSplitSearch": {
+              "improvementRounds": {
+                "mean": 9.37,
+                "median": 10,
+                "max": 20
+              },
+              "subsetSearches": {
+                "mean": 135.6,
+                "median": 107,
+                "max": 586
+              },
+              "listsStoppedByTheRoundLimit": 0,
+              "bestStartingPoint": {
+                "lowest payment first": 205,
+                "least room first": 40,
+                "cheapest items first": 0,
+                "toward fair shares": 7
+              }
+            },
+            "againstExact": {
+              "itemLimit": 16,
+              "listsSmallEnough": 251,
+              "listsTooLong": 1,
+              "exact": {
+                "itemsPlaced": 3347,
+                "itemsPlacedPercent": 99.11,
+                "centsPlaced": 1770767,
+                "centsPlacedPercent": 98.95,
+                "listsWithEverythingPlaced": 241,
+                "fairnessGapCents": {
+                  "mean": 38.16,
+                  "median": 8.49,
+                  "max": 519.47
+                },
+                "outputDigest": "539f9af223141f7ca0cb49762143114273fca3f25012f70301c6bcbaacc1a58a"
+              },
+              "greedy": {
+                "equal": 28,
+                "fewerItems": 10,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 213,
+                "equalPercent": 11.16,
+                "extraGapCents": {
+                  "mean": 42.34,
+                  "median": 30.26,
+                  "max": 192.48
+                }
+              },
+              "fairSplit": {
+                "equal": 200,
+                "fewerItems": 0,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 51,
+                "equalPercent": 79.68,
+                "extraGapCents": {
+                  "mean": 4.99,
+                  "median": 2.71,
+                  "max": 19.99
+                }
+              },
+              "whereAllThreePlaceTheSame": {
+                "lists": 241,
+                "greedyGapCents": 77.03,
+                "fairSplitGapCents": 40.66,
+                "exactGapCents": 39.61
+              }
+            }
+          },
+          "timing": {
+            "greedy": {
+              "medianMs": 0.011,
+              "p95Ms": 0.0178,
+              "maxMs": 0.0236,
+              "totalMs": 2.829
+            },
+            "fairSplit": {
+              "medianMs": 0.514,
+              "p95Ms": 1.1493,
+              "maxMs": 1.6214,
+              "totalMs": 137.752
+            },
+            "exact": {
+              "medianMs": 20.9474,
+              "p95Ms": 140.8902,
+              "maxMs": 415.2385,
+              "totalMs": 9591.146
+            }
+          }
+        },
+        {
+          "eventType": "BRUNCH",
+          "rooms": {
+            "rooms": 300,
+            "roomsWithoutPlan": 42,
+            "roomsWithoutVolunteer": 5,
+            "roomsWithoutGroceries": 0,
+            "lists": 253
+          },
+          "results": {
+            "lists": 253,
+            "pricedItems": 2676,
+            "pricedCents": 1532531,
+            "itemsPerList": {
+              "mean": 10.58,
+              "median": 11,
+              "max": 13,
+              "min": 8
+            },
+            "volunteersPerList": {
+              "mean": 4.2,
+              "median": 4,
+              "max": 9,
+              "min": 1
+            },
+            "listsWhereAVolunteerHasNoLimit": 230,
+            "greedy": {
+              "itemsPlaced": 2671,
+              "itemsPlacedPercent": 99.81,
+              "centsPlaced": 1531976,
+              "centsPlacedPercent": 99.96,
+              "listsWithEverythingPlaced": 251,
+              "fairnessGapCents": {
+                "mean": 96.66,
+                "median": 41.51,
+                "max": 679.64
+              },
+              "outputDigest": "4aef8c0e5f5a5abe5697e6ebf2bbd9b93edfd7ed195ed7833c9513ba7a0ac180"
+            },
+            "fairSplit": {
+              "itemsPlaced": 2674,
+              "itemsPlacedPercent": 99.93,
+              "centsPlaced": 1531983,
+              "centsPlacedPercent": 99.96,
+              "listsWithEverythingPlaced": 251,
+              "fairnessGapCents": {
+                "mean": 83.92,
+                "median": 22.23,
+                "max": 679.64
+              },
+              "outputDigest": "d482f1c9460c9630ea308c985332029bc25d73d91cd33666b7f7470f012068ee"
+            },
+            "fairSplitAgainstGreedy": {
+              "moreItems": 2,
+              "sameItemsMoreCents": 0,
+              "onlyFairer": 178,
+              "same": 73,
+              "worse": 0,
+              "whereBothPlaceTheSame": {
+                "lists": 251,
+                "greedyGapCents": 97.43,
+                "fairSplitGapCents": 84.58
+              }
+            },
+            "fairSplitSearch": {
+              "improvementRounds": {
+                "mean": 6.54,
+                "median": 6,
+                "max": 17
+              },
+              "subsetSearches": {
+                "mean": 97.2,
+                "median": 72,
+                "max": 504
+              },
+              "listsStoppedByTheRoundLimit": 0,
+              "bestStartingPoint": {
+                "lowest payment first": 236,
+                "least room first": 16,
+                "cheapest items first": 0,
+                "toward fair shares": 1
+              }
+            },
+            "againstExact": {
+              "itemLimit": 16,
+              "listsSmallEnough": 253,
+              "listsTooLong": 0,
+              "exact": {
+                "itemsPlaced": 2674,
+                "itemsPlacedPercent": 99.93,
+                "centsPlaced": 1531983,
+                "centsPlacedPercent": 99.96,
+                "listsWithEverythingPlaced": 251,
+                "fairnessGapCents": {
+                  "mean": 83.35,
+                  "median": 20.53,
+                  "max": 679.64
+                },
+                "outputDigest": "4f4f9b7bfde0e853f5d6ebea8911a237105f225dd5bb891a9ad3029354859ece"
+              },
+              "greedy": {
+                "equal": 67,
+                "fewerItems": 2,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 184,
+                "equalPercent": 26.48,
+                "extraGapCents": {
+                  "mean": 18.3,
+                  "median": 10.7,
+                  "max": 124.15
+                }
+              },
+              "fairSplit": {
+                "equal": 232,
+                "fewerItems": 0,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 21,
+                "equalPercent": 91.7,
+                "extraGapCents": {
+                  "mean": 6.79,
+                  "median": 4.73,
+                  "max": 26.47
+                }
+              },
+              "whereAllThreePlaceTheSame": {
+                "lists": 251,
+                "greedyGapCents": 97.43,
+                "fairSplitGapCents": 84.58,
+                "exactGapCents": 84.02
+              }
+            }
+          },
+          "timing": {
+            "greedy": {
+              "medianMs": 0.0082,
+              "p95Ms": 0.0138,
+              "maxMs": 0.0227,
+              "totalMs": 2.15
+            },
+            "fairSplit": {
+              "medianMs": 0.2738,
+              "p95Ms": 0.7581,
+              "maxMs": 1.1646,
+              "totalMs": 80.888
+            },
+            "exact": {
+              "medianMs": 0.9103,
+              "p95Ms": 6.4058,
+              "maxMs": 17.7729,
+              "totalMs": 448.87
+            }
+          }
+        },
+        {
+          "eventType": "OTHER",
+          "rooms": {
+            "rooms": 300,
+            "roomsWithoutPlan": 38,
+            "roomsWithoutVolunteer": 2,
+            "roomsWithoutGroceries": 0,
+            "lists": 260
+          },
+          "results": {
+            "lists": 260,
+            "pricedItems": 3215,
+            "pricedCents": 1669131,
+            "itemsPerList": {
+              "mean": 12.37,
+              "median": 12,
+              "max": 15,
+              "min": 9
+            },
+            "volunteersPerList": {
+              "mean": 4.26,
+              "median": 4,
+              "max": 10,
+              "min": 1
+            },
+            "listsWhereAVolunteerHasNoLimit": 230,
+            "greedy": {
+              "itemsPlaced": 3174,
+              "itemsPlacedPercent": 98.72,
+              "centsPlaced": 1654628,
+              "centsPlacedPercent": 99.13,
+              "listsWithEverythingPlaced": 254,
+              "fairnessGapCents": {
+                "mean": 97.7,
+                "median": 55.98,
+                "max": 544.52
+              },
+              "outputDigest": "1ea1a460cd0efa7188aa776389d88c75fd18c1e26550a99d2725ca6e76d54633"
+            },
+            "fairSplit": {
+              "itemsPlaced": 3192,
+              "itemsPlacedPercent": 99.28,
+              "centsPlaced": 1654552,
+              "centsPlacedPercent": 99.13,
+              "listsWithEverythingPlaced": 254,
+              "fairnessGapCents": {
+                "mean": 73.17,
+                "median": 17.72,
+                "max": 540.54
+              },
+              "outputDigest": "01c04d80d62b1796e59b5ee371e227ebf525b766fb37d4dcb7dcb13e448909d7"
+            },
+            "fairSplitAgainstGreedy": {
+              "moreItems": 5,
+              "sameItemsMoreCents": 0,
+              "onlyFairer": 228,
+              "same": 27,
+              "worse": 0,
+              "whereBothPlaceTheSame": {
+                "lists": 255,
+                "greedyGapCents": 99.62,
+                "fairSplitGapCents": 74.6
+              }
+            },
+            "fairSplitSearch": {
+              "improvementRounds": {
+                "mean": 8.18,
+                "median": 8,
+                "max": 22
+              },
+              "subsetSearches": {
+                "mean": 118.7,
+                "median": 84,
+                "max": 540
+              },
+              "listsStoppedByTheRoundLimit": 0,
+              "bestStartingPoint": {
+                "lowest payment first": 224,
+                "least room first": 31,
+                "cheapest items first": 0,
+                "toward fair shares": 5
+              }
+            },
+            "againstExact": {
+              "itemLimit": 16,
+              "listsSmallEnough": 260,
+              "listsTooLong": 0,
+              "exact": {
+                "itemsPlaced": 3192,
+                "itemsPlacedPercent": 99.28,
+                "centsPlaced": 1654552,
+                "centsPlacedPercent": 99.13,
+                "listsWithEverythingPlaced": 254,
+                "fairnessGapCents": {
+                  "mean": 72.71,
+                  "median": 16.74,
+                  "max": 540.54
+                },
+                "outputDigest": "6c88723f229738c337c113b58108072bd513d65255efe38fb4c71c7c04a16c49"
+              },
+              "greedy": {
+                "equal": 26,
+                "fewerItems": 5,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 229,
+                "equalPercent": 10,
+                "extraGapCents": {
+                  "mean": 28.37,
+                  "median": 23,
+                  "max": 178.48
+                }
+              },
+              "fairSplit": {
+                "equal": 220,
+                "fewerItems": 0,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 40,
+                "equalPercent": 84.62,
+                "extraGapCents": {
+                  "mean": 2.94,
+                  "median": 1.16,
+                  "max": 24.61
+                }
+              },
+              "whereAllThreePlaceTheSame": {
+                "lists": 255,
+                "greedyGapCents": 99.62,
+                "fairSplitGapCents": 74.6,
+                "exactGapCents": 74.14
+              }
+            }
+          },
+          "timing": {
+            "greedy": {
+              "medianMs": 0.0093,
+              "p95Ms": 0.0164,
+              "maxMs": 0.0232,
+              "totalMs": 2.481
+            },
+            "fairSplit": {
+              "medianMs": 0.4221,
+              "p95Ms": 0.9309,
+              "maxMs": 1.4433,
+              "totalMs": 116.081
+            },
+            "exact": {
+              "medianMs": 4.0959,
+              "p95Ms": 48.1135,
+              "maxMs": 160.6477,
+              "totalMs": 3317.66
+            }
+          }
+        }
+      ]
+    },
+    "every-volunteer-limited": {
+      "description": "the same rooms and lists, but a guest who gave no limit gets one, drawn like the others'",
+      "all": {
+        "rooms": {
+          "rooms": 2100,
+          "roomsWithoutPlan": 366,
+          "roomsWithoutVolunteer": 24,
+          "roomsWithoutGroceries": 5,
+          "lists": 1705
+        },
+        "results": {
+          "lists": 1705,
+          "pricedItems": 21931,
+          "pricedCents": 11765420,
+          "itemsPerList": {
+            "mean": 12.86,
+            "median": 13,
+            "max": 20,
+            "min": 1
+          },
+          "volunteersPerList": {
+            "mean": 4.3,
+            "median": 4,
+            "max": 10,
+            "min": 1
+          },
+          "listsWhereAVolunteerHasNoLimit": 0,
+          "greedy": {
+            "itemsPlaced": 20986,
+            "itemsPlacedPercent": 95.69,
+            "centsPlaced": 11503286,
+            "centsPlacedPercent": 97.77,
+            "listsWithEverythingPlaced": 1542,
+            "fairnessGapCents": {
+              "mean": 82.67,
+              "median": 50.68,
+              "max": 679.64
+            },
+            "outputDigest": "4851ae76c8722fd2ea333969f4bab8498046e18d809535a47c68ca199631010d"
+          },
+          "fairSplit": {
+            "itemsPlaced": 21518,
+            "itemsPlacedPercent": 98.12,
+            "centsPlaced": 11505340,
+            "centsPlacedPercent": 97.79,
+            "listsWithEverythingPlaced": 1545,
+            "fairnessGapCents": {
+              "mean": 53.74,
+              "median": 11.9,
+              "max": 679.64
+            },
+            "outputDigest": "ec0f956f8399db3fb51b655e243ad84c3efa8b2e2aecd8e76dfa337d51deff6d"
+          },
+          "fairSplitAgainstGreedy": {
+            "moreItems": 144,
+            "sameItemsMoreCents": 3,
+            "onlyFairer": 1348,
+            "same": 210,
+            "worse": 0,
+            "whereBothPlaceTheSame": {
+              "lists": 1558,
+              "greedyGapCents": 87.11,
+              "fairSplitGapCents": 58.12
+            }
+          },
+          "fairSplitSearch": {
+            "improvementRounds": {
+              "mean": 8.56,
+              "median": 8,
+              "max": 22
+            },
+            "subsetSearches": {
+              "mean": 128.03,
+              "median": 90,
+              "max": 763
+            },
+            "listsStoppedByTheRoundLimit": 0,
+            "bestStartingPoint": {
+              "lowest payment first": 1368,
+              "least room first": 251,
+              "cheapest items first": 9,
+              "toward fair shares": 77
+            }
+          },
+          "againstExact": {
+            "itemLimit": 16,
+            "listsSmallEnough": 1520,
+            "listsTooLong": 185,
+            "exact": {
+              "itemsPlaced": 18306,
+              "itemsPlacedPercent": 98.16,
+              "centsPlaced": 9798917,
+              "centsPlacedPercent": 97.88,
+              "listsWithEverythingPlaced": 1385,
+              "fairnessGapCents": {
+                "mean": 56.16,
+                "median": 12.12,
+                "max": 679.64
+              },
+              "outputDigest": "942309e45bd589599be588ea98a80a3ec1eb6d9bc0826e3e0d198a5e37d43159"
+            },
+            "greedy": {
+              "equal": 193,
+              "fewerItems": 118,
+              "sameItemsFewerCents": 3,
+              "onlyLessFair": 1206,
+              "equalPercent": 12.7,
+              "extraGapCents": {
+                "mean": 34.6,
+                "median": 24.16,
+                "max": 301.41
+              }
+            },
+            "fairSplit": {
+              "equal": 1294,
+              "fewerItems": 0,
+              "sameItemsFewerCents": 10,
+              "onlyLessFair": 216,
+              "equalPercent": 85.13,
+              "extraGapCents": {
+                "mean": 6.89,
+                "median": 2.69,
+                "max": 67.27
+              }
+            },
+            "whereAllThreePlaceTheSame": {
+              "lists": 1399,
+              "greedyGapCents": 90.12,
+              "fairSplitGapCents": 61.35,
+              "exactGapCents": 60.3
+            }
+          }
+        },
+        "timing": {
+          "greedy": {
+            "medianMs": 0.0102,
+            "p95Ms": 0.0189,
+            "maxMs": 0.043,
+            "totalMs": 18.347
+          },
+          "fairSplit": {
+            "medianMs": 0.4904,
+            "p95Ms": 1.2551,
+            "maxMs": 2.3678,
+            "totalMs": 938.772
+          },
+          "exact": {
+            "medianMs": 7.0086,
+            "p95Ms": 277.7469,
+            "maxMs": 1361.4796,
+            "totalMs": 86862
+          }
+        }
+      },
+      "formats": [
+        {
+          "eventType": "DINNER",
+          "rooms": {
+            "rooms": 300,
+            "roomsWithoutPlan": 33,
+            "roomsWithoutVolunteer": 2,
+            "roomsWithoutGroceries": 0,
+            "lists": 265
+          },
+          "results": {
+            "lists": 265,
+            "pricedItems": 3671,
+            "pricedCents": 2202099,
+            "itemsPerList": {
+              "mean": 13.85,
+              "median": 14,
+              "max": 20,
+              "min": 8
+            },
+            "volunteersPerList": {
+              "mean": 4.26,
+              "median": 4,
+              "max": 10,
+              "min": 1
+            },
+            "listsWhereAVolunteerHasNoLimit": 0,
+            "greedy": {
+              "itemsPlaced": 3491,
+              "itemsPlacedPercent": 95.1,
+              "centsPlaced": 2151005,
+              "centsPlacedPercent": 97.68,
+              "listsWithEverythingPlaced": 235,
+              "fairnessGapCents": {
+                "mean": 95.64,
+                "median": 64.71,
+                "max": 609.18
+              },
+              "outputDigest": "c59e46744eb59fc31a021345cf39f2e907e27de4ce6645d203660d09ad879b03"
+            },
+            "fairSplit": {
+              "itemsPlaced": 3590,
+              "itemsPlacedPercent": 97.79,
+              "centsPlaced": 2151672,
+              "centsPlacedPercent": 97.71,
+              "listsWithEverythingPlaced": 235,
+              "fairnessGapCents": {
+                "mean": 57.35,
+                "median": 11.91,
+                "max": 594.37
+              },
+              "outputDigest": "711ff189c5cfe2a2eb45f072f49ca50892795708268ed18e899cd4ae08c2dfee"
+            },
+            "fairSplitAgainstGreedy": {
+              "moreItems": 25,
+              "sameItemsMoreCents": 1,
+              "onlyFairer": 218,
+              "same": 21,
+              "worse": 0,
+              "whereBothPlaceTheSame": {
+                "lists": 239,
+                "greedyGapCents": 102.76,
+                "fairSplitGapCents": 62.89
+              }
+            },
+            "fairSplitSearch": {
+              "improvementRounds": {
+                "mean": 8.94,
+                "median": 9,
+                "max": 21
+              },
+              "subsetSearches": {
+                "mean": 135.28,
+                "median": 84,
+                "max": 763
+              },
+              "listsStoppedByTheRoundLimit": 0,
+              "bestStartingPoint": {
+                "lowest payment first": 193,
+                "least room first": 58,
+                "cheapest items first": 1,
+                "toward fair shares": 13
+              }
+            },
+            "againstExact": {
+              "itemLimit": 16,
+              "listsSmallEnough": 228,
+              "listsTooLong": 37,
+              "exact": {
+                "itemsPlaced": 2935,
+                "itemsPlacedPercent": 97.64,
+                "centsPlaced": 1776100,
+                "centsPlacedPercent": 97.51,
+                "listsWithEverythingPlaced": 202,
+                "fairnessGapCents": {
+                  "mean": 55.76,
+                  "median": 14.11,
+                  "max": 541.84
+                },
+                "outputDigest": "b590194fe4fcbbb028e75669b6b9718cc5161a0c54b8b948afca4bfe5563af20"
+              },
+              "greedy": {
+                "equal": 21,
+                "fewerItems": 22,
+                "sameItemsFewerCents": 1,
+                "onlyLessFair": 184,
+                "equalPercent": 9.21,
+                "extraGapCents": {
+                  "mean": 47.37,
+                  "median": 34.91,
+                  "max": 300
+                }
+              },
+              "fairSplit": {
+                "equal": 184,
+                "fewerItems": 0,
+                "sameItemsFewerCents": 2,
+                "onlyLessFair": 42,
+                "equalPercent": 80.7,
+                "extraGapCents": {
+                  "mean": 6.89,
+                  "median": 2.92,
+                  "max": 45.54
+                }
+              },
+              "whereAllThreePlaceTheSame": {
+                "lists": 205,
+                "greedyGapCents": 103.72,
+                "fairSplitGapCents": 62.61,
+                "exactGapCents": 61.21
+              }
+            }
+          },
+          "timing": {
+            "greedy": {
+              "medianMs": 0.0107,
+              "p95Ms": 0.0185,
+              "maxMs": 0.0236,
+              "totalMs": 2.927
+            },
+            "fairSplit": {
+              "medianMs": 0.5287,
+              "p95Ms": 1.4283,
+              "maxMs": 2.0263,
+              "totalMs": 163.494
+            },
+            "exact": {
+              "medianMs": 21.0969,
+              "p95Ms": 758.824,
+              "maxMs": 1361.4796,
+              "totalMs": 28528.516
+            }
+          }
+        },
+        {
+          "eventType": "HOTPOT",
+          "rooms": {
+            "rooms": 300,
+            "roomsWithoutPlan": 97,
+            "roomsWithoutVolunteer": 5,
+            "roomsWithoutGroceries": 0,
+            "lists": 198
+          },
+          "results": {
+            "lists": 198,
+            "pricedItems": 3379,
+            "pricedCents": 1837192,
+            "itemsPerList": {
+              "mean": 17.07,
+              "median": 17,
+              "max": 20,
+              "min": 13
+            },
+            "volunteersPerList": {
+              "mean": 4.47,
+              "median": 5,
+              "max": 10,
+              "min": 1
+            },
+            "listsWhereAVolunteerHasNoLimit": 0,
+            "greedy": {
+              "itemsPlaced": 3165,
+              "itemsPlacedPercent": 93.67,
+              "centsPlaced": 1781461,
+              "centsPlacedPercent": 96.97,
+              "listsWithEverythingPlaced": 168,
+              "fairnessGapCents": {
+                "mean": 53.56,
+                "median": 36.18,
+                "max": 502.4
+              },
+              "outputDigest": "d93d7c22055f9cf8ef5bb357ee2ecfe48e44b3d044d198435b431869c13b1205"
+            },
+            "fairSplit": {
+              "itemsPlaced": 3300,
+              "itemsPlacedPercent": 97.66,
+              "centsPlaced": 1782627,
+              "centsPlacedPercent": 97.03,
+              "listsWithEverythingPlaced": 171,
+              "fairnessGapCents": {
+                "mean": 22.48,
+                "median": 3.55,
+                "max": 468.3
+              },
+              "outputDigest": "19d9f78667fc1d302d1f945e1c0b25d53910aaf52ccad389ff189553d89a2a1c"
+            },
+            "fairSplitAgainstGreedy": {
+              "moreItems": 29,
+              "sameItemsMoreCents": 1,
+              "onlyFairer": 156,
+              "same": 12,
+              "worse": 0,
+              "whereBothPlaceTheSame": {
+                "lists": 168,
+                "greedyGapCents": 56.51,
+                "fairSplitGapCents": 25.99
+              }
+            },
+            "fairSplitSearch": {
+              "improvementRounds": {
+                "mean": 10.1,
+                "median": 11,
+                "max": 19
+              },
+              "subsetSearches": {
+                "mean": 162.38,
+                "median": 127,
+                "max": 675
+              },
+              "listsStoppedByTheRoundLimit": 0,
+              "bestStartingPoint": {
+                "lowest payment first": 144,
+                "least room first": 35,
+                "cheapest items first": 6,
+                "toward fair shares": 13
+              }
+            },
+            "againstExact": {
+              "itemLimit": 16,
+              "listsSmallEnough": 54,
+              "listsTooLong": 144,
+              "exact": {
+                "itemsPlaced": 811,
+                "itemsPlacedPercent": 97.59,
+                "centsPlaced": 487360,
+                "centsPlacedPercent": 97.39,
+                "listsWithEverythingPlaced": 48,
+                "fairnessGapCents": {
+                  "mean": 36.53,
+                  "median": 5.49,
+                  "max": 468.3
+                },
+                "outputDigest": "5f0d6a2a238b99a2354f78f2b12bdef692624e607e3e6007466a11137e84ab49"
+              },
+              "greedy": {
+                "equal": 3,
+                "fewerItems": 6,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 45,
+                "equalPercent": 5.56,
+                "extraGapCents": {
+                  "mean": 34.5,
+                  "median": 24.34,
+                  "max": 195.58
+                }
+              },
+              "fairSplit": {
+                "equal": 44,
+                "fewerItems": 0,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 10,
+                "equalPercent": 81.48,
+                "extraGapCents": {
+                  "mean": 8.93,
+                  "median": 3.42,
+                  "max": 47.24
+                }
+              },
+              "whereAllThreePlaceTheSame": {
+                "lists": 48,
+                "greedyGapCents": 73.42,
+                "fairSplitGapCents": 42.94,
+                "exactGapCents": 41.08
+              }
+            }
+          },
+          "timing": {
+            "greedy": {
+              "medianMs": 0.0153,
+              "p95Ms": 0.0265,
+              "maxMs": 0.0408,
+              "totalMs": 3.121
+            },
+            "fairSplit": {
+              "medianMs": 0.9957,
+              "p95Ms": 1.7048,
+              "maxMs": 2.2946,
+              "totalMs": 197.261
+            },
+            "exact": {
+              "medianMs": 191.8705,
+              "p95Ms": 993.5268,
+              "maxMs": 1203.4164,
+              "totalMs": 16252.175
+            }
+          }
+        },
+        {
+          "eventType": "POTLUCK",
+          "rooms": {
+            "rooms": 300,
+            "roomsWithoutPlan": 64,
+            "roomsWithoutVolunteer": 5,
+            "roomsWithoutGroceries": 5,
+            "lists": 226
+          },
+          "results": {
+            "lists": 226,
+            "pricedItems": 2132,
+            "pricedCents": 868848,
+            "itemsPerList": {
+              "mean": 9.43,
+              "median": 10,
+              "max": 17,
+              "min": 1
+            },
+            "volunteersPerList": {
+              "mean": 4.27,
+              "median": 4,
+              "max": 9,
+              "min": 1
+            },
+            "listsWhereAVolunteerHasNoLimit": 0,
+            "greedy": {
+              "itemsPlaced": 2072,
+              "itemsPlacedPercent": 97.19,
+              "centsPlaced": 856650,
+              "centsPlacedPercent": 98.6,
+              "listsWithEverythingPlaced": 213,
+              "fairnessGapCents": {
+                "mean": 74.37,
+                "median": 38.33,
+                "max": 532
+              },
+              "outputDigest": "340582376f035a852c2b856038ab16236c9f978d943f6ddd18f5ae5993a9ffb0"
+            },
+            "fairSplit": {
+              "itemsPlaced": 2097,
+              "itemsPlacedPercent": 98.36,
+              "centsPlaced": 855758,
+              "centsPlacedPercent": 98.49,
+              "listsWithEverythingPlaced": 213,
+              "fairnessGapCents": {
+                "mean": 56.43,
+                "median": 12.41,
+                "max": 532
+              },
+              "outputDigest": "04b08a80ca340ecef6298ffc90b2e89fd0de16ddb17aa530db86781e46b07412"
+            },
+            "fairSplitAgainstGreedy": {
+              "moreItems": 8,
+              "sameItemsMoreCents": 0,
+              "onlyFairer": 150,
+              "same": 68,
+              "worse": 0,
+              "whereBothPlaceTheSame": {
+                "lists": 218,
+                "greedyGapCents": 76.92,
+                "fairSplitGapCents": 58.29
+              }
+            },
+            "fairSplitSearch": {
+              "improvementRounds": {
+                "mean": 6.59,
+                "median": 6,
+                "max": 18
+              },
+              "subsetSearches": {
+                "mean": 98.81,
+                "median": 69,
+                "max": 502
+              },
+              "listsStoppedByTheRoundLimit": 0,
+              "bestStartingPoint": {
+                "lowest payment first": 204,
+                "least room first": 17,
+                "cheapest items first": 1,
+                "toward fair shares": 4
+              }
+            },
+            "againstExact": {
+              "itemLimit": 16,
+              "listsSmallEnough": 224,
+              "listsTooLong": 2,
+              "exact": {
+                "itemsPlaced": 2063,
+                "itemsPlacedPercent": 98.33,
+                "centsPlaced": 839904,
+                "centsPlacedPercent": 98.53,
+                "listsWithEverythingPlaced": 211,
+                "fairnessGapCents": {
+                  "mean": 56.29,
+                  "median": 12.36,
+                  "max": 532
+                },
+                "outputDigest": "af993261a6892d11a7336320ccb42abfbe9270da13af6bdaeac62510ff4b3960"
+              },
+              "greedy": {
+                "equal": 68,
+                "fewerItems": 8,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 148,
+                "equalPercent": 30.36,
+                "extraGapCents": {
+                  "mean": 27.61,
+                  "median": 18.26,
+                  "max": 111.83
+                }
+              },
+              "fairSplit": {
+                "equal": 210,
+                "fewerItems": 0,
+                "sameItemsFewerCents": 1,
+                "onlyLessFair": 13,
+                "equalPercent": 93.75,
+                "extraGapCents": {
+                  "mean": 9.06,
+                  "median": 2.01,
+                  "max": 46.26
+                }
+              },
+              "whereAllThreePlaceTheSame": {
+                "lists": 216,
+                "greedyGapCents": 76.93,
+                "fairSplitGapCents": 58.55,
+                "exactGapCents": 58.01
+              }
+            }
+          },
+          "timing": {
+            "greedy": {
+              "medianMs": 0.0082,
+              "p95Ms": 0.016,
+              "maxMs": 0.0221,
+              "totalMs": 1.985
+            },
+            "fairSplit": {
+              "medianMs": 0.296,
+              "p95Ms": 0.9244,
+              "maxMs": 1.4298,
+              "totalMs": 82.795
+            },
+            "exact": {
+              "medianMs": 0.3682,
+              "p95Ms": 27.4676,
+              "maxMs": 749.0321,
+              "totalMs": 3013.188
+            }
+          }
+        },
+        {
+          "eventType": "BBQ",
+          "rooms": {
+            "rooms": 300,
+            "roomsWithoutPlan": 44,
+            "roomsWithoutVolunteer": 5,
+            "roomsWithoutGroceries": 0,
+            "lists": 251
+          },
+          "results": {
+            "lists": 251,
+            "pricedItems": 3464,
+            "pricedCents": 1853849,
+            "itemsPerList": {
+              "mean": 13.8,
+              "median": 14,
+              "max": 17,
+              "min": 12
+            },
+            "volunteersPerList": {
+              "mean": 4.36,
+              "median": 4,
+              "max": 10,
+              "min": 1
+            },
+            "listsWhereAVolunteerHasNoLimit": 0,
+            "greedy": {
+              "itemsPlaced": 3305,
+              "itemsPlacedPercent": 95.41,
+              "centsPlaced": 1806334,
+              "centsPlacedPercent": 97.44,
+              "listsWithEverythingPlaced": 225,
+              "fairnessGapCents": {
+                "mean": 70.11,
+                "median": 50,
+                "max": 523.58
+              },
+              "outputDigest": "955e91d315e5a637d34cd77ae73421e1bbad5ab95f1b71ca79e0fc6c953d4a3a"
+            },
+            "fairSplit": {
+              "itemsPlaced": 3397,
+              "itemsPlacedPercent": 98.07,
+              "centsPlaced": 1807637,
+              "centsPlacedPercent": 97.51,
+              "listsWithEverythingPlaced": 225,
+              "fairnessGapCents": {
+                "mean": 40.76,
+                "median": 7.47,
+                "max": 516.68
+              },
+              "outputDigest": "13bf281d2f7981d93f9327bcafcd10476d59e154d3dcb8036c97aa8d73ca3877"
+            },
+            "fairSplitAgainstGreedy": {
+              "moreItems": 25,
+              "sameItemsMoreCents": 0,
+              "onlyFairer": 212,
+              "same": 14,
+              "worse": 0,
+              "whereBothPlaceTheSame": {
+                "lists": 226,
+                "greedyGapCents": 72.91,
+                "fairSplitGapCents": 44.37
+              }
+            },
+            "fairSplitSearch": {
+              "improvementRounds": {
+                "mean": 9.3,
+                "median": 10,
+                "max": 22
+              },
+              "subsetSearches": {
+                "mean": 140.56,
+                "median": 108,
+                "max": 560
+              },
+              "listsStoppedByTheRoundLimit": 0,
+              "bestStartingPoint": {
+                "lowest payment first": 189,
+                "least room first": 42,
+                "cheapest items first": 1,
+                "toward fair shares": 19
+              }
+            },
+            "againstExact": {
+              "itemLimit": 16,
+              "listsSmallEnough": 250,
+              "listsTooLong": 1,
+              "exact": {
+                "itemsPlaced": 3380,
+                "itemsPlacedPercent": 98.06,
+                "centsPlaced": 1799377,
+                "centsPlacedPercent": 97.5,
+                "listsWithEverythingPlaced": 224,
+                "fairnessGapCents": {
+                  "mean": 39.64,
+                  "median": 6.21,
+                  "max": 516.68
+                },
+                "outputDigest": "1d33a7593f18680951dcb50c5990ed840d6977484db03602ab9438f0e36a94d8"
+              },
+              "greedy": {
+                "equal": 12,
+                "fewerItems": 25,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 213,
+                "equalPercent": 4.8,
+                "extraGapCents": {
+                  "mean": 31.76,
+                  "median": 25.69,
+                  "max": 170.71
+                }
+              },
+              "fairSplit": {
+                "equal": 197,
+                "fewerItems": 0,
+                "sameItemsFewerCents": 2,
+                "onlyLessFair": 51,
+                "equalPercent": 78.8,
+                "extraGapCents": {
+                  "mean": 6.57,
+                  "median": 3.49,
+                  "max": 52.41
+                }
+              },
+              "whereAllThreePlaceTheSame": {
+                "lists": 225,
+                "greedyGapCents": 73.11,
+                "fairSplitGapCents": 44.53,
+                "exactGapCents": 43.04
+              }
+            }
+          },
+          "timing": {
+            "greedy": {
+              "medianMs": 0.0105,
+              "p95Ms": 0.0189,
+              "maxMs": 0.0343,
+              "totalMs": 2.779
+            },
+            "fairSplit": {
+              "medianMs": 0.5294,
+              "p95Ms": 1.0976,
+              "maxMs": 1.5364,
+              "totalMs": 145.339
+            },
+            "exact": {
+              "medianMs": 23.3766,
+              "p95Ms": 293.9026,
+              "maxMs": 862.0171,
+              "totalMs": 17201.241
+            }
+          }
+        },
+        {
+          "eventType": "PICNIC",
+          "rooms": {
+            "rooms": 300,
+            "roomsWithoutPlan": 48,
+            "roomsWithoutVolunteer": 0,
+            "roomsWithoutGroceries": 0,
+            "lists": 252
+          },
+          "results": {
+            "lists": 252,
+            "pricedItems": 3394,
+            "pricedCents": 1801770,
+            "itemsPerList": {
+              "mean": 13.47,
+              "median": 14,
+              "max": 17,
+              "min": 10
+            },
+            "volunteersPerList": {
+              "mean": 4.33,
+              "median": 4,
+              "max": 9,
+              "min": 1
+            },
+            "listsWhereAVolunteerHasNoLimit": 0,
+            "greedy": {
+              "itemsPlaced": 3225,
+              "itemsPlacedPercent": 95.02,
+              "centsPlaced": 1749900,
+              "centsPlacedPercent": 97.12,
+              "listsWithEverythingPlaced": 222,
+              "fairnessGapCents": {
+                "mean": 78.09,
+                "median": 60.66,
+                "max": 479.53
+              },
+              "outputDigest": "281c6eab584890b71799cdc1efa9870f18af663ad27f85a8b189a88ede173608"
+            },
+            "fairSplit": {
+              "itemsPlaced": 3314,
+              "itemsPlacedPercent": 97.64,
+              "centsPlaced": 1751152,
+              "centsPlacedPercent": 97.19,
+              "listsWithEverythingPlaced": 222,
+              "fairnessGapCents": {
+                "mean": 37.27,
+                "median": 9.67,
+                "max": 479.53
+              },
+              "outputDigest": "1cf6647d1534f8414f82b08db3aeed3d8ed424b32f7909fd3391746da2cebc29"
+            },
+            "fairSplitAgainstGreedy": {
+              "moreItems": 27,
+              "sameItemsMoreCents": 1,
+              "onlyFairer": 207,
+              "same": 17,
+              "worse": 0,
+              "whereBothPlaceTheSame": {
+                "lists": 224,
+                "greedyGapCents": 81.3,
+                "fairSplitGapCents": 40.14
+              }
+            },
+            "fairSplitSearch": {
+              "improvementRounds": {
+                "mean": 9.51,
+                "median": 10,
+                "max": 21
+              },
+              "subsetSearches": {
+                "mean": 137.97,
+                "median": 108,
+                "max": 700
+              },
+              "listsStoppedByTheRoundLimit": 0,
+              "bestStartingPoint": {
+                "lowest payment first": 192,
+                "least room first": 44,
+                "cheapest items first": 0,
+                "toward fair shares": 16
+              }
+            },
+            "againstExact": {
+              "itemLimit": 16,
+              "listsSmallEnough": 251,
+              "listsTooLong": 1,
+              "exact": {
+                "itemsPlaced": 3297,
+                "itemsPlacedPercent": 97.63,
+                "centsPlaced": 1739239,
+                "centsPlacedPercent": 97.19,
+                "listsWithEverythingPlaced": 221,
+                "fairnessGapCents": {
+                  "mean": 35.8,
+                  "median": 8.8,
+                  "max": 479.53
+                },
+                "outputDigest": "fcb66c6546c04472a6c36f4f5430404b5515d9a5055e71d8f51ae9216a463d55"
+              },
+              "greedy": {
+                "equal": 17,
+                "fewerItems": 27,
+                "sameItemsFewerCents": 1,
+                "onlyLessFair": 206,
+                "equalPercent": 6.77,
+                "extraGapCents": {
+                  "mean": 45.73,
+                  "median": 30.57,
+                  "max": 301.41
+                }
+              },
+              "fairSplit": {
+                "equal": 200,
+                "fewerItems": 0,
+                "sameItemsFewerCents": 2,
+                "onlyLessFair": 49,
+                "equalPercent": 79.68,
+                "extraGapCents": {
+                  "mean": 4.37,
+                  "median": 2.24,
+                  "max": 19.88
+                }
+              },
+              "whereAllThreePlaceTheSame": {
+                "lists": 223,
+                "greedyGapCents": 80.95,
+                "fairSplitGapCents": 39.65,
+                "exactGapCents": 38.7
+              }
+            }
+          },
+          "timing": {
+            "greedy": {
+              "medianMs": 0.0107,
+              "p95Ms": 0.018,
+              "maxMs": 0.043,
+              "totalMs": 2.832
+            },
+            "fairSplit": {
+              "medianMs": 0.5306,
+              "p95Ms": 1.1137,
+              "maxMs": 2.3678,
+              "totalMs": 142.972
+            },
+            "exact": {
+              "medianMs": 30.5505,
+              "p95Ms": 241.1551,
+              "maxMs": 769.3044,
+              "totalMs": 15524.048
+            }
+          }
+        },
+        {
+          "eventType": "BRUNCH",
+          "rooms": {
+            "rooms": 300,
+            "roomsWithoutPlan": 42,
+            "roomsWithoutVolunteer": 5,
+            "roomsWithoutGroceries": 0,
+            "lists": 253
+          },
+          "results": {
+            "lists": 253,
+            "pricedItems": 2676,
+            "pricedCents": 1532531,
+            "itemsPerList": {
+              "mean": 10.58,
+              "median": 11,
+              "max": 13,
+              "min": 8
+            },
+            "volunteersPerList": {
+              "mean": 4.2,
+              "median": 4,
+              "max": 9,
+              "min": 1
+            },
+            "listsWhereAVolunteerHasNoLimit": 0,
+            "greedy": {
+              "itemsPlaced": 2608,
+              "itemsPlacedPercent": 97.46,
+              "centsPlaced": 1516270,
+              "centsPlacedPercent": 98.94,
+              "listsWithEverythingPlaced": 235,
+              "fairnessGapCents": {
+                "mean": 99.9,
+                "median": 43.61,
+                "max": 679.64
+              },
+              "outputDigest": "9667548fdcd94d54fb06e4ecbfa6884789eaf31d3dc972b4405ed5399e4c4a66"
+            },
+            "fairSplit": {
+              "itemsPlaced": 2648,
+              "itemsPlacedPercent": 98.95,
+              "centsPlaced": 1516000,
+              "centsPlacedPercent": 98.92,
+              "listsWithEverythingPlaced": 235,
+              "fairnessGapCents": {
+                "mean": 83.6,
+                "median": 22.55,
+                "max": 679.64
+              },
+              "outputDigest": "b25a77a6a4d9f95d7e6f4dd29ef0c1095a4f1a2d35dff3387cfdabaec4d2c199"
+            },
+            "fairSplitAgainstGreedy": {
+              "moreItems": 16,
+              "sameItemsMoreCents": 0,
+              "onlyFairer": 180,
+              "same": 57,
+              "worse": 0,
+              "whereBothPlaceTheSame": {
+                "lists": 237,
+                "greedyGapCents": 105.26,
+                "fairSplitGapCents": 88.92
+              }
+            },
+            "fairSplitSearch": {
+              "improvementRounds": {
+                "mean": 7.07,
+                "median": 6,
+                "max": 17
+              },
+              "subsetSearches": {
+                "mean": 103.16,
+                "median": 72,
+                "max": 476
+              },
+              "listsStoppedByTheRoundLimit": 0,
+              "bestStartingPoint": {
+                "lowest payment first": 227,
+                "least room first": 20,
+                "cheapest items first": 0,
+                "toward fair shares": 6
+              }
+            },
+            "againstExact": {
+              "itemLimit": 16,
+              "listsSmallEnough": 253,
+              "listsTooLong": 0,
+              "exact": {
+                "itemsPlaced": 2648,
+                "itemsPlacedPercent": 98.95,
+                "centsPlaced": 1516178,
+                "centsPlacedPercent": 98.93,
+                "listsWithEverythingPlaced": 235,
+                "fairnessGapCents": {
+                  "mean": 82.24,
+                  "median": 21.88,
+                  "max": 679.64
+                },
+                "outputDigest": "d18c191e03625967846ca0d89e53704ce79692da540babdbe39282dfadbb8a64"
+              },
+              "greedy": {
+                "equal": 52,
+                "fewerItems": 16,
+                "sameItemsFewerCents": 1,
+                "onlyLessFair": 184,
+                "equalPercent": 20.55,
+                "extraGapCents": {
+                  "mean": 22.81,
+                  "median": 12.21,
+                  "max": 207.6
+                }
+              },
+              "fairSplit": {
+                "equal": 230,
+                "fewerItems": 0,
+                "sameItemsFewerCents": 1,
+                "onlyLessFair": 22,
+                "equalPercent": 90.91,
+                "extraGapCents": {
+                  "mean": 15.91,
+                  "median": 9.58,
+                  "max": 67.27
+                }
+              },
+              "whereAllThreePlaceTheSame": {
+                "lists": 236,
+                "greedyGapCents": 105.63,
+                "fairSplitGapCents": 89.29,
+                "exactGapCents": 87.85
+              }
+            }
+          },
+          "timing": {
+            "greedy": {
+              "medianMs": 0.008,
+              "p95Ms": 0.0134,
+              "maxMs": 0.0192,
+              "totalMs": 2.155
+            },
+            "fairSplit": {
+              "medianMs": 0.2967,
+              "p95Ms": 0.7503,
+              "maxMs": 1.1404,
+              "totalMs": 85.569
+            },
+            "exact": {
+              "medianMs": 1.2009,
+              "p95Ms": 11.8239,
+              "maxMs": 28.9836,
+              "totalMs": 724.239
+            }
+          }
+        },
+        {
+          "eventType": "OTHER",
+          "rooms": {
+            "rooms": 300,
+            "roomsWithoutPlan": 38,
+            "roomsWithoutVolunteer": 2,
+            "roomsWithoutGroceries": 0,
+            "lists": 260
+          },
+          "results": {
+            "lists": 260,
+            "pricedItems": 3215,
+            "pricedCents": 1669131,
+            "itemsPerList": {
+              "mean": 12.37,
+              "median": 12,
+              "max": 15,
+              "min": 9
+            },
+            "volunteersPerList": {
+              "mean": 4.26,
+              "median": 4,
+              "max": 10,
+              "min": 1
+            },
+            "listsWhereAVolunteerHasNoLimit": 0,
+            "greedy": {
+              "itemsPlaced": 3120,
+              "itemsPlacedPercent": 97.05,
+              "centsPlaced": 1641666,
+              "centsPlacedPercent": 98.35,
+              "listsWithEverythingPlaced": 244,
+              "fairnessGapCents": {
+                "mean": 98.6,
+                "median": 59.27,
+                "max": 544.52
+              },
+              "outputDigest": "2903af8cc7bf7815de3724bbdff7278daa206199a9165c1249d5f06fa86c13aa"
+            },
+            "fairSplit": {
+              "itemsPlaced": 3172,
+              "itemsPlacedPercent": 98.66,
+              "centsPlaced": 1640494,
+              "centsPlacedPercent": 98.28,
+              "listsWithEverythingPlaced": 244,
+              "fairnessGapCents": {
+                "mean": 70.94,
+                "median": 17.8,
+                "max": 540.54
+              },
+              "outputDigest": "15f610bf51716a4df440034038ed06d878d0682c0f38b54458bcd04f963cdc15"
+            },
+            "fairSplitAgainstGreedy": {
+              "moreItems": 14,
+              "sameItemsMoreCents": 0,
+              "onlyFairer": 225,
+              "same": 21,
+              "worse": 0,
+              "whereBothPlaceTheSame": {
+                "lists": 246,
+                "greedyGapCents": 102.64,
+                "fairSplitGapCents": 74.62
+              }
+            },
+            "fairSplitSearch": {
+              "improvementRounds": {
+                "mean": 8.52,
+                "median": 8,
+                "max": 20
+              },
+              "subsetSearches": {
+                "mean": 122.35,
+                "median": 96,
+                "max": 560
+              },
+              "listsStoppedByTheRoundLimit": 0,
+              "bestStartingPoint": {
+                "lowest payment first": 219,
+                "least room first": 35,
+                "cheapest items first": 0,
+                "toward fair shares": 6
+              }
+            },
+            "againstExact": {
+              "itemLimit": 16,
+              "listsSmallEnough": 260,
+              "listsTooLong": 0,
+              "exact": {
+                "itemsPlaced": 3172,
+                "itemsPlacedPercent": 98.66,
+                "centsPlaced": 1640759,
+                "centsPlacedPercent": 98.3,
+                "listsWithEverythingPlaced": 244,
+                "fairnessGapCents": {
+                  "mean": 70.65,
+                  "median": 17.43,
+                  "max": 540.54
+                },
+                "outputDigest": "5c48b126e7854fda49b7c55a7b5e16fd6066aafa7a387ac9f170cb49a791bda1"
+              },
+              "greedy": {
+                "equal": 20,
+                "fewerItems": 14,
+                "sameItemsFewerCents": 0,
+                "onlyLessFair": 226,
+                "equalPercent": 7.69,
+                "extraGapCents": {
+                  "mean": 30.92,
+                  "median": 23.07,
+                  "max": 264.82
+                }
+              },
+              "fairSplit": {
+                "equal": 229,
+                "fewerItems": 0,
+                "sameItemsFewerCents": 2,
+                "onlyLessFair": 29,
+                "equalPercent": 88.08,
+                "extraGapCents": {
+                  "mean": 3.22,
+                  "median": 1.34,
+                  "max": 15.31
+                }
+              },
+              "whereAllThreePlaceTheSame": {
+                "lists": 246,
+                "greedyGapCents": 102.64,
+                "fairSplitGapCents": 74.62,
+                "exactGapCents": 74.24
+              }
+            }
+          },
+          "timing": {
+            "greedy": {
+              "medianMs": 0.0094,
+              "p95Ms": 0.0163,
+              "maxMs": 0.022,
+              "totalMs": 2.547
+            },
+            "fairSplit": {
+              "medianMs": 0.4541,
+              "p95Ms": 1.001,
+              "maxMs": 1.5141,
+              "totalMs": 121.341
+            },
+            "exact": {
+              "medianMs": 6.2951,
+              "p95Ms": 88.7971,
+              "maxMs": 294.0452,
+              "totalMs": 5618.594
+            }
+          }
+        }
+      ]
+    }
+  }
+}
