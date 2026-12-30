@@ -144,6 +144,13 @@ const gatheringDishCatalog: Dish[] = [
     ingredients: [item("chickpeas", 3), item("potatoes", 2), item("spinach", 1), item("tomato", 1), item("olive-oil", 2)]
   }),
   dish({
+    id: "bean-rice-bake", name: "Black bean and brown rice bake",
+    description: "Black beans, brown rice, peppers, and onion baked in a tray for sharing.",
+    category: "MAIN", cuisine: "American", estimatedCostCents: 1600, prepTimeMinutes: 45, spiceLevel: "NONE",
+    supportedEventTypes: ["POTLUCK", "OTHER"], tags: ["vegan", "gluten-free", "shareable", "buffet", "beans", "rice"],
+    ingredients: [item("black-beans", 3), item("brown-rice", 2), item("bell-pepper", 2), item("onion", 1), item("olive-oil", 2)]
+  }),
+  dish({
     id: "chicken-rice-tray", name: "Herb chicken and rice tray",
     description: "Chicken, rice, and roasted peppers portioned from a shared baking tray.",
     category: "MAIN", cuisine: "American", estimatedCostCents: 2300, prepTimeMinutes: 45, spiceLevel: "NONE",
@@ -657,6 +664,18 @@ export const dishCatalog: Dish[] = [
     spiceLevel: "MEDIUM",
     tags: ["vegan", "vegetarian", "gluten-free", "beans"],
     ingredients: [item("black-beans", 5), item("tomato", 2), item("bell-pepper", 3), item("onion", 2), item("garlic", 1)]
+  }),
+  dish({
+    id: "lentil-potato-pie",
+    name: "Lentil and potato pie",
+    description: "Lentils, carrots, and onion baked under a layer of mashed potatoes.",
+    category: "MAIN",
+    cuisine: "British",
+    estimatedCostCents: 1700,
+    prepTimeMinutes: 55,
+    spiceLevel: "NONE",
+    tags: ["vegan", "vegetarian", "gluten-free", "lentils"],
+    ingredients: [item("lentils", 2), item("carrot", 1), item("onion", 2), item("potatoes", 3), item("olive-oil", 4)]
   }),
   dish({
     id: "bbq-chicken-skewers",

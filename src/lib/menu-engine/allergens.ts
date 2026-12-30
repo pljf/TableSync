@@ -41,6 +41,7 @@ export const hiddenFoods: Record<string, string[]> = {
   "bell-pepper": ["pepper"],
   "black-beans": ["bean"],
   broth: ["carrot", "celery", "garlic", "onion"],
+  "brown-rice": ["rice"],
   "brownie-mix": ["chocolate", "cocoa", "egg", "milk", "soy"],
   "certified-oats": ["oat"],
   chicken: ["meat", "poultry"],

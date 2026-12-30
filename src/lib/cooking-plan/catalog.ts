@@ -556,6 +556,30 @@ export const cookingGuides: Readonly<Record<string, CookingGuide>> = {
     ],
     "referenceIds": []
   },
+  "lentil-potato-pie": {
+    "ingredientIds": [
+      "lentils",
+      "carrot",
+      "onion",
+      "potatoes",
+      "olive-oil"
+    ],
+    "equipment": [
+      "Saucepans",
+      "Skillet",
+      "Baking dish",
+      "Oven"
+    ],
+    "phase": "START",
+    "task": "Cook lentils and potatoes before assembling the pie.",
+    "steps": [
+      "Cook dry lentils in water using the package timing until tender. Drain them and keep a cup of the cooking water.",
+      "Peel and dice the potatoes and boil them until soft. Drain them and mash them with half of the olive oil.",
+      "Heat the oven to 200°C / 400°F. Dice the carrots and onions and soften them in the remaining oil, then stir in the lentils and enough cooking water to keep them moist.",
+      "Spread the lentils in a baking dish and cover them with the potatoes. Bake until the top browns and the center reaches 74°C / 165°F."
+    ],
+    "referenceIds": []
+  },
   "bbq-chicken-skewers": {
     "ingredientIds": [
       "chicken",
@@ -970,6 +994,30 @@ export const cookingGuides: Readonly<Record<string, CookingGuide>> = {
       "Heat the oven to 190°C / 375°F. Chop tomatoes and wash spinach.",
       "Combine potatoes, chickpeas, tomatoes, spinach and olive oil in a baking dish with a little water to prevent drying.",
       "Cover and bake until potatoes are tender and the center reaches 74°C / 165°F; uncover briefly if desired before serving."
+    ],
+    "referenceIds": []
+  },
+  "bean-rice-bake": {
+    "ingredientIds": [
+      "black-beans",
+      "brown-rice",
+      "bell-pepper",
+      "onion",
+      "olive-oil"
+    ],
+    "equipment": [
+      "Saucepan",
+      "Skillet",
+      "Baking dish",
+      "Oven"
+    ],
+    "phase": "START",
+    "task": "Cook the brown rice before assembling the bake.",
+    "steps": [
+      "Cook the brown rice in water using its package ratio and timing; it takes longer than white rice.",
+      "Heat the oven to 190°C / 375°F. Drain and rinse the beans. Dice the peppers and onion and soften them in olive oil.",
+      "Mix the cooked rice, beans and vegetables in a baking dish and add a little water to keep the mixture moist.",
+      "Cover and bake until the center reaches 74°C / 165°F. Rest briefly and portion; use more baking dishes for larger batches."
     ],
     "referenceIds": []
   },

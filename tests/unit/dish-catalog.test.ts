@@ -4,7 +4,7 @@ import { commonAllergies } from "@/lib/common-allergies";
 import { dietLabels, spiceLabels } from "@/lib/format";
 import { dishMatchesAllergens, evaluateDishForGuest } from "@/lib/menu-engine/constraints";
 import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
-import { demoGuests, demoRoom, dishCatalog } from "@/lib/seed-data";
+import { demoGuests, demoRoom, dishCatalog, eventTypes } from "@/lib/seed-data";
 
 const diets = Object.keys(dietLabels) as DietType[];
 const spiceLimits = Object.keys(spiceLabels) as SpiceLevel[];
@@ -21,13 +21,13 @@ function guest(needs: Partial<Preference>): Guest {
 const strictest = guest({ dietType: "VEGAN", spiceLevel: "NONE", allergies: listedAllergies });
 
 describe("a menu for every group", () => {
-  it("has three Hotpot menus for the strictest guest the form allows", () => {
-    const room = { ...demoRoom, eventType: "HOTPOT" as const, totalBudgetCents: undefined };
+  it.each(eventTypes)("has three %s menus for the strictest guest the form allows", (eventType) => {
+    const room = { ...demoRoom, eventType, totalBudgetCents: undefined };
     const result = generateMenuPlans({ room, guests: [strictest], dishes: dishCatalog });
     expect(result.kind === "success" && result.plans).toHaveLength(3);
   });
 
-  it("means that no diet, spice limit or listed allergy can leave a group without a Hotpot", () => {
+  it("means that no diet, spice limit or listed allergy can leave a group without one", () => {
     // What suits the strictest guest suits everyone else too, so a menu made of these dishes suits every group.
     const suitsTheStrictest = dishCatalog.filter((dish) => evaluateDishForGuest(dish, strictest).safe);
     for (const dish of suitsTheStrictest) {

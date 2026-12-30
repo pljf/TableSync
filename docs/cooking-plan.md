@@ -1,6 +1,6 @@
 # Cooking plan
 
-A finalized menu now has original TableSync preparation notes for all 72 built-in dishes, planned portions, equipment, and a suggested order: start longer work first, cook and assemble, then finish close to serving. This is an order suggestion, not a minute-by-minute schedule or an estimate of the whole meal's duration. Catalog times do not include every purchased grain's cooking time, chilling, transport, or extra batches.
+A finalized menu now has original TableSync preparation notes for all 74 built-in dishes, planned portions, equipment, and a suggested order: start longer work first, cook and assemble, then finish close to serving. This is an order suggestion, not a minute-by-minute schedule or an estimate of the whole meal's duration. Catalog times do not include every purchased grain's cooking time, chilling, transport, or extra batches.
 
 The existing ingredient scaling remains authoritative: portions and units come from the selected plan, using the same scaling as shopping. Package counts are shopping estimates. Sauce bottles and jars are not a recipe ratio; seasoning instructions deliberately use small tasting amounts. Water for cooking is assumed, without adding other pantry ingredients or allergens.
 
