@@ -1,14 +1,17 @@
 import type { EventType, Guest, MenuPlan } from "@/lib/domain";
 import { MenuComparison } from "@/components/menu/menu-comparison";
 import { MenuPlanCard } from "@/components/menu/menu-plan-card";
+import { guestFits } from "@/lib/menu-engine/guest-fit";
 import { currentMenus, earlierMenus } from "@/lib/menu-rounds";
 
-export function MenuPlanReview({ plans, eventType, guests, plannedGuestCount, currentGuestId, canFinalize, canVote, votingOpen }: {
+export function MenuPlanReview({ plans, eventType, guests, plannedGuestCount, currentGuestId, isHost = false, canFinalize, canVote, votingOpen }: {
   plans: MenuPlan[];
   eventType: EventType;
   guests: Guest[];
   plannedGuestCount: number;
   currentGuestId?: string;
+  /** Only the host reads how a menu suits the other guests. */
+  isHost?: boolean;
   canFinalize: boolean;
   canVote: boolean;
   votingOpen: boolean;
@@ -18,8 +21,11 @@ export function MenuPlanReview({ plans, eventType, guests, plannedGuestCount, cu
   const earlier = earlierMenus(plans);
   const alternatives = [...current.filter((plan) => plan.id !== finalPlan?.id), ...earlier];
 
+  const readers = isHost ? guests : guests.filter((guest) => guest.id === currentGuestId);
+
   function card(plan: MenuPlan, featured = false) {
     const position = current.findIndex((candidate) => candidate.id === plan.id);
+    const fits = guestFits(eventType, plan.dishes.map(({ dish }) => dish), readers);
     return (
       <MenuPlanCard
         key={plan.id}
@@ -27,6 +33,8 @@ export function MenuPlanReview({ plans, eventType, guests, plannedGuestCount, cu
         eventType={eventType}
         optionNumber={position === -1 ? undefined : position + 1}
         guests={guests}
+        fits={isHost ? fits : undefined}
+        ownFit={isHost ? undefined : fits[0]}
         plannedGuestCount={plannedGuestCount}
         canFinalize={!finalPlan && canFinalize}
         canVote={!finalPlan && canVote && position !== -1}

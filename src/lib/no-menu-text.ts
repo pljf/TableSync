@@ -1,6 +1,6 @@
 /** Plain sentences for why no menu fits a group. */
 import type { EventType, GuestNeed, MenuBlocker, NoSolutionReport } from "@/lib/domain";
-import { dietLabels } from "@/lib/format";
+import { dietLabels, joinWords } from "@/lib/format";
 
 /** A format in the middle of a sentence. */
 export const formatInText: Record<EventType, string> = {
@@ -12,10 +12,6 @@ export const formatInText: Record<EventType, string> = {
   BRUNCH: "a Brunch",
   OTHER: "a shared buffet"
 };
-
-function joinWords(words: string[]): string {
-  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
-}
 
 function needInText(need: GuestNeed): string {
   if (need.kind === "ALLERGY") {

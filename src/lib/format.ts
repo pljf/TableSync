@@ -17,6 +17,11 @@ export function formatCount(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/** "rice", "rice and beans", "rice, beans and corn". */
+export function joinWords(words: string[], lastJoinedBy = "and"): string {
+  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} ${lastJoinedBy} ${words.at(-1)}`;
+}
+
 /** Units that change when there is more than one. Short units like lb and tbsp never do. */
 const pluralUnits: Record<string, string> = {
   bag: "bags", block: "blocks", bottle: "bottles", box: "boxes", bunch: "bunches", can: "cans", carton: "cartons",
