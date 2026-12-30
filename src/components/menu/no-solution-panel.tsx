@@ -6,7 +6,7 @@ import { describeBlocker, introduceBlockers } from "@/lib/no-menu-text";
 import { Badge } from "@/components/ui/badge";
 
 export function NoSolutionPanel({ report, editRoomHref }: { report: NoSolutionReport; editRoomHref?: string }) {
-  const { blockers = [], closestOverBudgetPlan: closest, eventType } = report;
+  const { blockers = [], closestOverBudgetPlan: closest, eventType, otherFormats } = report;
   // The other issues tell what the dishes lack. The budget has its own section below.
   const reasons = blockers.length > 0
     ? blockers.map((blocker) => describeBlocker(blocker, eventType))
@@ -47,6 +47,33 @@ export function NoSolutionPanel({ report, editRoomHref }: { report: NoSolutionRe
             <strong>{formatMoney(closest.overByCents)}</strong> above the {formatMoney(closest.budgetCents)} budget.
           </p>
           <p className="muted">{closest.dishNames.join(" · ")}</p>
+        </section>
+      ) : null}
+      {otherFormats ? (
+        <section className="other-formats" aria-labelledby="other-formats-title">
+          <h3 id="other-formats-title">
+            {otherFormats.length > 0 ? "These formats have menus for you" : "No other format has a menu either"}
+          </h3>
+          {otherFormats.length > 0 ? (
+            <>
+              <p className="muted">Same guests, same budget. The price is for the menu that suits your group best.</p>
+              <ul className="tag-list">
+                {otherFormats.map((other) => {
+                  const name = other.eventType === "OTHER" ? "Other (shared buffet)" : eventTypeLabels[other.eventType];
+                  const label = `${name} · ${formatMoney(other.estimatedCostCents)}`;
+                  return (
+                    <li key={other.eventType}>
+                      {editRoomHref
+                        ? <Link className="button secondary" href={`${editRoomHref}?eventType=${other.eventType}`} prefetch={false}>{label}</Link>
+                        : <Badge>{label}</Badge>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          ) : (
+            <p className="muted">All of them were tried with the same guests and the same budget.</p>
+          )}
         </section>
       ) : null}
       {editRoomHref ? (

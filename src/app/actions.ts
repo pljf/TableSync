@@ -313,7 +313,7 @@ export async function generatePlansAction(
     await enforceRateLimit({ scope: "generate-plans", subject: `host:${host.userId}`, limit: 10, windowSeconds: 60 });
     const result = await generatePlansForRoom(roomId, host);
     if (result.kind === "no-solution") {
-      return "No safe menu fits these settings. Review the report and adjust your room or guest preferences.";
+      return "Every menu was checked. No safe menu fits these settings.";
     }
     }
   );

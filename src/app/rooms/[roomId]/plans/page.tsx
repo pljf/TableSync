@@ -63,10 +63,8 @@ export default async function RoomPlansPage({ params }: PageProps) {
             : "Waiting for the host",
         description: needsReportReview
           ? isHost
-            ? "No safe menu fits the current settings. Review the report below, then adjust the budget or relevant preferences before generating again."
-            : isGuest
-              ? "No safe menu fits the current settings. Review the report below and check your saved preferences. The host can update the budget and try again."
-              : "No safe menu fits the current settings. The host can review the report below, update the budget or ask guests to check their preferences, and try again."
+            ? "No safe menu fits the current settings. The report below says why, and whether another format fits."
+            : "No safe menu fits the current settings. The report below says why. The host can change the format or the budget and try again."
           : isHost
             ? bundle.guests.length > 0
               ? `${bundle.guests.length} ${bundle.guests.length === 1 ? "response is" : "responses are"} ready. Generate plans when your group is ready to compare menus and vote.`

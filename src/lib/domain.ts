@@ -302,8 +302,14 @@ export type NoSolutionReport = {
   summary: string;
   issues: NoSolutionIssue[];
   closestOverBudgetPlan?: ClosestOverBudgetPlan;
-  /** Empty when the group's needs do leave a menu and only the budget is too low. Reports saved before this was added do not have it. */
+  /**
+   * Whose needs are the reason. Empty when they do leave a menu and only the
+   * budget is too low. Reports saved by an older version have neither this nor
+   * `otherFormats`.
+   */
   blockers?: MenuBlocker[];
+  /** The formats that have a menu for the same guests and budget, with the cost of the best one. */
+  otherFormats?: Array<{ eventType: EventType; estimatedCostCents: number }>;
 };
 
 export type MenuGenerationResult<TPlan = GeneratedPlan> =

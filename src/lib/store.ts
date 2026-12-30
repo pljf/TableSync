@@ -35,8 +35,8 @@ import {
   GUEST_SESSION_SECONDS,
   hashGuestSessionToken
 } from "@/lib/guest-session";
+import { explainNoMenu } from "@/lib/menu-engine/explain-no-menu";
 import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
-import { findMenuBlockers } from "@/lib/menu-engine/menu-blockers";
 import { objectionsFromVotes } from "@/lib/menu-engine/vote-objections";
 import { ENOUGH_MENUS } from "@/lib/menu-rounds";
 import { withoutGuestNames } from "@/lib/no-menu-text";
@@ -780,12 +780,10 @@ export async function generatePlansForRoom(
     assertHostOwnsResource(actor, currentRoom.hostId);
     assertWorkflowActionAllowed(currentRoom.status, "GENERATE_PLANS");
     const bundle = mapRoomBundle(currentRoom);
-    const generation = generateMenuPlans({ room: bundle.room, guests: bundle.guests, dishes });
+    const input = { room: bundle.room, guests: bundle.guests, dishes };
+    const generation = generateMenuPlans(input);
     if (generation.kind === "no-solution") {
-      const report: NoSolutionReport = {
-        ...generation.report,
-        blockers: findMenuBlockers(bundle.room.eventType, bundle.guests, dishes)
-      };
+      const report = { ...generation.report, ...explainNoMenu(input) };
       await tx.menuPlan.deleteMany({
         where: {
           roomId,

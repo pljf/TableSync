@@ -44,6 +44,22 @@ describe("the report that no menu fits", () => {
     expect(html).toContain("One guest has no safe side.");
   });
 
+  it("offers the formats that do have a menu, as links for someone who can change the room", () => {
+    const otherFormats = [{ eventType: "DINNER" as const, estimatedCostCents: 6210 }, { eventType: "OTHER" as const, estimatedCostCents: 4000 }];
+    const forHost = show({ blockers: [], otherFormats }, "/rooms/room-1/edit");
+    expect(forHost).toContain("These formats have menus for you");
+    expect(forHost).toMatch(/href="\/rooms\/room-1\/edit\?eventType=DINNER"[^>]*>Dinner · \$62.10</);
+    expect(forHost).toMatch(/href="\/rooms\/room-1\/edit\?eventType=OTHER"[^>]*>Other \(shared buffet\) · \$40</);
+    const forGuest = show({ blockers: [], otherFormats });
+    expect(forGuest).toContain("Dinner · $62.10");
+    expect(forGuest).not.toContain("href");
+  });
+
+  it("says so when no other format has a menu, but not when nobody looked", () => {
+    expect(show({ blockers: [], otherFormats: [] })).toContain("No other format has a menu either");
+    expect(show({ blockers: [] })).not.toContain("format has a menu");
+  });
+
   it("links to the room details only for someone who can change them", () => {
     expect(show(overBudget)).not.toContain("href");
     expect(show(overBudget, "/rooms/room-1/edit")).toContain('href="/rooms/room-1/edit"');
