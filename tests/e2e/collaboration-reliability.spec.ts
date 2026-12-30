@@ -5,6 +5,7 @@ import { captureResponsiveEvidence, expectNoAccessibilityViolations } from "./qu
 import { signInAsHost } from "./host-auth";
 import { fillGuestPreferences, type GuestPreferences } from "./guest-preferences";
 import { setPurchased } from "./purchased";
+import { save } from "./save";
 
 const origin = process.env.TABLESYNC_E2E_BASE_URL ?? "http://localhost:3000";
 const marker = `TableSync E2E ${process.env.TABLESYNC_E2E_RUN_ID ?? "local"}`;
@@ -31,13 +32,6 @@ async function joinMeal(page: Page, invitation: string, name: string, notes: str
   await page.getByLabel("I can bring groceries or food", { exact: true }).check();
   await page.getByRole("button", { name: "Join room", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your preferences", exact: true })).toBeVisible();
-}
-
-async function save(page: Page, click: () => Promise<void>) {
-  const before = new URL(page.url()).searchParams.get("updated");
-  await click();
-  await expect.poll(() => new URL(page.url()).searchParams.get("updated"), { timeout: 20_000 }).not.toBe(before);
-  await expect(page.locator('form[data-state="pending"]')).toHaveCount(0);
 }
 
 test.describe("collaboration reliability", () => {

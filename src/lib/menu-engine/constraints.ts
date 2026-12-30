@@ -185,12 +185,15 @@ export function evaluatePlanCoverage(dishes: Dish[], guests: Guest[]): GuestPlan
   });
 }
 
-export function evaluateDishConstraints(dish: Dish, guests: Guest[]): ConstraintResult {
+/** `safetyResults` can be passed in when they are already known, one per guest in the order of `guests`. */
+export function evaluateDishConstraints(
+  dish: Dish,
+  guests: Guest[],
+  safetyResults: DishGuestSafety[] = guests.map((guest) => evaluateDishForGuest(dish, guest))
+): ConstraintResult {
   const warnings: PlanWarning[] = [];
   const blockedBy: string[] = [];
   let spicePenalty = 0;
-
-  const safetyResults = guests.map((guest) => evaluateDishForGuest(dish, guest));
 
   for (const safety of safetyResults) {
     if (safety.allergyMatches.length > 0) {

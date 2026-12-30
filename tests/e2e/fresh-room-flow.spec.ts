@@ -5,6 +5,7 @@ import { captureResponsiveEvidence, expectNoAccessibilityViolations } from "./qu
 import { signInAsHost } from "./host-auth";
 import { fillGuestPreferences, type GuestPreferences } from "./guest-preferences";
 import { setPurchased } from "./purchased";
+import { save } from "./save";
 
 const e2eRunMarker = `TableSync E2E ${process.env.TABLESYNC_E2E_RUN_ID ?? "local"}`;
 const browserErrors = new WeakMap<Page, string[]>();
@@ -15,21 +16,21 @@ async function captureQualityEvidence(page: Page, stateName: string) {
 }
 
 async function submitMutation(page: Page, path: string, submit: () => Promise<void>) {
-  const previousMutationId = new URL(page.url()).searchParams.get("updated");
-  const [response] = await Promise.all([
-    page.waitForResponse(
-      (response) => response.request().method() === "POST" && response.url().includes(path),
-      { timeout: 20_000 }
-    ),
-    submit()
-  ]);
-  expect(
-    response.status(),
-    `Mutation failed with HTTP ${response.status()} at ${response.url()}`
-  ).toBeLessThan(400);
   // Wait for the action and subsequent client refresh before asserting saved
   // state. Draft-preservation checks fill other forms before this save.
-  await expect.poll(() => new URL(page.url()).searchParams.get("updated"), { timeout: 20_000 }).not.toBe(previousMutationId);
+  await save(page, async () => {
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (response) => response.request().method() === "POST" && response.url().includes(path),
+        { timeout: 20_000 }
+      ),
+      submit()
+    ]);
+    expect(
+      response.status(),
+      `Mutation failed with HTTP ${response.status()} at ${response.url()}`
+    ).toBeLessThan(400);
+  });
   await page.waitForLoadState("networkidle");
 }
 
@@ -559,7 +560,7 @@ test.describe("fresh-room core workflows", () => {
         );
         await expect(page.getByRole("heading", { name: /no safe plan is ready yet/i })).toBeVisible();
         await expect(page.locator("article.plan-card")).toHaveCount(0);
-        await expect(page.getByText(`No accepted ${format.label} plan`, { exact: false })).toBeVisible();
+        await expect(page.getByText("There are menus for this group, but none within the budget.", { exact: true })).toBeVisible();
         await page.reload();
         await expect(page.getByRole("heading", { name: /no safe plan is ready yet/i })).toBeVisible();
         if (quality) await captureQualityEvidence(page, `${format.type.toLowerCase()}-no-solution`);

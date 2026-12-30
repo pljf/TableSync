@@ -1,6 +1,7 @@
 import { expect } from "vitest";
-import type { Dish, GenerateMenuInput, MenuGenerationResult } from "@/lib/domain";
+import type { Dish, EventType, GenerateMenuInput, MenuGenerationResult } from "@/lib/domain";
 import { generateMenuPlans, generateMenuPlansWithStats } from "@/lib/menu-engine/generate-menu-plans";
+import { dishCatalog } from "@/lib/seed-data";
 import { scaleCatalog } from "../../scripts/lib/measurement/catalogs";
 import { searchMenusExhaustively } from "./exhaustive-search";
 
@@ -36,6 +37,16 @@ export function expectSameAnswer(input: GenerateMenuInput, label: string, tally?
     tally[expected.kind === "success" ? "plans" : "noSolution"] += 1;
   }
   return expected;
+}
+
+const extraHotpotDishes = ["hotpot-lentil-balls", "hotpot-chickpea-cakes", "hotpot-corn-carrots", "hotpot-ginger-onion-sauce"];
+
+/**
+ * A catalog to double for this format when a test tries every menu. A doubled
+ * Hotpot has two million menus with all its dishes and 97,200 without these four.
+ */
+export function smallEnoughToDouble(eventType: EventType): Dish[] {
+  return eventType === "HOTPOT" ? dishCatalog.filter((dish) => !extraHotpotDishes.includes(dish.id)) : dishCatalog;
 }
 
 /** Only the made-up variants of the given dishes, without the originals. */

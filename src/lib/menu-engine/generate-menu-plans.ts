@@ -26,26 +26,43 @@ function servingsForDish(dish: Dish, guestCount: number): number {
   return Math.max(guestCount, 4);
 }
 
-/** What every guest thinks of every dish, and who can safely eat it, worked out once. */
-function rateDishes(dishes: Dish[], { guests, earlier }: GenerateMenuInput) {
+/**
+ * Everything the search needs to know about the dishes for this group: which of
+ * them may be served, who can safely eat them, what every guest thinks of them,
+ * and what the kitchen has to watch. Comparing a dish with a guest is the slow
+ * part of planning a menu, so it happens once for each pair.
+ */
+function checkDishes(dishes: Dish[], { guests, earlier }: GenerateMenuInput) {
+  const eligible: Dish[] = [];
   const pointsByDishId = new Map<string, Uint8Array>();
   const safeGuestIdsByDishId = new Map<string, Set<string>>();
+  const warningsByDishId = new Map<string, PlanWarning[]>();
   for (const dish of dishes) {
+    const safety = guests.map((guest) => evaluateDishForGuest(dish, guest));
+    const { allowed, warnings } = evaluateDishConstraints(dish, guests, safety);
+    if (!allowed) {
+      continue;
+    }
     const points = new Uint8Array(guests.length);
     const safeGuestIds = new Set<string>();
     guests.forEach((guest, index) => {
-      const rating = rateDishForGuest(dish, guest, earlier?.objections.get(guest.id)?.has(dish.id));
+      const mayObject = earlier?.objections.get(guest.id)?.has(dish.id);
+      const rating = rateDishForGuest(dish, guest, mayObject, safety[index]);
       points[index] = rating.points;
       if (rating.safe) {
         safeGuestIds.add(guest.id);
       }
     });
+    eligible.push(dish);
     pointsByDishId.set(dish.id, points);
     safeGuestIdsByDishId.set(dish.id, safeGuestIds);
+    warningsByDishId.set(dish.id, warnings.filter((warning) => warning.type === "SPICE_ADJUSTMENT"));
   }
   const nobody = new Uint8Array(guests.length);
   return {
+    eligible,
     safeGuestIdsByDishId,
+    warningsByDishId,
     dishPoints: (dish: Dish) => pointsByDishId.get(dish.id) ?? nobody
   };
 }
@@ -133,14 +150,10 @@ function generateDinnerPlans(
   search: MenuSearch
 ): MenuGenerationResult {
   const { room, guests, dishes } = input;
-  const eligible = dishes.filter(
-    (dish) => dish.supportedEventTypes.includes("DINNER") && evaluateDishConstraints(dish, guests).allowed
+  const { eligible, safeGuestIdsByDishId, warningsByDishId, dishPoints } = checkDishes(
+    dishes.filter((dish) => dish.supportedEventTypes.includes("DINNER")),
+    input
   );
-  const warningsByDishId = new Map(eligible.map((dish) => [
-    dish.id,
-    evaluateDishConstraints(dish, guests).warnings.filter((warning) => warning.type === "SPICE_ADJUSTMENT")
-  ]));
-  const { safeGuestIdsByDishId, dishPoints } = rateDishes(eligible, input);
   const byCategory = (category: Dish["category"]) => eligible.filter((dish) => dish.category === category);
 
   const mains = byCategory("MAIN");
@@ -264,14 +277,10 @@ function generateStructuredPlans(
   const { room, guests, dishes } = input;
   const format = eventFormats[room.eventType];
   const slots = format.slots ?? [];
-  const eligible = dishes.filter((dish) =>
-    dish.supportedEventTypes.includes(room.eventType) && evaluateDishConstraints(dish, guests).allowed
+  const { eligible, safeGuestIdsByDishId, warningsByDishId, dishPoints } = checkDishes(
+    dishes.filter((dish) => dish.supportedEventTypes.includes(room.eventType)),
+    input
   );
-  const warningsByDishId = new Map(eligible.map((dish) => [
-    dish.id,
-    evaluateDishConstraints(dish, guests).warnings.filter((warning) => warning.type === "SPICE_ADJUSTMENT")
-  ]));
-  const { safeGuestIdsByDishId, dishPoints } = rateDishes(eligible, input);
   const pools = slots.map((slot) => eligible
     .filter((dish) => dish.category === slot.category && (!slot.requiredTag || dish.tags.includes(slot.requiredTag))));
   const guestCount = Math.max(room.expectedGuests ?? guests.length, guests.length, 1);
@@ -385,17 +394,10 @@ function generateHotpotPlans(
   search: MenuSearch
 ): MenuGenerationResult {
   const { room, guests, dishes } = input;
-  const eligible = dishes.filter(
-    (dish) =>
-      dish.supportedEventTypes.includes("HOTPOT") &&
-      dish.hotpotRole !== undefined &&
-      evaluateDishConstraints(dish, guests).allowed
+  const { eligible, safeGuestIdsByDishId, warningsByDishId, dishPoints } = checkDishes(
+    dishes.filter((dish) => dish.supportedEventTypes.includes("HOTPOT") && dish.hotpotRole !== undefined),
+    input
   );
-  const warningsByDishId = new Map(eligible.map((dish) => [
-    dish.id,
-    evaluateDishConstraints(dish, guests).warnings.filter((warning) => warning.type === "SPICE_ADJUSTMENT")
-  ]));
-  const { safeGuestIdsByDishId, dishPoints } = rateDishes(eligible, input);
   const byRole = (role: HotpotRole) => eligible.filter((dish) => dish.hotpotRole === role);
 
   const brothPool = byRole("BROTH");

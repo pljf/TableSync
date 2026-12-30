@@ -16,7 +16,7 @@ Every measured number below comes from a result file saved in [`docs/evidence/`]
 
 ## 1. The menu problem
 
-**Input.** A catalog of dishes (66 in the app), a meal format, the guests who joined the room, and an optional budget. Each guest gives a diet, allergies, likes, dislikes and a spice tolerance.
+**Input.** A catalog of dishes (74 in the app), a meal format, the guests who joined the room, and an optional budget. Each guest gives a diet, allergies, likes, dislikes and a spice tolerance.
 
 **A menu.** A format is a list of slots. Each slot takes a set number of dishes from its own pool, and a menu is one choice for every slot.
 
@@ -74,7 +74,7 @@ A complete tie goes to the menu the search meets first, in an order fixed by the
 
 The first step that has an allowed menu decides, and the best-ranked menu of that step is offered. In steps 1 to 4 the least satisfied guest may lose at most 2 points against the best menu. For the second and third menu one more number is compared before the cost: how often its dishes were already offered, less being better. So when a group likes two drinks equally, the options bring different ones. At a Hotpot the broth and the proteins count as the main dishes.
 
-When no menu is allowed, the app reports why: the budget, a guest who cannot be covered, or a kind of dish that the format needs and the group cannot have.
+When no menu is allowed, the app reports why: how far the cheapest menu is over the budget, or whose needs leave no menu at any price ([section 4](#when-no-menu-fits)).
 
 ## 2. The baseline: build every menu
 
@@ -203,6 +203,25 @@ A dish in `O_g` is rated by `g` as if they had written it under dislikes: 2 poin
 | 5 rounds | 72.6% | 89.3% | 92.6% |
 
 Most of the gain comes from showing new menus at all. Learning adds 3.3 points on top, because the votes only speak about dishes the group has already seen.
+
+### When no menu fits
+
+Code: [`menu-blockers.ts`](../src/lib/menu-engine/menu-blockers.ts) and [`explain-no-menu.ts`](../src/lib/menu-engine/explain-no-menu.ts).
+
+If a menu exists at a higher budget, the report names the cheapest one and what is missing. Otherwise the guests' needs are the reason. A group of ten can have more than twenty of them, and most have nothing to do with it, so the app looks for the ones that do.
+
+Let `N` be all needs of the group: every allergy, and every guest's diet and spice limit. For a set of needs `S`, let `blocked(S)` mean that no menu of the format keeps to them, whatever it costs. The report lists every single need `n` with `blocked({n})`. If there is none, it gives a smallest set `S` with `blocked(S)`, so that every need in it is part of the reason. In the literature this is a *minimal unsatisfiable set* of constraints.
+
+Two facts keep this quick:
+
+- **More needs never make more menus possible.** So if `S` is blocked, every larger set is too. The app leaves out one need after another as long as the others still rule out every menu, which takes one check per need and ends in a set where none can be left out. Only sets with fewer needs than this one can be better, so it tries those, starting with the pairs. It stops at three needs. A reported set of up to four needs is therefore a smallest one, and a larger one still has no need that could be left out.
+- **`blocked(S)` is cheap.** Prices, likes and the ranking play no part. It only matters how many dishes are left for each part of the menu, and whether some choice gives everyone something to eat. Guests with the same diet and the same spice limit can eat the same dishes, so they count as one, and who can eat a dish is kept as a bit set.
+
+[`menu-blockers.test.ts`](../tests/unit/menu-blockers.test.ts) puts the same questions to the real menu search, for 560 made-up groups, most of them with a random part of the dishes missing so that needs get in each other's way. The reported needs leave no menu, without any one of them there is a menu, and no smaller set rules out every menu.
+
+The report then runs the menu search for the other six formats, with the same guests and the same budget, and lists the ones that have a menu.
+
+**What the form can never cause.** [`dish-catalog.test.ts`](../tests/unit/dish-catalog.test.ts) looks for menus for the strictest guest the form allows: vegan, no spice, and all ten listed allergies. This guest gets three menus in every format, and every dish on them suits all other diets, spice limits and listed allergies as well. By the first fact above, no group can lose all its menus to needs like these. Only the budget, or an allergy that a guest types in, can still leave a group without one.
 
 ## 5. The shopping split
 

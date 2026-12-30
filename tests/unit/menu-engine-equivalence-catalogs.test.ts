@@ -4,7 +4,7 @@ import { dishCatalog, eventTypes } from "@/lib/seed-data";
 import { scaleCatalog } from "../../scripts/lib/measurement/catalogs";
 import { generateCases } from "../../scripts/lib/measurement/guest-groups";
 import { createSeededRandom, seedFrom } from "../../scripts/lib/measurement/seeded-random";
-import { expectSameAnswer, newTally, twinsOf, variantsOf } from "../reference/compare-engines";
+import { expectSameAnswer, newTally, smallEnoughToDouble, twinsOf, variantsOf } from "../reference/compare-engines";
 
 const slotFormats: EventType[] = ["HOTPOT", "POTLUCK", "BBQ", "PICNIC", "BRUNCH", "OTHER"];
 const dinner = (category: Dish["category"]) =>
@@ -19,9 +19,8 @@ const dinner = (category: Dish["category"]) =>
  * everything is slow on a fully doubled Dinner catalog.
  */
 describe("the menu engine matches the try-everything reference on harder catalogs", () => {
-  const doubled = scaleCatalog(dishCatalog, 2);
-
   it.each(slotFormats)("for %s on a catalog twice the size", (eventType) => {
+    const doubled = scaleCatalog(smallEnoughToDouble(eventType), 2);
     const tally = newTally();
     for (const item of generateCases(eventType, 4, 21)) {
       expectSameAnswer({ room: item.room, guests: item.guests, dishes: doubled }, `${item.id} on the doubled catalog`, tally);
@@ -41,7 +40,8 @@ describe("the menu engine matches the try-everything reference on harder catalog
   });
 
   it.each(slotFormats)("for %s when every dish has an identical twin, so menus tie everywhere", (eventType) => {
-    const withTwins = [...dishCatalog, ...twinsOf(dishCatalog)];
+    const dishes = smallEnoughToDouble(eventType);
+    const withTwins = [...dishes, ...twinsOf(dishes)];
     const tally = newTally();
     for (const item of generateCases(eventType, 4, 33)) {
       expectSameAnswer({ room: item.room, guests: item.guests, dishes: withTwins }, `${item.id} with twins`, tally);

@@ -722,6 +722,29 @@ describe("Prisma-backed store", () => {
     expect((await prisma.dinnerRoom.findUniqueOrThrow({ where: { id: room.id } })).totalBudgetCents).toBeNull();
   });
 
+  it("tells the host whose needs leave no menu, and guests only which needs", async () => {
+    const room = await createRoom(host, { title: "Hotpot without rice", eventType: "HOTPOT", expectedGuests: 2 });
+    createdRoomIds.push(room.id);
+    const join = (name: string, allergies: string[]) => joinRoom({
+      token: room.inviteToken!, submissionKey: crypto.randomUUID(), name, canBring: false,
+      preference: { dietType: "OMNIVORE", allergies, dislikes: [], likes: [], spiceLevel: "HOT" }
+    });
+    const other = await join("Ana", []);
+    await join("Cy", ["rice"]);
+
+    expect((await generatePlansForRoom(room.id, host)).kind).toBe("no-solution");
+    const needs = async (actors: Parameters<typeof getRoomBundle>[1]) => {
+      const bundle = await getRoomBundle(room.id, actors);
+      const failed = bundle?.activities.find((event) => event.type === "PLAN_GENERATION_FAILED");
+      return { needs: bundle?.room.generationReport?.blockers?.flatMap((blocker) => blocker.needs), report: JSON.stringify([bundle?.room, failed]) };
+    };
+    const forHost = await needs({ host });
+    expect(forHost.needs).toEqual([{ kind: "ALLERGY", allergy: "rice", guestNames: ["Cy"] }]);
+    const forGuest = await needs({ guest: guestActor(other) });
+    expect(forGuest.needs).toEqual([{ kind: "ALLERGY", allergy: "rice", guestNames: [] }]);
+    expect(forGuest.report).not.toContain("Cy");
+  });
+
   it("invalidates failed-generation guidance only when guest inputs actually change", async () => {
     const room = await createRoom(host, {
       title: "Stale generation guidance", eventType: "DINNER", expectedGuests: 2, totalBudgetCents: 100

@@ -281,8 +281,10 @@ describe("Hotpot menu generation", () => {
       ...demoGuests[0], id: `guest-${index}`,
       preference: { ...demoGuests[0].preference, dietType: index < 5 ? "VEGAN" as const : "OMNIVORE" as const }
     }));
+    const otherVeganProteins = ["hotpot-lentil-balls", "hotpot-chickpea-cakes"];
     const plans = expectSuccessfulPlans(generateMenuPlans({
-      room: { ...demoRoom, expectedGuests: 6, totalBudgetCents: 20000 }, guests, dishes: dishCatalog
+      room: { ...demoRoom, expectedGuests: 6, totalBudgetCents: 20000 }, guests,
+      dishes: dishCatalog.filter((dish) => !otherVeganProteins.includes(dish.id))
     }));
     for (const plan of plans) {
       expect(plan.dishes.find(({ dish }) => dish.id === "hotpot-tofu")?.servings).toBe(6);
