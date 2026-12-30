@@ -302,6 +302,8 @@ export type NoSolutionReport = {
   summary: string;
   issues: NoSolutionIssue[];
   closestOverBudgetPlan?: ClosestOverBudgetPlan;
+  /** Empty when the group's needs do leave a menu and only the budget is too low. Reports saved before this was added do not have it. */
+  blockers?: MenuBlocker[];
 };
 
 export type MenuGenerationResult<TPlan = GeneratedPlan> =

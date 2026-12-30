@@ -36,8 +36,10 @@ import {
   hashGuestSessionToken
 } from "@/lib/guest-session";
 import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
+import { findMenuBlockers } from "@/lib/menu-engine/menu-blockers";
 import { objectionsFromVotes } from "@/lib/menu-engine/vote-objections";
 import { ENOUGH_MENUS } from "@/lib/menu-rounds";
+import { withoutGuestNames } from "@/lib/no-menu-text";
 import { eventFormats } from "@/lib/event-formats";
 import { prisma } from "@/lib/prisma";
 import { generateShoppingList } from "@/lib/shopping-engine/generate-shopping-list";
@@ -149,8 +151,9 @@ function mapNoSolutionReport(value: Prisma.JsonValue | null): NoSolutionReport |
 
 function mapRoom(
   room: DbRoomBundle | Prisma.DinnerRoomGetPayload<Record<string, never>>,
-  includeInviteToken = true
+  includePrivateDetails = true
 ): DinnerRoom {
+  const report = mapNoSolutionReport(room.generationReport);
   return {
     id: room.id,
     hostId: room.hostId,
@@ -162,9 +165,10 @@ function mapRoom(
     totalBudgetCents: optional(room.totalBudgetCents),
     expectedGuests: optional(room.expectedGuests),
     status: room.status,
-    inviteToken: includeInviteToken ? room.inviteToken : undefined,
+    inviteToken: includePrivateDetails ? room.inviteToken : undefined,
     isPublicShareable: room.isPublicShareable,
-    generationReport: mapNoSolutionReport(room.generationReport),
+    // Guests may read why no menu fits, but not whose needs it is about.
+    generationReport: report && !includePrivateDetails ? withoutGuestNames(report) : report,
     generationAttemptedAt: room.generationAttemptedAt ? toIso(room.generationAttemptedAt) : undefined,
     createdAt: toIso(room.createdAt),
     updatedAt: toIso(room.updatedAt)
@@ -306,14 +310,14 @@ function mapMetadata(value: Prisma.JsonValue | null): Record<string, unknown> | 
   return value as Record<string, unknown>;
 }
 
-function mapActivity(activity: DbActivity): ActivityEvent {
+function mapActivity(activity: DbActivity, includePrivateDetails: boolean): ActivityEvent {
   return {
     id: activity.id,
     roomId: activity.roomId,
     actorName: activity.actorName,
     type: activity.type,
     message: activity.message,
-    metadata: mapMetadata(activity.metadata),
+    metadata: includePrivateDetails ? mapMetadata(activity.metadata) : undefined,
     createdAt: toIso(activity.createdAt)
   };
 }
@@ -325,7 +329,7 @@ function mapRoomBundle(room: DbRoomBundle, audience: "host" | "guest" = "host"):
     guests: room.guests.map((guest) => mapGuest(guest, isHostAudience)),
     plans: room.plans.map(mapPlan),
     shopping: room.shopping.map(mapShoppingItem),
-    activities: room.activities.map(mapActivity)
+    activities: room.activities.map((activity) => mapActivity(activity, isHostAudience))
   };
 }
 
@@ -778,6 +782,10 @@ export async function generatePlansForRoom(
     const bundle = mapRoomBundle(currentRoom);
     const generation = generateMenuPlans({ room: bundle.room, guests: bundle.guests, dishes });
     if (generation.kind === "no-solution") {
+      const report: NoSolutionReport = {
+        ...generation.report,
+        blockers: findMenuBlockers(bundle.room.eventType, bundle.guests, dishes)
+      };
       await tx.menuPlan.deleteMany({
         where: {
           roomId,
@@ -792,7 +800,7 @@ export async function generatePlansForRoom(
         },
         data: {
           status: "PLANNING",
-          generationReport: generation.report as unknown as Prisma.InputJsonValue,
+          generationReport: report as unknown as Prisma.InputJsonValue,
           generationAttemptedAt: new Date()
         }
       });
@@ -801,11 +809,11 @@ export async function generatePlansForRoom(
           roomId,
           actorName: "TableSync",
           type: "PLAN_GENERATION_FAILED",
-          message: generation.report.summary,
-          metadata: generation.report as unknown as Prisma.InputJsonValue
+          message: report.summary,
+          metadata: report as unknown as Prisma.InputJsonValue
         }
       });
-      return generation;
+      return { kind: "no-solution", report };
     }
 
     const generated = generation.plans;
