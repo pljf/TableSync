@@ -41,8 +41,13 @@
 .plans-page .menu-alternatives > p { margin: 8px 0 20px; font-size: 0.85rem; }
 .plans-page .menu-alternatives .menu-plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .plans-page .plan-card { scroll-margin-top: 24px; min-width: 0; }
+.plans-page .plan-card > p + form { margin-top: 14px; }
+.plans-page .planning-action .action-feedback { max-width: 330px; margin-top: 12px; }
 .plans-page .plan-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
 .plans-page .menu-per-person { padding-bottom: 10px; }
+@media (min-width: 1051px) {
+  .plans-page .menu-alternatives .menu-plan-grid:has(> :nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 1000px) {
   .plans-page .menu-comparison-option { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; }
 }

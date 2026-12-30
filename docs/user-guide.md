@@ -12,11 +12,13 @@
 6. Choose **Finalize plan** on your preferred menu. The final menu includes preparation details, ingredient estimates, timing, and adjustment notes. Other options remain available for reference.
 7. Open **Shopping** to review groceries, assign items, and mark purchases. Assignments and purchase checks save immediately; wait for the saved confirmation, or choose **Retry save** if a change fails. If public sharing is enabled, use the room's Share link to share a read-only final menu.
 
+If none of the menus works for everyone, the host can choose **Find three new menus** while voting is open. The new menus take the vetoes into account: a dish in a menu that a guest vetoed counts as disliked by that guest, unless they accepted it in another menu. Allergies, diets, and the budget stay strict. Guests vote again on the new menus. The earlier menus stay at the end of the page with their votes and reasons, and the host can still choose one of them. A room can hold up to 15 menus.
+
 Creators can vote using the response saved during room creation. For an older room without a creator response, choose **Add my preferences** before moving to voting.
 
 Tick common allergies in the list and type any others next to it. Other names count too: lactose is treated as milk, and tahini as sesame. If TableSync does not recognize an allergy, it shows **Not checked** on your preferences, the room overview, and the Plans page. Check the spelling, or go over the menu together, because menus may still include that food.
 
-The menu planner considers diets, allergies, preferences, the room budget, and spice tolerance. Complete religious-diet certification rules are not implemented. Costs are estimates.
+The three options are meant to be different meals: the second and third menu use other main dishes whenever the group's needs allow it. The menu planner considers diets, allergies, preferences, the room budget, and spice tolerance. Complete religious-diet certification rules are not implemented. Costs are estimates.
 
 ## Shopping budgets and estimates
 
