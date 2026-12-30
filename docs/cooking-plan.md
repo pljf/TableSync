@@ -1,6 +1,6 @@
 # Cooking plan
 
-A finalized menu now has original TableSync preparation notes for all 66 built-in dishes, planned portions, equipment, and a suggested order: start longer work first, cook and assemble, then finish close to serving. This is an order suggestion, not a minute-by-minute schedule or an estimate of the whole meal's duration. Catalog times do not include every purchased grain's cooking time, chilling, transport, or extra batches.
+A finalized menu now has original TableSync preparation notes for all 72 built-in dishes, planned portions, equipment, and a suggested order: start longer work first, cook and assemble, then finish close to serving. This is an order suggestion, not a minute-by-minute schedule or an estimate of the whole meal's duration. Catalog times do not include every purchased grain's cooking time, chilling, transport, or extra batches.
 
 The existing ingredient scaling remains authoritative: portions and units come from the selected plan, using the same scaling as shopping. Package counts are shopping estimates. Sauce bottles and jars are not a recipe ratio; seasoning instructions deliberately use small tasting amounts. Water for cooking is assumed, without adding other pantry ingredients or allergens.
 
@@ -19,6 +19,7 @@ External links are labeled as related recipes or techniques. Each includes diffe
 - Love & Lemons: [rice](https://www.loveandlemons.com/how-to-cook-rice/), [quinoa](https://www.loveandlemons.com/quinoa/), [hummus](https://www.loveandlemons.com/hummus-recipe/), [grilled tofu](https://www.loveandlemons.com/grilled-tofu/), [grilled vegetables](https://www.loveandlemons.com/grilled-vegetables/), [fruit salad](https://www.loveandlemons.com/fruit-salad-recipe/), and [apple crisp](https://www.loveandlemons.com/apple-crisp/).
 - RecipeTin Eats: [oven baked chicken and rice](https://www.recipetineats.com/oven-baked-chicken-and-rice/). Its bone-in chicken, ingredients and cooking time differ from TableSync's tray.
 - The Woks of Life: [Chinese hot pot at home](https://thewoksoflife.com/chinese-hot-pot-at-home/). A setup reference, not a safe timed dipping rule.
+- Oregon State University Extension Service: [herbs and vegetables in oil](https://essex.cce.cornell.edu/resources/herbs-vegetables-in-oil), checked on 2026-12-29. It is why the notes for the garlic and the ginger dipping sauce say to make them on the day and not to keep them at room temperature.
 - FoodSafety.gov: [safe minimum internal temperatures](https://www.foodsafety.gov/food-safety-charts/safe-minimum-internal-temperatures), [four steps to food safety](https://www.foodsafety.gov/keep-food-safe/4-steps-to-food-safety), and [summer cooler guidance](https://www.foodsafety.gov/blog/splash-food-safety-pool-summer).
 
 Links were checked at authoring time; they can change independently of the app. No runtime scraping or network fetch is required to view the cooking notes. Link integrity should be reviewed when guidance changes.

@@ -50,6 +50,28 @@ export const cookingGuides: Readonly<Record<string, CookingGuide>> = {
       "hotpot"
     ]
   },
+  "ginger-hotpot-broth": {
+    "ingredientIds": [
+      "broth",
+      "ginger",
+      "onion"
+    ],
+    "equipment": [
+      "Stockpot",
+      "Tabletop cooker"
+    ],
+    "phase": "START",
+    "task": "Simmer the ginger broth before setting out hotpot ingredients.",
+    "steps": [
+      "Peel and slice the ginger; peel and quarter the onions. Check the broth label against the menu's food restrictions.",
+      "Bring the broth, ginger and onions to a boil in a stockpot, then simmer until the onions are soft and the broth smells of ginger.",
+      "Lift out the ginger and onions for a clear broth. Taste before adding anything else; the packaged broth is already seasoned.",
+      "Transfer to a suitable tabletop cooker and keep it simmering as batches are added, with enough water to keep food covered."
+    ],
+    "referenceIds": [
+      "hotpot"
+    ]
+  },
   "hotpot-tofu": {
     "ingredientIds": [
       "tofu"
@@ -65,6 +87,56 @@ export const cookingGuides: Readonly<Record<string, CookingGuide>> = {
       "Keep the platter chilled until the broth and other cooking equipment are ready.",
       "Add small batches to simmering broth and heat through; tofu type and piece size change the cooking time.",
       "Lift with a clean serving utensil and keep it away from raw-meat plates and tongs."
+    ],
+    "referenceIds": [
+      "hotpot"
+    ]
+  },
+  "hotpot-lentil-balls": {
+    "ingredientIds": [
+      "lentils",
+      "certified-oats",
+      "onion",
+      "olive-oil"
+    ],
+    "equipment": [
+      "Saucepan",
+      "Baking tray",
+      "Oven",
+      "Tabletop cooker"
+    ],
+    "phase": "START",
+    "task": "Cook the lentils, then shape and bake the balls ahead.",
+    "steps": [
+      "Cook dry lentils in water using the package timing until soft, then drain them thoroughly. Check that the oats are certified gluten-free.",
+      "Chop the onion finely and soften it in olive oil. Mash it with the lentils and oats, and let the mixture stand until the oats have taken up the moisture.",
+      "Heat the oven to 200°C / 400°F. Shape small, compact balls and bake them on a lined tray until firm and browned, turning once. Cool them and keep them chilled until serving.",
+      "Warm a few at a time in simmering broth, in a strainer or ladle: they can fall apart when they move around in the pot."
+    ],
+    "referenceIds": [
+      "hotpot"
+    ],
+    "notice": "Dry pulses need cooking time before the balls are shaped; the catalog time does not cover every variety."
+  },
+  "hotpot-chickpea-cakes": {
+    "ingredientIds": [
+      "chickpeas",
+      "potatoes",
+      "fresh-herbs",
+      "olive-oil"
+    ],
+    "equipment": [
+      "Saucepan",
+      "Skillet",
+      "Tabletop cooker"
+    ],
+    "phase": "START",
+    "task": "Boil the potatoes, then shape and fry the cakes ahead.",
+    "steps": [
+      "Peel and dice the potatoes and boil them until soft. Drain them well. Drain and rinse the chickpeas; wash and chop the parsley.",
+      "Mash the chickpeas and potatoes with the parsley until the mixture holds together when pressed. Add no unlisted flour or egg.",
+      "Shape small flat cakes and fry them in olive oil over medium heat, turning only after the first side has browned. Cool them and keep them chilled until serving.",
+      "Warm a few at a time in simmering broth, in a strainer or ladle, so that they keep their shape."
     ],
     "referenceIds": [
       "hotpot"
@@ -154,6 +226,27 @@ export const cookingGuides: Readonly<Record<string, CookingGuide>> = {
       "hotpot"
     ]
   },
+  "hotpot-corn-carrots": {
+    "ingredientIds": [
+      "corn",
+      "carrot"
+    ],
+    "equipment": [
+      "Knife and board",
+      "Tabletop cooker"
+    ],
+    "phase": "COOK",
+    "task": "Cut corn and carrots; add them to the broth before the greens.",
+    "steps": [
+      "Remove husks and silk from the corn. Cut each cob into short pieces with a heavy knife on a board that does not slip.",
+      "Wash and peel the carrots and cut them into thick slices of a similar size.",
+      "Keep the platter chilled and away from raw-meat plates until the broth simmers.",
+      "Add them early, because they need longer than mushrooms and greens. Cook until tender and lift them out with a clean serving utensil."
+    ],
+    "referenceIds": [
+      "hotpot"
+    ]
+  },
   "hotpot-garlic-tamari-sauce": {
     "ingredientIds": [
       "tamari",
@@ -195,6 +288,54 @@ export const cookingGuides: Readonly<Record<string, CookingGuide>> = {
     ],
     "referenceIds": [
       "hotpot"
+    ]
+  },
+  "hotpot-garlic-parsley-sauce": {
+    "ingredientIds": [
+      "garlic",
+      "fresh-herbs",
+      "lemon",
+      "olive-oil"
+    ],
+    "equipment": [
+      "Knife and board",
+      "Small bowls"
+    ],
+    "phase": "FINISH",
+    "task": "Chop garlic and parsley and stir a fresh sauce.",
+    "steps": [
+      "Wash the lemon and parsley, then dry and finely chop the parsley. Peel and finely mince the garlic.",
+      "Stir the parsley and a little garlic into olive oil and lemon juice. Taste, and add garlic in small amounts.",
+      "Make it on the day you serve it and keep it chilled until then. Throw away what is left: garlic in oil is not safe at room temperature.",
+      "Serve in individual bowls with clean spoons and keep raw-meat utensils out of the sauce."
+    ],
+    "referenceIds": [
+      "hotpot",
+      "vegetablesInOil"
+    ]
+  },
+  "hotpot-ginger-onion-sauce": {
+    "ingredientIds": [
+      "ginger",
+      "onion",
+      "olive-oil"
+    ],
+    "equipment": [
+      "Grater",
+      "Small saucepan",
+      "Small bowls"
+    ],
+    "phase": "FINISH",
+    "task": "Warm ginger and onion in oil, then let the sauce cool.",
+    "steps": [
+      "Peel and finely grate the ginger; peel and very finely chop the onion.",
+      "Warm the olive oil gently in a small saucepan. Add the ginger and onion and stir until the onion is soft but not brown.",
+      "Let it cool before anyone dips into it, because hot oil burns. Make it on the day you serve it and throw away what is left.",
+      "Serve in individual bowls with clean spoons and keep raw-meat utensils out of the sauce."
+    ],
+    "referenceIds": [
+      "hotpot",
+      "vegetablesInOil"
     ]
   },
   "chicken-taco-bowl": {

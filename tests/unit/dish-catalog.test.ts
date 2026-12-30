@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import type { DietType, Guest, Preference, SpiceLevel } from "@/lib/domain";
+import { commonAllergies } from "@/lib/common-allergies";
+import { dietLabels, spiceLabels } from "@/lib/format";
+import { dishMatchesAllergens, evaluateDishForGuest } from "@/lib/menu-engine/constraints";
+import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
+import { demoGuests, demoRoom, dishCatalog } from "@/lib/seed-data";
+
+const diets = Object.keys(dietLabels) as DietType[];
+const spiceLimits = Object.keys(spiceLabels) as SpiceLevel[];
+const listedAllergies = commonAllergies.map(({ value }) => value);
+
+function guest(needs: Partial<Preference>): Guest {
+  return {
+    ...demoGuests[0],
+    preference: { ...demoGuests[0].preference, dietType: "OMNIVORE", spiceLevel: "HOT", allergies: [], likes: [], dislikes: [], ...needs }
+  };
+}
+
+/** Vegan, no spice, and allergic to everything the form lists. */
+const strictest = guest({ dietType: "VEGAN", spiceLevel: "NONE", allergies: listedAllergies });
+
+describe("a menu for every group", () => {
+  it("has three Hotpot menus for the strictest guest the form allows", () => {
+    const room = { ...demoRoom, eventType: "HOTPOT" as const, totalBudgetCents: undefined };
+    const result = generateMenuPlans({ room, guests: [strictest], dishes: dishCatalog });
+    expect(result.kind === "success" && result.plans).toHaveLength(3);
+  });
+
+  it("means that no diet, spice limit or listed allergy can leave a group without a Hotpot", () => {
+    // What suits the strictest guest suits everyone else too, so a menu made of these dishes suits every group.
+    const suitsTheStrictest = dishCatalog.filter((dish) => evaluateDishForGuest(dish, strictest).safe);
+    for (const dish of suitsTheStrictest) {
+      for (const dietType of diets) {
+        for (const spiceLevel of spiceLimits) {
+          expect(evaluateDishForGuest(dish, guest({ dietType, spiceLevel, allergies: listedAllergies })).safe, dish.id).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+describe("the text of a dish", () => {
+  it("names no listed allergen that the ingredients do not have, because the allergy check reads it too", () => {
+    for (const dish of dishCatalog) {
+      for (const allergy of listedAllergies) {
+        const withoutText = { ...dish, name: "", description: "" };
+        expect(dishMatchesAllergens(dish, [allergy]), `${dish.id} and ${allergy}`).toEqual(dishMatchesAllergens(withoutText, [allergy]));
+      }
+    }
+  });
+});

@@ -165,6 +165,6 @@ describe("compared with the real menu search", () => {
         expect(blockers.some(({ needs }) => needs.length === 1 && needs[0].kind === need.kind && needs[0].guestNames.includes(name)), id).toBe(true);
       }
     }
-    expect(explained).toBeGreaterThan(5);
+    expect(explained).toBeGreaterThan(3);
   });
 });

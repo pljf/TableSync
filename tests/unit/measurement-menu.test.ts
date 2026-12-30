@@ -22,7 +22,7 @@ import {
 } from "../../scripts/lib/measurement/menu-measurement";
 import { choose, countPossibleMenus } from "../../scripts/lib/measurement/search-space";
 import { mean, median, percentile, rounded } from "../../scripts/lib/measurement/statistics";
-import { generateMenuPlansByTryingEverythingWithStats } from "../reference/compare-engines";
+import { generateMenuPlansByTryingEverythingWithStats, smallEnoughToDouble } from "../reference/compare-engines";
 import { generateMenuPlansExhaustiveWithStats } from "../reference/exhaustive-menu-plans";
 
 /** A clock that reports the given run lengths, one after another. */
@@ -88,7 +88,7 @@ describe("search space size by formula", () => {
   });
 
   it.each(eventTypes.filter((eventType) => eventType !== "DINNER"))("still matches trying everything on a doubled %s catalog", (eventType) => {
-    const doubled = scaleCatalog(dishCatalog, 2);
+    const doubled = scaleCatalog(smallEnoughToDouble(eventType), 2);
     expect(countPossibleMenus(eventType, doubled)).toBe(combinationsFor(eventType, doubled));
   });
 

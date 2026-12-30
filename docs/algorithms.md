@@ -16,7 +16,7 @@ Every measured number below comes from a result file saved in [`docs/evidence/`]
 
 ## 1. The menu problem
 
-**Input.** A catalog of dishes (66 in the app), a meal format, the guests who joined the room, and an optional budget. Each guest gives a diet, allergies, likes, dislikes and a spice tolerance.
+**Input.** A catalog of dishes (72 in the app), a meal format, the guests who joined the room, and an optional budget. Each guest gives a diet, allergies, likes, dislikes and a spice tolerance.
 
 **A menu.** A format is a list of slots. Each slot takes a set number of dishes from its own pool, and a menu is one choice for every slot.
 
