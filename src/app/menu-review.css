@@ -61,7 +61,3 @@
   .plans-page .featured-plan .card-heading h3 { font-size: 1.7rem; }
   .plans-page .menu-alternatives { padding: 14px; }
 }
-.guest-fit { margin: 16px 0 12px; font-size: 0.8rem; line-height: 1.6; }
-.guest-fit summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; }
-.guest-fit ul { display: grid; gap: 8px; margin: 0 0 6px; padding: 0; list-style: none; }
-.guest-fit li { overflow-wrap: anywhere; }

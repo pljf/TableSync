@@ -38,6 +38,8 @@ export type Gathering = GatheringDetails & {
   chosenMenuId?: string;
   /** For the chosen menu, and for the first one as long as none is chosen. */
   groceries: ExampleGrocery[];
+  /** How the gathering was set up, to go back to. */
+  setUp: GatheringDetails;
 };
 
 const someTime = "2026-12-29T12:00:00.000Z";
@@ -73,15 +75,17 @@ function withGroceries(gathering: Gathering): Gathering {
 }
 
 /** Looks for menus from scratch: for a new gathering, and after any change to what the menus are based on. */
-export function planGathering(details: GatheringDetails): Gathering {
-  const { id, title, eventType, date, location, budgetCents, photoId, guests } = details;
+export function planGathering({ id, title, eventType, date, location, budgetCents, photoId, guests, setUp }: GatheringDetails & { setUp?: GatheringDetails }): Gathering {
+  const details = { id, title, eventType, date, location, budgetCents, photoId, guests };
   const input = { room: roomOf(details), guests, dishes: dishCatalog };
   const { result, stats } = generateMenuPlansWithStats(input);
-  const planned = { id, title, eventType, date, location, budgetCents, photoId, guests, menusBuilt: stats.combinationsChecked, groceries: [] };
+  const planned = { ...details, setUp: setUp ?? details, menusBuilt: stats.combinationsChecked, groceries: [] };
   return result.kind === "success"
     ? withGroceries({ ...planned, rounds: [withVotes(result.plans)] })
     : { ...planned, rounds: [], report: { ...result.report, ...explainNoMenu(input) } };
 }
+
+export const startOver = (gathering: Gathering): Gathering => planGathering(gathering.setUp);
 
 /** What a change did to the menus, in one sentence. */
 export function describeChange(before: Gathering, after: Gathering): string {

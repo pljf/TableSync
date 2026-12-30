@@ -57,27 +57,33 @@ test("example navigation stays in the example and remains usable at 320px", asyn
 test("example grocery filters and assignments preserve changes across section navigation", async ({ page }) => {
   await page.goto("/preview?tab=shopping", { waitUntil: "domcontentloaded" });
   const main = page.getByRole("main");
-  await main.getByRole("button", { name: "Unassigned", exact: true }).click();
-  await main.getByLabel("Search groceries", { exact: true }).fill("nothing matches");
-  await expect(main.getByRole("heading", { name: "Nothing on this list yet.", exact: true })).toBeVisible();
-  await expect(main.getByText("Every grocery has a shopper.", { exact: true })).toHaveCount(0);
-  await main.getByRole("button", { name: "Show everything", exact: true }).click();
-  const apples = main.getByRole("checkbox", { name: "Apples Produce", exact: true });
-  await apples.check();
-  await main.getByLabel("Assign Apples", { exact: true }).selectOption("Jamie");
-  await main.getByRole("button", { name: "My items", exact: true }).click();
-  await expect(apples).toBeChecked();
-  await main.getByLabel("Search groceries", { exact: true }).fill("nothing matches");
-  await expect(main.getByRole("heading", { name: "Nothing on this list yet.", exact: true })).toBeVisible();
-  await main.getByRole("button", { name: "Show everything", exact: true }).click();
-  await expect(main.getByLabel("Search groceries", { exact: true })).toHaveValue("");
-  await expect(apples).toBeChecked();
-  await main.getByRole("navigation", { name: "Gathering sections", exact: true }).getByRole("link", { name: /^People\b/ }).click();
-  await main.getByRole("navigation", { name: "Gathering sections", exact: true }).getByRole("link", { name: "Shopping", exact: true }).click();
-  await expect(apples).toBeChecked();
-  await expect(main.getByLabel("Assign Apples", { exact: true })).toHaveValue("Jamie");
-  await main.getByLabel("Assign Rolled oats", { exact: true }).selectOption("Sam");
+  const sections = main.getByRole("navigation", { name: "Gathering sections", exact: true });
+  const search = main.getByLabel("Search groceries", { exact: true });
+  const firstRow = main.locator(".shopping-table-row").first();
+  const name = (await firstRow.locator("strong").textContent())!;
+  const grocery = main.getByRole("checkbox", { name: new RegExp(`^${name} `) });
+  const shopper = main.getByLabel(`Assign ${name}`, { exact: true });
+
+  // The app has handed out everything, until one item is taken back.
   await main.getByRole("button", { name: "Unassigned", exact: true }).click();
   await expect(main.getByRole("heading", { name: "Everyone has a part to play.", exact: true })).toBeVisible();
   await expect(main.getByText("Every grocery has a shopper.", { exact: true })).toBeVisible();
+  await main.getByRole("button", { name: "Show everything", exact: true }).click();
+  await shopper.selectOption("");
+  await main.getByRole("button", { name: "Unassigned", exact: true }).click();
+  await expect(main.locator(".shopping-table-row")).toHaveCount(1);
+  await search.fill("nothing matches");
+  await expect(main.getByRole("heading", { name: "Nothing on this list yet.", exact: true })).toBeVisible();
+  await expect(main.getByText("Every grocery has a shopper.", { exact: true })).toHaveCount(0);
+  await main.getByRole("button", { name: "Show everything", exact: true }).click();
+  await expect(search).toHaveValue("");
+
+  await grocery.check();
+  await shopper.selectOption({ label: "Jamie (you)" });
+  await main.getByRole("button", { name: "My items", exact: true }).click();
+  await expect(grocery).toBeChecked();
+  await sections.getByRole("link", { name: /^People\b/ }).click();
+  await sections.getByRole("link", { name: "Shopping", exact: true }).click();
+  await expect(grocery).toBeChecked();
+  await expect(shopper.locator("option:checked")).toHaveText("Jamie (you)");
 });

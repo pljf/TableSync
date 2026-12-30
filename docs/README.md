@@ -7,6 +7,7 @@ Start with the [project overview](../README.md), then choose the guide for your 
 | [Development](development.md) | Local setup, environment variables, commands, and architecture |
 | [Algorithms](algorithms.md) | The menu search, the ranking by the least satisfied guest and the fair shopping split, with their measurements |
 | [User guide](user-guide.md) | Guest access, rooms, menus, voting, shopping, and room expiry |
+| [Interactive example](interactive-example.md) | What a visitor can try without an account, and how it runs the real menu search in the browser |
 | [Interface design](design/editorial-ui.md) | Current layouts, motion, accessibility, and photography |
 | [Meal formats](product/EVENT_FORMAT_EXPANSION.md) | Menu structures and Potluck contribution rules, with dated acceptance evidence |
 | [Operations runbook](deployment/STAGING_OPERATIONS_RUNBOOK.md) | Managed database setup, staging acceptance, recovery, and maintenance |

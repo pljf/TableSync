@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { castVote, changeGrocery, chooseMenu, chosenMenu, currentMenus, describeChange, findNewMenus, planGathering } from "@/lib/example/gathering";
+import { castVote, changeGrocery, chooseMenu, chosenMenu, currentMenus, describeChange, findNewMenus, planGathering, startOver } from "@/lib/example/gathering";
 import { experiments, nextDay, sampleGatherings, sampleGuests, withNeeds } from "@/lib/example/sample-gatherings";
 import { evaluatePlanCoverage } from "@/lib/menu-engine/constraints";
 import { generateMenuPlans } from "@/lib/menu-engine/generate-menu-plans";
@@ -49,6 +49,13 @@ describe("the interactive example", () => {
     // Another change can bring the menus back.
     expect(currentMenus(planGathering({ ...hotpot, eventType: "DINNER" }))).toHaveLength(3);
     expect(planGathering({ ...hotpot, eventType: "DINNER" }).report).toBeUndefined();
+  });
+
+  it("can go back to how it was set up, after any number of changes", () => {
+    let changed = supper;
+    for (const { change } of experiments) changed = planGathering({ ...changed, ...change(changed) });
+    expect(changed).toMatchObject({ eventType: "HOTPOT", budgetCents: 5500 });
+    expect(startOver(chooseMenu(castVote(changed, "any", "LIKE")))).toEqual(supper);
   });
 
   it("finds new menus after a veto and keeps the earlier ones with their votes", () => {
