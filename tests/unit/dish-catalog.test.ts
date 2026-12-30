@@ -40,6 +40,19 @@ describe("a menu for every group", () => {
   });
 });
 
+describe("every dish", () => {
+  it.each(eventTypes)("that is meant for a %s can be on a menu for it", (eventType) => {
+    const room = { ...demoRoom, eventType, totalBudgetCents: undefined };
+    const neverServed = dishCatalog
+      .filter((dish) => dish.supportedEventTypes.includes(eventType))
+      .filter((dish) => {
+        const result = generateMenuPlans({ room, guests: [guest({ likes: [dish.name] })], dishes: dishCatalog });
+        return result.kind !== "success" || !result.plans.some((plan) => plan.dishes.some((item) => item.dish.id === dish.id));
+      });
+    expect(neverServed.map((dish) => dish.id)).toEqual([]);
+  });
+});
+
 describe("the text of a dish", () => {
   it("names no listed allergen that the ingredients do not have, because the allergy check reads it too", () => {
     for (const dish of dishCatalog) {

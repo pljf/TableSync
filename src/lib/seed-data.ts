@@ -791,13 +791,14 @@ export const dishCatalog: Dish[] = [
   dish({
     id: "caprese-skewers",
     name: "Caprese skewers",
-    description: "Tomatoes and mozzarella for a light side.",
+    description: "Tomatoes and mozzarella on small skewers for a buffet starter.",
     category: "APPETIZER",
     cuisine: "Italian",
     estimatedCostCents: 1000,
     prepTimeMinutes: 15,
     spiceLevel: "NONE",
-    tags: ["vegetarian", "gluten-free", "dairy"],
+    supportedEventTypes: ["OTHER"],
+    tags: ["vegetarian", "gluten-free", "dairy", "buffet"],
     ingredients: [item("tomato", 2), item("mozzarella", 1)]
   }),
   dish({
@@ -809,7 +810,8 @@ export const dishCatalog: Dish[] = [
     estimatedCostCents: 950,
     prepTimeMinutes: 12,
     spiceLevel: "NONE",
-    tags: ["vegan", "gluten-free"],
+    supportedEventTypes: ["OTHER"],
+    tags: ["vegan", "gluten-free", "buffet"],
     ingredients: [item("hummus", 2), item("cucumber", 2), item("carrot", 1), item("bell-pepper", 2)]
   }),
   dish({
