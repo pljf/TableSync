@@ -3,17 +3,10 @@ import { openOptionalCreationFields } from "./creation-fields";
 import { captureResponsiveEvidence, expectNoAccessibilityViolations } from "./quality-helpers";
 import { signInAsHost } from "./host-auth";
 import { fillGuestPreferences } from "./guest-preferences";
+import { save } from "./save";
 
 const origin = process.env.TABLESYNC_E2E_BASE_URL ?? "http://localhost:3000";
 const marker = `TableSync E2E ${process.env.TABLESYNC_E2E_RUN_ID ?? "local"}`;
-
-/** Saves something and waits until the page shows the saved state. */
-async function save(page: Page, click: () => Promise<void>) {
-  const before = new URL(page.url()).searchParams.get("updated");
-  await click();
-  await expect.poll(() => new URL(page.url()).searchParams.get("updated"), { timeout: 20_000 }).not.toBe(before);
-  await expect(page.locator('form[data-state="pending"]')).toHaveCount(0);
-}
 
 const openCards = (page: Page) => page.locator('section[aria-label="Generated menu plans"] article.plan-card');
 const titles = (page: Page) => openCards(page).locator("h3").allTextContents();
