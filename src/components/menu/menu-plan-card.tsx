@@ -3,6 +3,7 @@ import Image from "next/image";
 import type { EventType, Guest, MenuPlan } from "@/lib/domain";
 import { finalizePlanAction } from "@/app/actions";
 import { formatCount, formatMoney } from "@/lib/format";
+import type { GuestFit } from "@/lib/menu-engine/guest-fit";
 import { compareMenuDishes, formatServings, menuDishRole } from "@/lib/menu-presentation";
 import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -10,6 +11,7 @@ import { VoteForm } from "@/components/menu/vote-form";
 import { VetoReasons } from "@/components/menu/veto-reasons";
 import { MutationForm } from "@/components/ui/mutation-form";
 import { FoodIcon } from "@/components/menu/food-icon";
+import { GuestFitList, OwnFit } from "@/components/menu/guest-fit-list";
 import { dishPhotography } from "@/lib/dish-photography";
 
 function voteCount(plan: MenuPlan, value: "LIKE" | "NEUTRAL" | "VETO") {
@@ -23,6 +25,8 @@ export function MenuPlanCard({
   currentGuestId,
   eventType = "DINNER",
   guests,
+  fits,
+  ownFit,
   optionNumber,
   votingOpen = false,
   plannedGuestCount = Math.max(guests?.length ?? 0, 1),
@@ -34,6 +38,10 @@ export function MenuPlanCard({
   currentGuestId?: string;
   eventType?: EventType;
   guests?: Pick<Guest, "id" | "name">[];
+  /** How the menu suits every guest, for the host. */
+  fits?: GuestFit[];
+  /** How it suits the guest who is reading. */
+  ownFit?: GuestFit;
   optionNumber?: number;
   votingOpen?: boolean;
   plannedGuestCount?: number;
@@ -101,6 +109,7 @@ export function MenuPlanCard({
           </li>
         ))}
       </ul>
+      {fits ? <GuestFitList fits={fits} /> : ownFit ? <OwnFit fit={ownFit} /> : null}
       {photo ? <p className="menu-photo-note">Photos are serving inspiration. Follow the menu ingredients for dietary needs.</p> : null}
       {plan.warnings.length > 0 ? (
         <div className="warning-list">

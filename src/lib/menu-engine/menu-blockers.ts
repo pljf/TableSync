@@ -60,9 +60,7 @@ function requiredParts(eventType: EventType): MenuPart[] {
   }));
 }
 
-function isPlantBased(dish: Dish): boolean {
-  return dish.tags.includes("vegan") && dietViolation(dish, "VEGAN") === null;
-}
+const isPlantBased = (dish: Dish) => dietViolation(dish, "VEGAN") === null;
 
 /**
  * Guests with the same diet and the same spice limit can eat the same dishes, so

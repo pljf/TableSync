@@ -11,7 +11,7 @@ import { courseSatisfaction, dishPointsForGuest, planSatisfaction } from "../../
 import type { MenuSearchStats } from "../../../src/lib/menu-engine/search-stats";
 import { scaleCatalog } from "./catalogs";
 import { generateCases, type MeasuredCase } from "./guest-groups";
-import { countPossibleMenus } from "./search-space";
+import { countPossibleMenus } from "../../../src/lib/menu-engine/search-space";
 import { mean, median, percentile, rounded } from "./statistics";
 
 /** Any menu engine that can be measured: it returns the usual result and a count of its work. */

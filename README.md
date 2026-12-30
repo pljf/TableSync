@@ -24,19 +24,19 @@ Supports **Dinner, Hotpot, Potluck, BBQ, Picnic, Brunch, and Other** for a share
 | **Guest access and private rooms** | Create a room without a GitHub account. Optionally connect GitHub to return to your rooms across devices. |
 | **Shared meal preferences** | Collect diets, allergies, likes, dislikes, spice tolerance, and willingness to bring groceries through a room invite. |
 | **Constraint-based menu planning** | Build menus from a curated recipe catalog using guest coverage, meal-format rules, preferences, and the room's estimated budget. Explain conflicts when no suitable plan can be found. |
-| **Menu comparison and voting** | See which dishes change, compare total and per-person estimates, and collect votes. Vetoes require a reason so the host can understand objections. |
+| **Menu comparison and voting** | See which dishes change and how each menu suits every guest, compare total and per-person estimates, and collect votes. Vetoes require a reason so the host can understand objections. |
 | **A second round of menus** | If no menu works for everyone, the host asks for three new ones that take the vetoes into account. |
 | **Preparation and shopping** | Review finalized portions, ingredient quantities, estimated preparation times, and adjustment notes. Consolidate groceries, assign shoppers, and track purchases. |
 | **Potluck coordination** | Claim whole dishes and mark them ready. Shared groceries adjust as contributions change while preserving unaffected shopping progress. |
 | **Shared updates and public menus** | Keep active room views updated while protecting unsaved drafts. Optionally share a read-only finalized menu. |
 | **Responsive interactions** | Use the workflow on desktop or mobile, with clear progress, pending states, retry controls, and reduced-motion support. |
-| **Interactive example** | Explore sample gatherings, preferences, menus, and shopping without signing in. Example changes are temporary and reset when you leave. |
+| **Interactive example** | Change the needs of sample guests, the format, or the budget without signing in, and watch the real menu search answer in your browser. Changes are temporary and reset when you leave. |
 
 ## A look inside
 
 Warm colors, expressive typography, and real photography carry through the homepage, gathering dashboard, room overview, menu planning, and shopping. The responsive layouts include section entrance animations and interactive planning steps, with reduced-motion support.
 
-Try the [interactive example](https://table-sync.app/preview) to explore the interface and motion. It uses sample data; changes stay in the example and no invitations are sent.
+Try the [interactive example](https://table-sync.app/preview). The guests are made up, but the menus, the reasons, and the shopping split come from the same code as in the app. Changes stay in the example and no invitations are sent. [How it works](docs/interactive-example.md).
 
 <table>
   <tr>

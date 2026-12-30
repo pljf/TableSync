@@ -1,11 +1,17 @@
 import { AlertTriangle, WalletCards } from "lucide-react";
 import Link from "next/link";
-import type { NoSolutionReport } from "@/lib/domain";
+import type { EventType, NoSolutionReport } from "@/lib/domain";
 import { eventTypeLabels, formatMoney } from "@/lib/format";
 import { describeBlocker, introduceBlockers } from "@/lib/no-menu-text";
 import { Badge } from "@/components/ui/badge";
 
-export function NoSolutionPanel({ report, editRoomHref }: { report: NoSolutionReport; editRoomHref?: string }) {
+export function NoSolutionPanel({ report, editRoomHref, onChooseFormat }: {
+  report: NoSolutionReport;
+  /** For a host: the other formats lead to the room details, with that format chosen. */
+  editRoomHref?: string;
+  /** For the interactive example, which changes the format right away. */
+  onChooseFormat?: (eventType: EventType) => void;
+}) {
   const { blockers = [], closestOverBudgetPlan: closest, eventType, otherFormats } = report;
   // The other issues tell what the dishes lack. The budget has its own section below.
   const reasons = blockers.length > 0
@@ -63,9 +69,11 @@ export function NoSolutionPanel({ report, editRoomHref }: { report: NoSolutionRe
                   const label = `${name} · ${formatMoney(other.estimatedCostCents)}`;
                   return (
                     <li key={other.eventType}>
-                      {editRoomHref
-                        ? <Link className="button secondary" href={`${editRoomHref}?eventType=${other.eventType}`} prefetch={false}>{label}</Link>
-                        : <Badge>{label}</Badge>}
+                      {onChooseFormat
+                        ? <button className="button secondary" type="button" onClick={() => onChooseFormat(other.eventType)}>{label}</button>
+                        : editRoomHref
+                          ? <Link className="button secondary" href={`${editRoomHref}?eventType=${other.eventType}`} prefetch={false}>{label}</Link>
+                          : <Badge>{label}</Badge>}
                     </li>
                   );
                 })}

@@ -55,6 +55,17 @@ describe("the report that no menu fits", () => {
     expect(forGuest).not.toContain("href");
   });
 
+  it("switches the format right away in the interactive example", () => {
+    const html = renderToStaticMarkup(
+      createElement(NoSolutionPanel, {
+        report: { eventType: "HOTPOT", summary: "", issues: [], blockers: [], otherFormats: [{ eventType: "DINNER", estimatedCostCents: 6210 }] },
+        onChooseFormat: () => undefined
+      })
+    );
+    expect(html).toMatch(/<button[^>]*>Dinner · \$62.10<\/button>/);
+    expect(html).not.toContain("href");
+  });
+
   it("says so when no other format has a menu, but not when nobody looked", () => {
     expect(show({ blockers: [], otherFormats: [] })).toContain("No other format has a menu either");
     expect(show({ blockers: [] })).not.toContain("format has a menu");

@@ -73,3 +73,21 @@ describe("asking for new menus on the plans page", () => {
     expect(await page([plan("one")])).not.toContain(button);
   });
 });
+
+describe("how a menu suits the guests", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("is told to the host for everyone, and to a guest only for themselves", async () => {
+    mocks.actors.mockResolvedValue({ host: { userId: room.hostId } });
+    const forHost = await page([plan("one")]);
+    expect(forHost).toMatch(/<summary>\d of 6 guests get/);
+    for (const { name } of demoGuests) expect(forHost).toContain(`<li><strong>${name}</strong> `);
+
+    const [reader, ...others] = demoGuests;
+    mocks.actors.mockResolvedValue({ guest: { roomId: room.id, guestId: reader.id, name: reader.name } });
+    const forGuest = await page([plan("one")]);
+    expect(forGuest).toContain("<strong>For you</strong>");
+    expect(forGuest).not.toContain("of 6 guests get");
+    for (const { name } of others) expect(forGuest).not.toContain(`<strong>${name}</strong>`);
+  });
+});

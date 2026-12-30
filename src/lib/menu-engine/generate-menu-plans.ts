@@ -285,7 +285,7 @@ function generateStructuredPlans(
     .filter((dish) => dish.category === slot.category && (!slot.requiredTag || dish.tags.includes(slot.requiredTag))));
   const guestCount = Math.max(room.expectedGuests ?? guests.length, guests.length, 1);
   const budget = room.totalBudgetCents ?? Number.POSITIVE_INFINITY;
-  const plantBased = (dish: Dish) => dish.tags.includes("vegan") && dietViolation(dish, "VEGAN") === null;
+  const plantBased = (dish: Dish) => dietViolation(dish, "VEGAN") === null;
 
   // Portions of the mains depend on which mains are served together, so they must be chosen in one slot.
   if (slots.filter((slot) => slot.category === "MAIN").length !== 1) {

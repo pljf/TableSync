@@ -8,7 +8,7 @@
 2. Create a room and choose Dinner, Hotpot, Potluck, BBQ, Picnic, Brunch, or Other for a shared buffet. Set the planned guest count, including yourself, and an optional total budget.
 3. Fill in **Your meal preferences** before choosing **Create room**. Your response appears in the guest list with a **Host** label and is included in menu planning.
 4. Copy the room's invite link and send it to the other participants. They can submit preferences without a host account. Use **My preferences** to update your own response before voting starts.
-5. Open **Plans** and choose **Generate plans**. Compare the dishes, portions, and estimated total and per-person costs. Save a Like, Neutral, or Veto; a Veto requires a reason.
+5. Open **Plans** and choose **Generate plans**. Compare the dishes, portions, and estimated total and per-person costs. Each menu says how it suits the group: which dishes a guest likes, and where a guest has nothing to eat in a course or only something they dislike. The host reads this for everyone, a guest only for themselves. Save a Like, Neutral, or Veto; a Veto requires a reason.
 6. Choose **Finalize plan** on your preferred menu. The final menu includes preparation details, ingredient estimates, timing, and adjustment notes. Other options remain available for reference.
 7. Open **Shopping** to review groceries, assign items, and mark purchases. Assignments and purchase checks save immediately; wait for the saved confirmation, or choose **Retry save** if a change fails. If public sharing is enabled, use the room's Share link to share a read-only final menu.
 

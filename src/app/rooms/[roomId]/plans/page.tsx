@@ -201,6 +201,7 @@ export default async function RoomPlansPage({ params }: PageProps) {
           eventType={bundle.room.eventType}
           guests={bundle.guests}
           plannedGuestCount={plannedGuestCount}
+          isHost={isHost}
           canFinalize={isHost && bundle.room.status === "VOTING"}
           canVote={canVote}
           currentGuestId={actors.guest?.roomId === bundle.room.id ? actors.guest.guestId : undefined}

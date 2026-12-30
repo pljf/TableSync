@@ -51,7 +51,7 @@ import {
   type MeasurableMenuEngine,
   type RankingComparison
 } from "./lib/measurement/menu-measurement";
-import { countPossibleMenus } from "./lib/measurement/search-space";
+import { countPossibleMenus } from "../src/lib/menu-engine/search-space";
 import { rounded } from "./lib/measurement/statistics";
 
 const engines = {

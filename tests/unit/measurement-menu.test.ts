@@ -20,7 +20,7 @@ import {
   type CaseMeasurement,
   type MeasurableMenuEngine
 } from "../../scripts/lib/measurement/menu-measurement";
-import { choose, countPossibleMenus } from "../../scripts/lib/measurement/search-space";
+import { choose, countPossibleMenus } from "@/lib/menu-engine/search-space";
 import { mean, median, percentile, rounded } from "../../scripts/lib/measurement/statistics";
 import { generateMenuPlansByTryingEverythingWithStats, smallEnoughToDouble } from "../reference/compare-engines";
 import { generateMenuPlansExhaustiveWithStats } from "../reference/exhaustive-menu-plans";

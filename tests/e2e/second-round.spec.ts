@@ -38,10 +38,13 @@ test("finds three new menus after the votes and keeps the earlier ones with thei
     await expect(page.getByRole("heading", { name: "Voting is open", exact: true })).toBeVisible();
     await expect(openCards(page)).toHaveCount(3);
     const firstRound = await titles(page);
+    await openCards(page).nth(0).locator("details.guest-fit > summary").click();
+    await expect(openCards(page).nth(0).locator("details.guest-fit li")).toHaveText([/^Meal creator /, /^Picky guest /]);
 
     // The guest vetoes the first menu and accepts the other two, so the first menu's own main dish is the problem.
     await guest.goto(`/rooms/${roomId}/plans`);
     await expect(guest.getByRole("button", { name: "Find three new menus", exact: true })).toHaveCount(0);
+    await expect(openCards(guest).nth(0).locator(".guest-fit")).toHaveText(/^For you /);
     await openCards(guest).nth(0).getByLabel("Veto reason", { exact: true }).fill("Too heavy for a Monday");
     await save(guest, () => openCards(guest).nth(0).getByRole("button", { name: "Veto", exact: true }).click());
     await save(guest, () => openCards(guest).nth(1).getByRole("button", { name: "Neutral", exact: true }).click());
@@ -58,12 +61,12 @@ test("finds three new menus after the votes and keeps the earlier ones with thei
 
     // The earlier menus are folded away, not gone.
     const earlier = page.locator("details.menu-alternatives");
-    await expect(earlier.locator("summary")).toHaveText("Earlier menus (3)");
+    await expect(earlier.locator("> summary")).toHaveText("Earlier menus (3)");
     await expect(earlier).not.toHaveAttribute("open", "");
     await expect(page.locator("article.plan-card:visible")).toHaveCount(3);
     await expectNoAccessibilityViolations(page, "second round of menus");
     await captureResponsiveEvidence(page, "second-round");
-    await earlier.locator("summary").click();
+    await earlier.locator("> summary").click();
     await expect(earlier.locator("article.plan-card")).toHaveCount(3);
     await expect(earlier.getByText("Not selected", { exact: true })).toHaveCount(3);
     await expect(earlier.getByRole("region", { name: "Veto explanations" })).toContainText("Too heavy for a Monday");
@@ -75,11 +78,11 @@ test("finds three new menus after the votes and keeps the earlier ones with thei
     expect(await titles(guest)).toEqual(secondRound);
     await save(guest, () => openCards(guest).nth(0).getByRole("button", { name: "Like", exact: true }).click());
 
-    await earlier.locator("summary").click();
+    await earlier.locator("> summary").click();
     await expect(openCards(page).nth(0).locator(".metric-grid")).toContainText("1 like", { timeout: 25_000 });
     await save(page, () => openCards(page).nth(0).getByRole("button", { name: "Finalize plan", exact: true }).click());
     await expect(page.getByRole("heading", { name: "Your selected menu", exact: true })).toBeVisible();
-    await expect(page.locator("details.menu-alternatives summary")).toHaveText("Other menu options (5)");
+    await expect(page.locator("details.menu-alternatives > summary")).toHaveText("Other menu options (5)");
     await expect(page.locator("article.plan-card:visible h3")).toHaveText(secondRound[0]);
   } finally {
     await guestContext.close();
