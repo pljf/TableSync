@@ -14,6 +14,8 @@
 
 If none of the menus works for everyone, the host can choose **Find three new menus** while voting is open. The new menus take the vetoes into account: a dish in a menu that a guest vetoed counts as disliked by that guest, unless they accepted it in another menu. Allergies, diets, and the budget stay strict. Guests vote again on the new menus. The earlier menus stay at the end of the page with their votes and reasons, and the host can still choose one of them. A room can hold up to 15 menus.
 
+If no menu fits at all, Plans shows a report instead. It says how far the cheapest menu is over the budget, or which needs leave no menu at any price, for example an allergy to rice at a Hotpot, where rice is the only staple. Below that it lists the other formats that do have a menu for the same guests and the same budget. The host can choose one of them, save the room, and generate again. The host sees whose needs they are; guests see the needs without names. Every format has a menu for any combination of diets, spice limits, and allergies from the list, if the budget allows it. Only an allergy that a guest types in can rule out every menu.
+
 Creators can vote using the response saved during room creation. For an older room without a creator response, choose **Add my preferences** before moving to voting.
 
 Tick common allergies in the list and type any others next to it. Other names count too: lactose is treated as milk, and tahini as sesame. If TableSync does not recognize an allergy, it shows **Not checked** on your preferences, the room overview, and the Plans page. Check the spelling, or go over the menu together, because menus may still include that food.
