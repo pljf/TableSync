@@ -11,6 +11,7 @@ Every measured number below comes from a result file saved in [`docs/evidence/`]
 | Menu search | Builds every possible menu | Branch and bound on each slot's Pareto front | The same plans in all 2,100 test rooms, with 146.8× fewer complete menus built |
 | Menu ranking | Average of hand-weighted dish scores | The least satisfied guest first | That guest is better off in 252 rooms, equally well off in 1,329 and worse off in none |
 | The three options | Often one meal in three variations | Three different meals | Three different sets of main dishes in 94.5% of the rooms with three options, 21.0% before |
+| After a veto | The same three menus again | New menus that learn from the votes | With made-up votes, 84.4% of the groups get a menu nobody vetoes within two rounds, 72.6% before |
 | Shopping split | Greedy pass with one retry | Improvement steps with exact sub-searches | Equal to the best possible split on about 85% of small lists, and never worse than greedy |
 
 ## 1. The menu problem
@@ -178,6 +179,31 @@ Measured on the 1,570 test rooms that get three menus, the original engine again
 
 Hotpot does not gain in main dishes, because its catalog is small: the broth and the proteins count as mains, and there are two broths and three proteins. A Potluck or a BBQ can never have three menus without a main in common: each menu takes two mains, and the catalog has four for each of these formats.
 
+### Later rounds: learning from vetoes
+
+Code: [`vote-objections.ts`](../src/lib/menu-engine/vote-objections.ts).
+
+When no menu works for everyone, the host can ask for three new ones. The app looks for them like for the second and third menu: as different as possible from everything the group has seen. And it learns from the votes.
+
+A veto is cast on a whole menu, so it does not say which dish is the problem. But the same guest's other votes narrow it down. For guest `g` with vetoed menus `V` and accepted menus `A` (Like or Neutral), the dishes they may object to are
+
+```math
+O_g = \bigcup_{M \in V} M \;\setminus\; \bigcup_{M \in A} M
+```
+
+A dish in `O_g` is rated by `g` as if they had written it under dislikes: 2 points less. It is only a hint, so it changes the ranking and never the hard rules.
+
+**Measured with made-up votes** (`votes/second-round.json`, commit `d7b5b34`). Every guest secretly dislikes one food and vetoes every menu that has it in a main dish or a side. In 1,042 test rooms a menu exists that nobody would veto. The share of these rooms that was offered one:
+
+| After | The same menus again (before) | New menus, votes ignored | The app |
+| --- | --- | --- | --- |
+| 1 round | 72.6% | 72.6% | 72.6% |
+| 2 rounds | 72.6% | 81.1% | 84.4% |
+| 3 rounds | 72.6% | 85.0% | 88.3% |
+| 5 rounds | 72.6% | 89.3% | 92.6% |
+
+Most of the gain comes from showing new menus at all. Learning adds 3.3 points on top, because the votes only speak about dishes the group has already seen.
+
 ## 5. The shopping split
 
 Code: [`assign-items.ts`](../src/lib/shopping-engine/assign-items.ts), [`fair-shares.ts`](../src/lib/shopping-engine/fair-shares.ts) and [`closest-subset.ts`](../src/lib/shopping-engine/closest-subset.ts).
@@ -245,9 +271,10 @@ With guests as generated, greedy already places almost everything, because most 
 | [`engine/branch-and-bound.json`](evidence/engine/branch-and-bound.json) | The first branch and bound against the original engine, same ranking | `8939693` |
 | [`engine/fair-ranking.json`](evidence/engine/fair-ranking.json) | The new ranking: the app's search, building everything, and the original engine | `fc15204` |
 | [`engine/different-meals.json`](evidence/engine/different-meals.json) | The app after the second and third menu became different meals, against the same two engines | `8c14118` |
+| [`votes/second-round.json`](evidence/votes/second-round.json) | Rounds of menus with made-up votes: the same menus again, new menus, and new menus that learn from vetoes | `d7b5b34` |
 | [`shopping/fair-split.json`](evidence/shopping/fair-split.json) | The shopping split: greedy, the app's method and the exact solver | `22fd8ac` |
 
-Two notes on these files. `baseline.json` was measured before a correction to allergy matching, so its Dinner numbers differ from the later files; every comparison in this document uses numbers from inside one file. `branch-and-bound.json` measured a search that was later replaced, so it can only be reproduced at its commit. The guides in [`evidence/engine/`](evidence/engine/README.md) and [`evidence/shopping/`](evidence/shopping/README.md) explain every field.
+Two notes on these files. `baseline.json` was measured before a correction to allergy matching, so its Dinner numbers differ from the later files; every comparison in this document uses numbers from inside one file. `branch-and-bound.json` measured a search that was later replaced, so it can only be reproduced at its commit. The guides in [`evidence/engine/`](evidence/engine/README.md), [`evidence/votes/`](evidence/votes/README.md) and [`evidence/shopping/`](evidence/shopping/README.md) explain every field.
 
 ## 7. How correctness was checked
 
@@ -273,6 +300,7 @@ Two notes on these files. `baseline.json` was measured before a correction to al
 ```bash
 npm run test
 npm run measure -- --out docs/evidence/engine/<name>.json --label <name>
+npm run measure:votes -- --out docs/evidence/votes/<name>.json --label <name>
 npm run measure:shopping -- --out docs/evidence/shopping/<name>.json --label <name>
 ```
 
