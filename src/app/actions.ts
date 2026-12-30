@@ -16,6 +16,7 @@ import {
   createRoomWithHostPreferences,
   deleteRoom,
   finalizePlan,
+  findNewMenusForRoom,
   generatePlansForRoom,
   joinRoom,
   reopenPreferences,
@@ -313,6 +314,29 @@ export async function generatePlansAction(
     const result = await generatePlansForRoom(roomId, host);
     if (result.kind === "no-solution") {
       return "No safe menu fits these settings. Review the report and adjust your room or guest preferences.";
+    }
+    }
+  );
+}
+
+export async function findNewMenusAction(
+  roomId: string,
+  seenPlanId: string,
+  _previousState: MutationState,
+  _formData: FormData
+): Promise<MutationState> {
+  void _previousState;
+  void _formData;
+  return performMutation(
+    "New menus are ready for voting.",
+    { action: "find-new-menus", resourceType: "room", resourceId: roomId },
+    async (audit) => {
+    const host = await requireHostActor();
+    Object.assign(audit, { actorType: "HOST" as const, actorId: host.userId });
+    await enforceRateLimit({ scope: "find-new-menus", subject: `host:${host.userId}`, limit: 10, windowSeconds: 60 });
+    const plans = await findNewMenusForRoom(roomId, host, seenPlanId);
+    if (plans.length === 1) {
+      return "One new menu is ready for voting. No other menu fits this group.";
     }
     }
   );

@@ -6,6 +6,7 @@ export type WorkflowAction =
   | "UPDATE_ROOM_DETAILS"
   | "GENERATE_PLANS"
   | "CAST_VOTE"
+  | "FIND_NEW_MENUS"
   | "FINALIZE_PLAN"
   | "REOPEN_PREFERENCES"
   | "UNDO_FINALIZATION"
@@ -17,6 +18,7 @@ const allowedStatuses: Record<WorkflowAction, readonly RoomStatus[]> = {
   UPDATE_ROOM_DETAILS: ["COLLECTING_PREFERENCES", "PLANNING"],
   GENERATE_PLANS: ["COLLECTING_PREFERENCES", "PLANNING"],
   CAST_VOTE: ["VOTING"],
+  FIND_NEW_MENUS: ["VOTING"],
   FINALIZE_PLAN: ["VOTING"],
   REOPEN_PREFERENCES: ["VOTING"],
   UNDO_FINALIZATION: ["FINALIZED"],
@@ -29,6 +31,7 @@ const actionLabels: Record<WorkflowAction, string> = {
   UPDATE_ROOM_DETAILS: "update room details",
   GENERATE_PLANS: "generate menu plans",
   CAST_VOTE: "vote",
+  FIND_NEW_MENUS: "find new menus",
   FINALIZE_PLAN: "finalize a plan",
   REOPEN_PREFERENCES: "reopen preferences",
   UNDO_FINALIZATION: "undo finalization",

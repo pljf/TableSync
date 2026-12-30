@@ -1,6 +1,7 @@
 import type { EventType, Guest, MenuPlan } from "@/lib/domain";
 import { MenuComparison } from "@/components/menu/menu-comparison";
 import { MenuPlanCard } from "@/components/menu/menu-plan-card";
+import { currentMenus, earlierMenus } from "@/lib/menu-rounds";
 
 export function MenuPlanReview({ plans, eventType, guests, plannedGuestCount, currentGuestId, canFinalize, canVote, votingOpen }: {
   plans: MenuPlan[];
@@ -13,21 +14,24 @@ export function MenuPlanReview({ plans, eventType, guests, plannedGuestCount, cu
   votingOpen: boolean;
 }) {
   const finalPlan = plans.find((plan) => plan.status === "FINALIZED");
-  const alternatives = plans.filter((plan) => plan.id !== finalPlan?.id);
+  const current = currentMenus(plans);
+  const earlier = earlierMenus(plans);
+  const alternatives = [...current.filter((plan) => plan.id !== finalPlan?.id), ...earlier];
 
   function card(plan: MenuPlan, featured = false) {
+    const position = current.findIndex((candidate) => candidate.id === plan.id);
     return (
       <MenuPlanCard
         key={plan.id}
         plan={plan}
         eventType={eventType}
-        optionNumber={plans.findIndex((candidate) => candidate.id === plan.id) + 1}
+        optionNumber={position === -1 ? undefined : position + 1}
         guests={guests}
         plannedGuestCount={plannedGuestCount}
         canFinalize={!finalPlan && canFinalize}
-        canVote={!finalPlan && canVote}
+        canVote={!finalPlan && canVote && position !== -1}
         currentGuestId={currentGuestId}
-        votingOpen={!finalPlan && votingOpen}
+        votingOpen={!finalPlan && votingOpen && position !== -1}
         featured={featured}
       />
     );
@@ -55,10 +59,19 @@ export function MenuPlanReview({ plans, eventType, guests, plannedGuestCount, cu
 
   return (
     <div className="menu-review">
-      <MenuComparison plans={plans} plannedGuestCount={plannedGuestCount} eventType={eventType} guests={guests} />
+      <MenuComparison plans={current} plannedGuestCount={plannedGuestCount} eventType={eventType} guests={guests} />
       <section className="grid three menu-plan-grid" aria-label="Generated menu plans">
-        {plans.map((plan) => card(plan))}
+        {current.map((plan) => card(plan))}
       </section>
+      {earlier.length > 0 ? (
+        <details className="card menu-alternatives">
+          <summary>Earlier menus ({earlier.length})</summary>
+          <p className="muted">These were offered before the new menus. Their votes and reasons are kept, and voting on them is closed.{canFinalize ? " You can still choose one." : ""}</p>
+          <section aria-label="Earlier menus" className="grid three menu-plan-grid">
+            {earlier.map((plan) => card(plan))}
+          </section>
+        </details>
+      ) : null}
     </div>
   );
 }

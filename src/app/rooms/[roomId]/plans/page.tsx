@@ -1,7 +1,7 @@
-import { Sparkles } from "lucide-react";
+import { RefreshCw, Sparkles } from "lucide-react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { generatePlansAction, reopenPreferencesAction, undoFinalizationAction } from "@/app/actions";
+import { findNewMenusAction, generatePlansAction, reopenPreferencesAction, undoFinalizationAction } from "@/app/actions";
 import { MenuPlanReview } from "@/components/menu/menu-plan-review";
 import { MenuPreparation } from "@/components/menu/menu-preparation";
 import { NoSolutionPanel } from "@/components/menu/no-solution-panel";
@@ -10,6 +10,7 @@ import { RoomProgress } from "@/components/rooms/room-progress";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { getRequestActors } from "@/lib/request-actors";
 import { getRoomRevision } from "@/lib/room-revision";
+import { currentMenus, ENOUGH_MENUS } from "@/lib/menu-rounds";
 import { getRoomBundle } from "@/lib/store";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { MutationForm } from "@/components/ui/mutation-form";
@@ -41,6 +42,9 @@ export default async function RoomPlansPage({ params }: PageProps) {
   const isGuest = actors.guest?.roomId === bundle.room.id;
   const isPotluck = bundle.room.eventType === "POTLUCK";
   const finalPlan = bundle.plans.find((plan) => plan.status === "FINALIZED");
+  const openMenus = currentMenus(bundle.plans);
+  const hasEarlierMenus = openMenus.length < bundle.plans.length;
+  const canFindNewMenus = isHost && bundle.room.status === "VOTING" && openMenus.length > 0 && bundle.plans.length < ENOUGH_MENUS;
   const canGenerate = ["COLLECTING_PREFERENCES", "PLANNING"].includes(bundle.room.status);
   const canVote = bundle.room.status === "VOTING" && isGuest;
   const needsReportReview = canGenerate && Boolean(bundle.room.generationReport);
@@ -73,11 +77,15 @@ export default async function RoomPlansPage({ params }: PageProps) {
       }
     : bundle.room.status === "VOTING"
       ? {
-          heading: "Voting is open",
+          heading: hasEarlierMenus ? "New menus to vote on" : "Voting is open",
           description: isHost
-            ? "Compare the menus and guest votes below, then finalize one menu. Matching shopping assignments and purchase checks are kept; larger quantities need another check."
+            ? hasEarlierMenus
+              ? "Guests vote again on the new menus below. Then finalize one menu. The earlier menus and their votes are at the end of the page."
+              : "Compare the menus and guest votes below, then finalize one menu. Matching shopping assignments and purchase checks are kept; larger quantities need another check."
             : canVote
-              ? "Review each complete menu and save a Like, Neutral, or reasoned Veto. The host will finalize a menu to open shopping."
+              ? hasEarlierMenus
+                ? "The host asked for new menus after the votes. Review them and vote again. The earlier menus are at the end of the page."
+                : "Review each complete menu and save a Like, Neutral, or reasoned Veto. The host will finalize a menu to open shopping."
               : "Guests who joined this room can vote. The host will finalize a menu to open shopping."
         }
       : bundle.room.status === "FINALIZED" ? {
@@ -107,6 +115,11 @@ export default async function RoomPlansPage({ params }: PageProps) {
           <h2>{actionPanel.heading}</h2>
           <p className="muted">{actionPanel.description}</p>
           <p className="muted">{eventFormats[bundle.room.eventType].structure}</p>
+          {canFindNewMenus ? (
+            <p className="muted">
+              None of them works for everyone? Find three new ones. They take the vetoes into account and still keep to every allergy, diet, and the budget.
+            </p>
+          ) : null}
           <EventPreparationNotes eventType={bundle.room.eventType} />
         </div>
         <div className="button-row">
@@ -128,6 +141,14 @@ export default async function RoomPlansPage({ params }: PageProps) {
           ) : null}
           {isHost && canGenerate && bundle.guests.length === 0 && invitePath ? (
             <Link className="button secondary" href={`/rooms/${bundle.room.id}#room-invite`} prefetch={false}>Invite guests</Link>
+          ) : null}
+          {canFindNewMenus ? (
+            <MutationForm action={findNewMenusAction.bind(null, bundle.room.id, openMenus[0].id)}>
+              <SubmitButton className="button secondary" pendingLabel="Finding new menus...">
+                <RefreshCw size={16} />
+                Find three new menus
+              </SubmitButton>
+            </MutationForm>
           ) : null}
           {bundle.room.status === "FINALIZED" && finalPlan ? (
             <>

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  host: vi.fn(), guest: vi.fn(), createRoom: vi.fn(), joinRoom: vi.fn(), updateRoomDetails: vi.fn(), generatePlansForRoom: vi.fn(),
+  host: vi.fn(), guest: vi.fn(), createRoom: vi.fn(), joinRoom: vi.fn(), updateRoomDetails: vi.fn(), generatePlansForRoom: vi.fn(), findNewMenusForRoom: vi.fn(),
   updateGuestPreferences: vi.fn(), finalizePlan: vi.fn(), audit: vi.fn(), revalidatePath: vi.fn(), setGuestSessionCookie: vi.fn(), deleteRoom: vi.fn(), undoFinalization: vi.fn()
 }));
 
@@ -15,14 +15,14 @@ vi.mock("@/lib/rate-limit", () => ({
 vi.mock("@/lib/security-audit", () => ({ recordSecurityAudit: mocks.audit }));
 vi.mock("@/lib/store", () => ({
   createRoomWithHostPreferences: mocks.createRoom, updateRoomDetails: mocks.updateRoomDetails, generatePlansForRoom: mocks.generatePlansForRoom,
-  deleteRoom: mocks.deleteRoom,
+  findNewMenusForRoom: mocks.findNewMenusForRoom, deleteRoom: mocks.deleteRoom,
   castVote: vi.fn(), claimShoppingItem: vi.fn(), finalizePlan: mocks.finalizePlan, joinRoom: mocks.joinRoom, reopenPreferences: vi.fn(),
   toggleShoppingItem: vi.fn(), undoFinalization: mocks.undoFinalization, updateGuestPreferences: mocks.updateGuestPreferences
 }));
 
 import { redirect } from "next/navigation";
 import {
-  createRoomAction, deleteRoomAction, generatePlansAction, joinRoomAction, undoFinalizationAction, updateRoomDetailsAction
+  createRoomAction, deleteRoomAction, findNewMenusAction, generatePlansAction, joinRoomAction, undoFinalizationAction, updateRoomDetailsAction
 } from "@/app/actions";
 
 function roomForm() {
@@ -149,6 +149,30 @@ describe("room action recovery", () => {
     expect(result.status).toBe("success");
     expect(result.message).toContain("No safe menu fits");
     expect(result.message).not.toContain("ready for voting");
+  });
+
+  it("asks for new menus as the host, and names the menu the host was looking at", async () => {
+    mocks.findNewMenusForRoom.mockResolvedValueOnce([{}, {}, {}]);
+    expect(await findNewMenusAction("room-1", "plan-1", { status: "idle" }, new FormData())).toMatchObject({
+      status: "success", message: "New menus are ready for voting."
+    });
+    expect(mocks.findNewMenusForRoom).toHaveBeenCalledExactlyOnceWith("room-1", expect.objectContaining({ userId: "host-1" }), "plan-1");
+
+    mocks.findNewMenusForRoom.mockResolvedValueOnce([{}]);
+    expect(await findNewMenusAction("room-1", "plan-1", { status: "idle" }, new FormData())).toMatchObject({
+      status: "success", message: "One new menu is ready for voting. No other menu fits this group."
+    });
+  });
+
+  it("tells the host why there are no new menus", async () => {
+    for (const message of [
+      "This group has seen every menu that fits. Choose one of them, or reopen preferences to change what the menus are based on.",
+      "This group has seen 15 menus already. Choose one of them, or reopen preferences to start again.",
+      "This room already has newer menus. Refresh the page to see them."
+    ]) {
+      mocks.findNewMenusForRoom.mockRejectedValueOnce(new Error(message));
+      expect(await findNewMenusAction("room-1", "plan-1", { status: "idle" }, new FormData())).toMatchObject({ status: "error", message });
+    }
   });
 
   it("preserves framework sign-in redirects when a session expires before mutation", async () => {

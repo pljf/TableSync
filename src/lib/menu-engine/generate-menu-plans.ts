@@ -3,6 +3,7 @@ import type {
   DinnerRoom,
   Dish,
   GeneratedPlan,
+  GenerateMenuInput,
   Guest,
   HotpotRole,
   MenuGenerationResult,
@@ -26,14 +27,14 @@ function servingsForDish(dish: Dish, guestCount: number): number {
 }
 
 /** What every guest thinks of every dish, and who can safely eat it, worked out once. */
-function rateDishes(dishes: Dish[], guests: Guest[]) {
+function rateDishes(dishes: Dish[], { guests, earlier }: GenerateMenuInput) {
   const pointsByDishId = new Map<string, Uint8Array>();
   const safeGuestIdsByDishId = new Map<string, Set<string>>();
   for (const dish of dishes) {
     const points = new Uint8Array(guests.length);
     const safeGuestIds = new Set<string>();
     guests.forEach((guest, index) => {
-      const rating = rateDishForGuest(dish, guest);
+      const rating = rateDishForGuest(dish, guest, earlier?.objections.get(guest.id)?.has(dish.id));
       points[index] = rating.points;
       if (rating.safe) {
         safeGuestIds.add(guest.id);
@@ -127,7 +128,7 @@ function noSolutionResult(
 }
 
 function generateDinnerPlans(
-  input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
+  input: GenerateMenuInput,
   stats: MenuSearchStats,
   search: MenuSearch
 ): MenuGenerationResult {
@@ -139,7 +140,7 @@ function generateDinnerPlans(
     dish.id,
     evaluateDishConstraints(dish, guests).warnings.filter((warning) => warning.type === "SPICE_ADJUSTMENT")
   ]));
-  const { safeGuestIdsByDishId, dishPoints } = rateDishes(eligible, guests);
+  const { safeGuestIdsByDishId, dishPoints } = rateDishes(eligible, input);
   const byCategory = (category: Dish["category"]) => eligible.filter((dish) => dish.category === category);
 
   const mains = byCategory("MAIN");
@@ -151,7 +152,7 @@ function generateDinnerPlans(
   const usualServings = (choice: Dish[]) => choice.map((dish) => servingsForDish(dish, guestCount));
 
   // 1 or 2 mains, 2 sides, a drink, and a dessert or none. Every guest needs a safe main and a safe side.
-  const { offers, closestOverBudget } = search(
+  const { offers, allSeen, closestOverBudget } = search(
     {
       slots: [
         {
@@ -173,6 +174,7 @@ function generateDinnerPlans(
       safeGuestIds: (dish) => safeGuestIdsByDishId.get(dish.id) ?? [],
       coverageGroups: [(dish) => dish.category === "MAIN", (dish) => dish.category === "SIDE"],
       budgetCents: budget,
+      seenBefore: input.earlier?.menus,
       buildCandidate: ([selectedMains, selectedSides, selectedDrinks, selectedDesserts], details) => {
         // Shown in menu order: the dessert comes before the drink.
         const [mainServingCounts, sideServingCounts, drinkServingCounts, dessertServingCounts] = details.servings;
@@ -193,7 +195,7 @@ function generateDinnerPlans(
     stats
   );
 
-  if (offers.length > 0) {
+  if (offers.length > 0 || allSeen) {
     return { kind: "success", plans: withDistinctTitles(offers.map(toPlan)) };
   }
 
@@ -255,7 +257,7 @@ function generateDinnerPlans(
 }
 
 function generateStructuredPlans(
-  input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
+  input: GenerateMenuInput,
   stats: MenuSearchStats,
   search: MenuSearch
 ): MenuGenerationResult {
@@ -269,7 +271,7 @@ function generateStructuredPlans(
     dish.id,
     evaluateDishConstraints(dish, guests).warnings.filter((warning) => warning.type === "SPICE_ADJUSTMENT")
   ]));
-  const { safeGuestIdsByDishId, dishPoints } = rateDishes(eligible, guests);
+  const { safeGuestIdsByDishId, dishPoints } = rateDishes(eligible, input);
   const pools = slots.map((slot) => eligible
     .filter((dish) => dish.category === slot.category && (!slot.requiredTag || dish.tags.includes(slot.requiredTag))));
   const guestCount = Math.max(room.expectedGuests ?? guests.length, guests.length, 1);
@@ -282,7 +284,7 @@ function generateStructuredPlans(
   }
 
   // Fill the actual format slots; never relax structure or guest coverage to fit a budget.
-  const { offers, closestOverBudget } = search(
+  const { offers, allSeen, closestOverBudget } = search(
     {
       slots: slots.map((slot, index) => ({
         pool: pools[index],
@@ -305,6 +307,7 @@ function generateStructuredPlans(
       safeGuestIds: (dish) => safeGuestIdsByDishId.get(dish.id) ?? [],
       coverageGroups: [(dish) => dish.category === "MAIN", (dish) => dish.category === "SIDE"],
       budgetCents: budget,
+      seenBefore: input.earlier?.menus,
       skipDishesAlreadyChosen: true,
       buildCandidate: (selection, details) => {
         const dishesForPlan = selection.flat();
@@ -324,7 +327,7 @@ function generateStructuredPlans(
     },
     stats
   );
-  if (offers.length > 0) {
+  if (offers.length > 0 || allSeen) {
     return { kind: "success", plans: withDistinctTitles(offers.map(toPlan)) };
   }
 
@@ -377,7 +380,7 @@ function generateStructuredPlans(
 }
 
 function generateHotpotPlans(
-  input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
+  input: GenerateMenuInput,
   stats: MenuSearchStats,
   search: MenuSearch
 ): MenuGenerationResult {
@@ -392,7 +395,7 @@ function generateHotpotPlans(
     dish.id,
     evaluateDishConstraints(dish, guests).warnings.filter((warning) => warning.type === "SPICE_ADJUSTMENT")
   ]));
-  const { safeGuestIdsByDishId, dishPoints } = rateDishes(eligible, guests);
+  const { safeGuestIdsByDishId, dishPoints } = rateDishes(eligible, input);
   const byRole = (role: HotpotRole) => eligible.filter((dish) => dish.hotpotRole === role);
 
   const brothPool = byRole("BROTH");
@@ -410,7 +413,7 @@ function generateHotpotPlans(
 
   // 1 broth safe for everyone, 2 proteins, 2 vegetables, 1 staple, 2 sauces and a drink.
   // Every guest needs a safe protein and a safe vegetable or staple.
-  const { offers, closestOverBudget } = search(
+  const { offers, allSeen, closestOverBudget } = search(
     {
       slots: [
         { pool: broths, min: 1, max: 1, course: "BROTH", servings: forEveryGuest },
@@ -437,6 +440,7 @@ function generateHotpotPlans(
         (dish) => dish.hotpotRole === "VEGETABLE" || dish.hotpotRole === "STAPLE"
       ],
       budgetCents: budget,
+      seenBefore: input.earlier?.menus,
       buildCandidate: (selection, details) => {
         const [[broth], selectedProteins, selectedVegetables] = selection;
         const dishesForPlan = selection.flat();
@@ -464,7 +468,7 @@ function generateHotpotPlans(
     stats
   );
 
-  if (offers.length > 0) {
+  if (offers.length > 0 || allSeen) {
     return { kind: "success", plans: withDistinctTitles(offers.map(toPlan), " + ") };
   }
 
@@ -548,7 +552,7 @@ function generateHotpotPlans(
  * to check that both give the same plans. The app itself calls generateMenuPlans.
  */
 export function generateMenuPlansWithStats(
-  input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
+  input: GenerateMenuInput,
   search: MenuSearch = searchMenus
 ): {
   result: MenuGenerationResult;
@@ -558,12 +562,17 @@ export function generateMenuPlansWithStats(
   return { result: searchMenuPlans(input, stats, search), stats };
 }
 
-export function generateMenuPlans(input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] }): MenuGenerationResult {
+/**
+ * The menus to offer a group, or a report that says why there is none. The list
+ * of plans is only empty when `earlier` is given and the group has already seen
+ * every menu that fits.
+ */
+export function generateMenuPlans(input: GenerateMenuInput): MenuGenerationResult {
   return searchMenuPlans(input, createSearchStats(), searchMenus);
 }
 
 function searchMenuPlans(
-  input: { room: DinnerRoom; guests: Guest[]; dishes: Dish[] },
+  input: GenerateMenuInput,
   stats: MenuSearchStats,
   search: MenuSearch
 ): MenuGenerationResult {
